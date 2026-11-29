@@ -281,9 +281,17 @@ impl Mrb {
 /// otherwise copy a carrier without it. Mirrors magnus's
 /// `typed_data::Dup`; register each as the method it replaces:
 ///
-/// ```ignore
+/// ```
+/// # use beni::prelude::*;
+/// # use beni::{method, typed_data::Dup, Error, Mrb, RClass};
+/// # #[beni::wrap(class = "Point")]
+/// # #[derive(Clone)]
+/// # struct Point;
+/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
 /// class.define_method(mrb, c"dup", method!(<Point as Dup>::dup, 0))?;
 /// class.define_method(mrb, c"clone", method!(<Point as Dup>::clone, -1))?;
+/// # Ok(())
+/// # }
 /// ```
 pub trait Dup: Sized {
     /// A clone of the receiver's payload, which the method's return

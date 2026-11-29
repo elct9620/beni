@@ -223,11 +223,15 @@ impl<T: private::ScanArgsBlock> ScanArgsBlock for T {}
 /// non-empty keyword hash reads as the last positional, and every later
 /// read in the call sees it there. Mirrors magnus's `scan_args`.
 ///
-/// ```ignore
+/// ```
+/// # use beni::{Error, Mrb};
+/// # fn new(mrb: &Mrb) -> Result<(), Error> {
 /// // def new(hostname = nil, port)
 /// let args = beni::scan_args::scan_args::<(), (Option<String>,), (), (u16,), (), ()>(mrb)?;
 /// let (hostname,) = args.optional;
 /// let (port,) = args.trailing;
+/// # Ok(())
+/// # }
 /// ```
 pub fn scan_args<Req, Opt, Splat, Trail, Kw, Block>(
     mrb: &Mrb,
@@ -277,12 +281,16 @@ where
 /// When `required` or `optional` differs in length from the count `Req` or
 /// `Opt` declares.
 ///
-/// ```ignore
+/// ```
+/// # use beni::{Error, Mrb, RHash};
+/// # fn test(mrb: &Mrb, bucket: RHash) -> Result<(), Error> {
 /// // def test(a:, b:, c: nil, **rest)
 /// let kw = beni::scan_args::get_kwargs(mrb, bucket, &["a", "b"], &["c"])?;
 /// let (a, b): (String, usize) = kw.required;
 /// let (c,): (Option<bool>,) = kw.optional;
 /// let rest: RHash = kw.splat;
+/// # Ok(())
+/// # }
 /// ```
 pub fn get_kwargs<K, Req, Opt, Splat>(
     mrb: &Mrb,

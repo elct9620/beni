@@ -14,8 +14,9 @@ use core::marker::PhantomData;
 /// A `'static` descriptor binding an mruby data type to the Rust type
 /// `T` it carries. Declare one per wrapped type as a `static`:
 ///
-/// ```ignore
+/// ```
 /// use beni::DataType;
+/// # struct MyRegex;
 /// static REGEX_TYPE: DataType<MyRegex> = DataType::new(c"Regexp");
 /// ```
 ///

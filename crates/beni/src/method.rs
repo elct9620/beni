@@ -695,22 +695,32 @@ where
 /// after `&Mrb`, converts through `TryConvert` too, so a method takes it
 /// as the handle or Rust value it expects, as magnus's typed `self`.
 ///
-/// ```ignore
+/// ```
+/// # use beni::prelude::*;
+/// # use beni::{method, Error, Mrb, Proc, RClass, Value};
+/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
 /// fn add(_mrb: &Mrb, _self: Value, a: i32, b: i32) -> i32 {
 ///     a + b
 /// }
-/// class.define_method(&mrb, c"add", method!(add, 2))?;
+/// class.define_method(mrb, c"add", method!(add, 2))?;
+/// # Ok(())
+/// # }
 /// ```
 ///
 /// A second count declares optional positionals after the required
 /// ones; each optional is an `Option` trailing parameter — `Some` when
 /// supplied, `None` when omitted.
 ///
-/// ```ignore
+/// ```
+/// # use beni::prelude::*;
+/// # use beni::{method, Error, Mrb, Proc, RClass, Value};
+/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
 /// fn add(_mrb: &Mrb, _self: Value, a: i32, b: Option<i32>) -> i32 {
 ///     a + b.unwrap_or(0)
 /// }
-/// class.define_method(&mrb, c"add", method!(add, 1, 1))?;
+/// class.define_method(mrb, c"add", method!(add, 1, 1))?;
+/// # Ok(())
+/// # }
 /// ```
 ///
 /// A trailing `&` declares the method accepts a block, read into a
@@ -718,14 +728,19 @@ where
 /// block, `None` otherwise — that the body invokes through
 /// `Proc::call`.
 ///
-/// ```ignore
+/// ```
+/// # use beni::prelude::*;
+/// # use beni::{method, Error, IntoValue, Mrb, Proc, RClass, Value};
+/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
 /// fn each(mrb: &Mrb, _self: Value, a: i32, block: Option<Proc>) -> Result<Value, Error> {
 ///     match block {
 ///         Some(b) => b.call(mrb, [a.into_value(mrb)]),
 ///         None => Ok(beni::value::qnil().as_value()),
 ///     }
 /// }
-/// class.define_method(&mrb, c"each", method!(each, 1, &))?;
+/// class.define_method(mrb, c"each", method!(each, 1, &))?;
+/// # Ok(())
+/// # }
 /// ```
 #[macro_export]
 macro_rules! method {
