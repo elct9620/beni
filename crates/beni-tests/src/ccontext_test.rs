@@ -365,6 +365,25 @@ fn a_filename_too_long_to_be_a_symbol_fails_each_load_with_argument_error() {
 }
 
 #[test]
+fn a_load_failing_on_a_raise_answers_no_warnings_of_the_load_before() {
+    let mrb = open_mrb();
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.load_nstring(AMBIGUOUS_ARGUMENT)
+        .expect("the warning source must still run");
+    assert_eq!(cxt.warnings().len(), 1);
+
+    cxt.filename(&filename_of(u16::MAX as usize));
+    cxt.load_nstring(AMBIGUOUS_ARGUMENT)
+        .expect_err("a filename too long to be a symbol fails the load");
+
+    assert!(
+        cxt.warnings().is_empty(),
+        "warnings answer the most recent load, got {:?}",
+        cxt.warnings()
+    );
+}
+
+#[test]
 fn a_filename_one_byte_short_of_the_limit_loads() {
     let mrb = open_mrb();
     let name = filename_of(u16::MAX as usize - 1);

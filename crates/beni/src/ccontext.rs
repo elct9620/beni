@@ -172,14 +172,16 @@ impl<'mrb> Ccontext<'mrb> {
     /// compiler's first recorded diagnostic, unless the parse failed on a
     /// raise, which is reported as that exception.
     fn parse(&self, source: &[u8]) -> Result<*mut sys::mrb_parser_state, Error> {
+        self.warnings.replace(Vec::new());
         let mut parser = core::ptr::null_mut();
         // Interning a filename too long to be a symbol raises inside the
-        // parse. mruby 4.0 interns it under the parser's own jump target
-        // and leaves it pending (`MRB_TRY` in `mrb_parser_parse`); from
-        // 4.1 it is interned as the parser is allocated, outside any jump
-        // target (`parser_alloc` in `mrbgems/mruby-compiler/src/mruby_compat.c`),
-        // so the protected frame is what catches it.
-        let parsed = self.mrb.protect_unit(|mrb| {
+        // parse. From 4.1 it is interned as the parser is allocated,
+        // outside any jump target (`parser_alloc` in
+        // `mrbgems/mruby-compiler/src/mruby_compat.c`), so the protected
+        // frame catches it; mruby 4.0 interns it under the parser's own
+        // jump target (`MRB_TRY` in `mrb_parser_parse`), which leaves it
+        // pending for the failed parse below.
+        self.mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is live by the borrow; `self.raw` was
             // produced by `mrb_ccontext_new` in `Self::new` and is owned
             // for the lifetime of `&self`; the source bytes outlive the
@@ -192,13 +194,8 @@ impl<'mrb> Ccontext<'mrb> {
                     self.raw,
                 )
             };
-        });
-        if let Err(raised) = parsed {
-            self.warnings.replace(Vec::new());
-            return Err(raised);
-        }
+        })?;
         if parser.is_null() {
-            self.warnings.replace(Vec::new());
             return Err(Error::Syntax(ParseMessage::unrecorded()));
         }
 
@@ -213,9 +210,7 @@ impl<'mrb> Ccontext<'mrb> {
             // SAFETY: as above; the buffer belongs to the live parser
             // and nothing mutates it between the parse and this read.
             let message = unsafe { ParseMessage::first_recorded(&(*parser).error_buffer) };
-            // The parser's own jump target catches a raise inside it —
-            // interning a filename too long to be a symbol — and leaves
-            // the exception pending; that exception is the failure.
+            // A raise the parser caught and left pending is the failure.
             let raised = self.mrb.outcome(crate::value::qnil().as_value());
             // The failing parser is beni's to release. Handing it to
             // `mrb_load_exec` instead would have it format slot 0
