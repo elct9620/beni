@@ -400,13 +400,10 @@ impl<'a> DebugInspector<'a> {
     /// which mruby's `local_variables` names no variable
     /// (`mrb_proc_local_variables` in `vendor/mruby/src/proc.c`).
     fn is_anonymous(self, name: sys::mrb_sym) -> bool {
-        let mut len = 0;
-        // SAFETY: the call keeps the state live, and `name` was interned
-        // against it.
-        let ptr = unsafe { sys::mrb_sym_name_len(self.mrb, name, &mut len) };
-        // SAFETY: a non-NULL name spans `len` bytes, read here before any
-        // other name read can reuse the buffer a short name unpacks into.
-        !ptr.is_null() && len > 0 && matches!(unsafe { *ptr.cast::<u8>() }, b'*' | b'&')
+        // SAFETY: the call keeps the state live, `name` was interned
+        // against it, and its first byte is read before any other name read.
+        let name = unsafe { sys::sym_name_bytes(self.mrb, name) };
+        matches!(name, Some([b'*' | b'&', ..]))
     }
 
     /// `value`, held in the arena when this inspector holds its reads.

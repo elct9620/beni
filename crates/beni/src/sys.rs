@@ -126,3 +126,21 @@ pub(crate) unsafe fn owned_str(ptr: *const core::ffi::c_char) -> Option<String> 
             .into_owned()
     })
 }
+
+/// The name bytes `id` spells, its length read alongside so an embedded
+/// NUL stays in; `None` for an id the interpreter holds no name for. A
+/// short name unpacks into a scratch buffer the next name read
+/// overwrites (`mrb_sym_name_len`, `vendor/mruby/src/symbol.c`).
+///
+/// # Safety
+///
+/// `mrb` is live and interned `id`, and no other name read runs while
+/// the bytes are borrowed.
+pub(crate) unsafe fn sym_name_bytes<'a>(mrb: *mut mrb_state, id: mrb_sym) -> Option<&'a [u8]> {
+    let mut len = 0;
+    // SAFETY: forwarded from the caller; `&mut len` is a valid out-pointer.
+    let ptr = unsafe { mrb_sym_name_len(mrb, id, &mut len) };
+    // SAFETY: a non-NULL name spans the `len` bytes mruby reports, until
+    // the next name read by the caller's guarantee.
+    (!ptr.is_null()).then(|| unsafe { core::slice::from_raw_parts(ptr.cast::<u8>(), len as usize) })
+}

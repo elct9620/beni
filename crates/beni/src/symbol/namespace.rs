@@ -99,16 +99,9 @@ const CONST_REFUSAL: &CStr = c"wrong constant name %n";
 
 /// The name `id` spells.
 fn name_of(mrb: &Mrb, id: Id) -> &[u8] {
-    let mut len = 0;
-    // SAFETY: `mrb` is live and `id` was interned against it.
-    let ptr = unsafe { sys::mrb_sym_name_len(mrb.as_ptr(), id.to_raw(), &mut len) };
-    if ptr.is_null() {
-        return &[];
-    }
-    // SAFETY: mruby answers `len` bytes at `ptr`. A short name unpacks
-    // into the state's scratch buffer, which no caller reads another
-    // symbol into before it is done with these bytes.
-    unsafe { core::slice::from_raw_parts(ptr.cast::<u8>(), len as usize) }
+    // SAFETY: `mrb` is live and `id` was interned against it; no caller
+    // reads another name before it is done with these bytes.
+    unsafe { crate::sys::sym_name_bytes(mrb.as_ptr(), id.to_raw()) }.unwrap_or_default()
 }
 
 /// mruby's `identchar`: an ASCII letter or digit, `_`, or a byte outside

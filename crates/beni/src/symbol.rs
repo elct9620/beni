@@ -73,17 +73,11 @@ impl Id {
     /// before this returns rather than borrowed.
     #[inline]
     pub fn name_bytes(self, mrb: &Mrb) -> Result<Vec<u8>, Error> {
-        let mut len: sys::mrb_int = 0;
-        // SAFETY: `mrb` is alive; `&mut len` is a valid out-pointer.
-        let ptr = unsafe { sys::mrb_sym_name_len(mrb.as_ptr(), self.to_raw(), &mut len) };
-        if ptr.is_null() {
-            return Err(unnamed(mrb));
-        }
-        // SAFETY: mruby reports a non-negative length for a live name,
-        // and `ptr` spans that many valid bytes for the duration of
-        // this call; copy them out at once, before the next name read
-        // can overwrite the scratch buffer a short name unpacks into.
-        Ok(unsafe { core::slice::from_raw_parts(ptr.cast::<u8>(), len as usize) }.to_vec())
+        // SAFETY: `mrb` is alive, and the bytes are copied out before any
+        // other name read.
+        unsafe { crate::sys::sym_name_bytes(mrb.as_ptr(), self.to_raw()) }
+            .map(<[u8]>::to_vec)
+            .ok_or_else(|| unnamed(mrb))
     }
 
     /// `mrb_sym_dump(mrb, id)` — the dump form of the id's name as an
