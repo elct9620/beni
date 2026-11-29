@@ -157,6 +157,46 @@ fn a_file_name_read_stays_as_read_after_the_next() {
     assert_eq!(paths, ["ab", "cd"]);
 }
 
+/// The file name of the frame beneath this method's, read again after
+/// Ruby code interns enough symbols to grow the symbol table.
+fn caller_path_across_interning(mrb: &Mrb, _self: Value) -> Result<RArray, Error> {
+    let read = mrb.debug_inspector_open(|frames| {
+        let lent = frames.frame_path(1);
+        let borrowed = matches!(lent, Some(std::borrow::Cow::Borrowed(_)));
+        mrb.eval::<Value>("2000.times { |i| \"grown_#{i}\".to_sym }")?;
+        let ary = mrb.ary_new();
+        ary.push(mrb, borrowed.into_value(mrb))?;
+        ary.push(mrb, lent.as_deref().unwrap_or("").into_value(mrb))?;
+        Ok::<_, Error>(ary)
+    })?;
+    Ok(RArray::from_value(read).expect("the closure answers an Array"))
+}
+
+#[test]
+fn a_file_name_in_the_symbol_table_is_lent_and_outlasts_later_interning() {
+    let mrb = open_mrb();
+    mrb.class_object()
+        .define_method(
+            &mrb,
+            c"caller_path_across_interning",
+            beni::method!(caller_path_across_interning, 0),
+        )
+        .expect("registering the method succeeds");
+
+    let read = run(&mrb, "caller_path_across_interning\n").expect("the source runs");
+
+    let read = RArray::from_value(read).expect("the method answers an Array");
+    assert_eq!(
+        read.entry::<bool>(&mrb, 0).ok(),
+        Some(true),
+        "a name the symbol table keeps is lent, not copied"
+    );
+    assert_eq!(
+        read.entry::<String>(&mrb, 1).ok().as_deref(),
+        Some("inspector_test.rb")
+    );
+}
+
 #[test]
 fn no_frames_are_found_with_no_ruby_call_running() {
     let mrb = open_mrb();

@@ -2083,7 +2083,7 @@ A `TraceArg` reads the instruction about to run.
 | Read | Answers |
 |---|---|
 | `lineno` | its line, or nothing for code that carries no line numbers |
-| `path` | its file name as an owned copy no later read changes, or nothing for code that carries no line numbers |
+| `path` | its file name, which no later read changes, or nothing for code that carries no line numbers |
 | `method_id` | the name of the method running it, or nothing at the top level |
 | `tracearg_self` | the `self` of the code running it |
 | `defined_class` | the class or module defining the method running it, or nothing at the top level |
