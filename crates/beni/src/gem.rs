@@ -30,8 +30,7 @@ impl Mrb {
         // The panic boundary for `Gem::init` bodies: catching
         // here keeps the unwind inside the wrapper. The closure
         // only borrows `self`, so no observable broken state
-        // survives the catch (AssertUnwindSafe as in the
-        // registered-method bridge).
-        crate::sys::catch_unwind(std::panic::AssertUnwindSafe(|| G::init(self))).and_then(|res| res)
+        // survives the catch.
+        crate::sys::catch_unwind_result(|| G::init(self))
     }
 }

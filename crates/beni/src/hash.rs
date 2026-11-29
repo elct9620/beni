@@ -495,7 +495,7 @@ fn visit_one<F>(visit: &mut F, key: Value, val: Value) -> Result<ForEach, Error>
 where
     F: FnMut(Value, Value) -> Result<ForEach, Error>,
 {
-    crate::sys::catch_unwind(std::panic::AssertUnwindSafe(|| visit(key, val))).and_then(|res| res)
+    crate::sys::catch_unwind_result(|| visit(key, val))
 }
 
 crate::value::value_backed_repr!(RHash);

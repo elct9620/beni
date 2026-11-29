@@ -296,7 +296,7 @@ where
     F: FnOnce() -> Result<Value, Error>,
     B: FnOnce(),
 {
-    match crate::sys::catch_unwind(std::panic::AssertUnwindSafe(f)).and_then(|res| res) {
+    match crate::sys::catch_unwind_result(f) {
         Ok(value) => value,
         Err(err) => {
             before_raise();

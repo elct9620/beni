@@ -39,6 +39,16 @@ where
         .map_err(|payload| Error::Panic(crate::error::panic_message(payload)))
 }
 
+/// As `catch_unwind`, for a `func` that can fail itself: its `Err` and a
+/// panic come back alike. Unwind safety is asserted, for each caller reads
+/// nothing `func` may have left half-changed once it returns an `Err`.
+pub(crate) fn catch_unwind_result<F, T>(func: F) -> Result<T, Error>
+where
+    F: FnOnce() -> Result<T, Error>,
+{
+    catch_unwind(std::panic::AssertUnwindSafe(func)).and_then(|res| res)
+}
+
 /// Read the raw `mrb_value` out of any typed handle — magnus's
 /// `rb_sys::AsRawValue`, over every `ReprValue`.
 pub trait AsRawValue: Copy {
