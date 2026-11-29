@@ -45,22 +45,10 @@ module BeniRust
           "(rust-toolchain.toml declares it, so a rustup-managed toolchain has it)"
   end
 
-  # Archive discovery env for host-target cargo runs: the vendor tree
-  # `beni:build` populates, named explicitly because beni-sys's
-  # discovery is environment-driven with no fallback. A shell's
-  # +MRUBY_LIB_DIR+ outranks the vendor tree there, so it is cleared.
-  def self.host_env
-    { "BENI_VENDOR_DIR" => VENDOR_DIR, "MRUBY_LIB_DIR" => nil }
-  end
-
-  # Archive discovery env for wasm32 cargo runs against the archive
-  # staged in +lib_dir+: cross targets never read the vendor tree, so
-  # the staged path and the wasi-sdk root are named directly.
-  def self.wasm_env(lib_dir)
-    {
-      "MRUBY_LIB_DIR" => lib_dir,
-      "WASI_SDK_PATH" => Beni::Vendor.wasi_sdk_root(vendor_dir: VENDOR_DIR)
-    }
+  # The wasi-sdk root a WASI build compiles and links with, resolved
+  # as +beni:build+ resolves it.
+  def self.wasi_sdk_root
+    Beni::Vendor.wasi_sdk_root(vendor_dir: VENDOR_DIR)
   end
 
   # What a documentation host sets: DOCS_RS on and no archive discovery

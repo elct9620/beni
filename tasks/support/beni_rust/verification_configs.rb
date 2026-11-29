@@ -77,14 +77,18 @@ module BeniRust
          *config.target_dir_args, *, chdir: ROOT)
   end
 
-  # Archive discovery env for one build: a WASI build names its staged
-  # path and wasi-sdk root, the vendored host build is discovered
-  # through the vendor tree, and any other host build is named directly.
+  # Archive discovery env for one build, named explicitly because
+  # beni-sys's discovery has no fallback. A WASI build names its staged
+  # path and the wasi-sdk root, for a cross target never reads the vendor
+  # tree. The vendored host build names the vendor tree and clears a
+  # shell's +MRUBY_LIB_DIR+, which would outrank it. Any other host build
+  # names its staged path.
   def self.cargo_env(config, build)
-    return wasm_env(config.lib_dir(build)) if config.builds.fetch(build)
-    return host_env if config.vendored?
+    lib_dir = config.lib_dir(build)
+    return { "MRUBY_LIB_DIR" => lib_dir, "WASI_SDK_PATH" => wasi_sdk_root } if config.builds.fetch(build)
+    return { "BENI_VENDOR_DIR" => VENDOR_DIR, "MRUBY_LIB_DIR" => nil } if config.vendored?
 
-    { "MRUBY_LIB_DIR" => config.lib_dir(build) }
+    { "MRUBY_LIB_DIR" => lib_dir }
   end
 
   # Build +config+ into its scratch tree under mruby's own rake, and
@@ -94,7 +98,7 @@ module BeniRust
 
     converge_build_dir(config.build_dir)
     env = { "MRUBY_BUILD_DIR" => config.build_dir, "MRUBY_CONFIG" => config.config_file,
-            "WASI_SDK_PATH" => Beni::Vendor.wasi_sdk_root(vendor_dir: VENDOR_DIR) }
+            "WASI_SDK_PATH" => wasi_sdk_root }
     run!(env, RbConfig.ruby, "-S", "rake", "default", *config.flags_mak_paths, chdir: MRUBY_SOURCE_DIR)
     config
   end
