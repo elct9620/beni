@@ -349,6 +349,41 @@ fn a_raise_from_the_hook_is_backtraced_to_the_instruction_it_replaced() {
 }
 
 #[test]
+fn an_err_at_a_methods_first_instruction_lands_there() {
+    let mut mrb = open_mrb();
+    let entered = id(&mrb, "entered");
+    let read = Arc::new(Mutex::new(None));
+    let sink = Arc::clone(&read);
+    mrb.set_code_fetch_hook(move |arg: TraceArg<'_>| {
+        let mut sink = sink.lock().unwrap();
+        if sink.is_some() || arg.method_id() != Some(entered) {
+            return Ok(());
+        }
+        let frames = arg.debug_inspector();
+        *sink = Some((
+            arg.lineno().map(|line| line.get()),
+            frames.frame_lineno(0).map(|line| line.get()),
+            frames.frame_path(0).map(|path| path.into_owned()),
+        ));
+        Err(Error::Panic("stopped on entry".to_owned()))
+    });
+
+    let escaped = run(&mrb, "a = 1\ndef entered\n  2\nend\nentered\n")
+        .expect_err("nothing rescues the raise");
+
+    let (line, running_line, running_path) = read.lock().unwrap().take().expect("the hook ran");
+    let line = line.expect("the method carries lines");
+    assert_eq!(
+        running_line,
+        Some(line),
+        "frame 0 reads the instruction about to run"
+    );
+    assert_eq!(running_path.as_deref(), Some("debug_test.rb"));
+    let backtrace = escaped.backtrace(&mrb);
+    assert_eq!(backtrace[0], format!("debug_test.rb:{line}:in entered"));
+}
+
+#[test]
 fn the_hook_views_copy_as_magnuss_do() {
     fn copied<T: Copy>() {}
     copied::<beni::debug::TraceArg<'static>>();

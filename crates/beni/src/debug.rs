@@ -136,28 +136,45 @@ unsafe extern "C" fn code_fetch_hook(
         pc,
         _call: PhantomData,
     };
-    // mruby finds the rescue covering a raise, and the line its backtrace
-    // names, from the frame's pc taken as already past the instruction
-    // that raised (`catch_handler_find` in `vendor/mruby/src/vm.c`, and
-    // the `pc[-1]` of `src/backtrace.c`). The hook runs before the
-    // instruction, so its pc stands one byte into it while the hook
-    // runs, and a raise lands on this instruction rather than the one
-    // before; a hook that returns puts it back for the VM to decode.
-    // SAFETY: the running frame is the one `pc` stands in, an
-    // instruction is at least one byte long, and the hook runs no Ruby,
-    // so the frame stays where it is until the pc is put back.
-    let frame = unsafe { (*(*mrb.as_ptr()).c).ci };
-    unsafe { (*frame).pc = pc.add(1) };
-    // SAFETY: this is a bridge frame mruby may unwind out of, holding
-    // nothing that needs `Drop`.
+    let step_in = StepIn {
+        // SAFETY: the running frame is the one `pc` stands in, and the
+        // hook runs no Ruby, so it stays in place.
+        frame: unsafe { (*(*mrb.as_ptr()).c).ci },
+        pc,
+    };
+    // SAFETY: this is a bridge frame mruby may unwind out of; the one
+    // value needing `Drop` moves into the closure, which drops or forgets
+    // it before any raise.
     unsafe {
-        crate::method::handle_error(mrb, || {
+        crate::method::handle_error(mrb, move || {
             hook(arg)?;
+            core::mem::forget(step_in);
             Ok(crate::value::qnil().as_value())
         })
     };
-    // SAFETY: as above.
-    unsafe { (*frame).pc = pc };
+}
+
+/// Steps the running frame one byte into the instruction a hook was
+/// called before, when the hook's `Err` or panic leaves without it
+/// returning. mruby finds the rescue covering a raise, and the line its
+/// backtrace names, from the frame's pc taken as already past the
+/// instruction that raised (`catch_handler_find` in
+/// `vendor/mruby/src/vm.c`, and the `pc[-1]` of `src/backtrace.c`); the
+/// hook runs with the pc at the start of the instruction, so the step
+/// lands the raise on this instruction rather than the one before.
+#[cfg(mrb_debug_hook)]
+struct StepIn {
+    frame: *mut sys::mrb_callinfo,
+    pc: *const sys::mrb_code,
+}
+
+#[cfg(mrb_debug_hook)]
+impl Drop for StepIn {
+    fn drop(&mut self) {
+        // SAFETY: the frame stays in place while the hook runs, and an
+        // instruction is at least one byte long.
+        unsafe { (*self.frame).pc = self.pc.add(1) };
+    }
 }
 
 /// The instruction a code fetch hook was called before — magnus's
@@ -223,6 +240,7 @@ impl<'a> TraceArg<'a> {
             mrb: self.mrb,
             holds: false,
             idle: false,
+            at_instruction: true,
             _call: PhantomData,
         }
     }
@@ -247,6 +265,10 @@ pub struct DebugInspector<'a> {
     /// Whether it was opened from Rust code no Ruby call reached, where
     /// the fiber's base frame still names the code of the last run.
     idle: bool,
+    /// Whether the running frame's pc stands at the start of the
+    /// instruction about to run, as it does while a code fetch hook runs,
+    /// rather than past the call it waits on.
+    at_instruction: bool,
     _call: PhantomData<&'a ()>,
 }
 
@@ -411,6 +433,7 @@ impl<'a> DebugInspector<'a> {
             mrb: mrb.as_ptr(),
             holds,
             idle: false,
+            at_instruction: false,
             _call: PhantomData,
         };
         inspector.idle = inspector.running_depth() == 0;
@@ -449,15 +472,18 @@ impl<'a> DebugInspector<'a> {
         let frame = self.frame(index)?;
         // SAFETY: as `frame_local_variables`.
         let irep = unsafe { sys::mrb_ci_irep_func(frame) };
-        // SAFETY: a non-NULL irep is the frame's live code.
-        if irep.is_null() || frame.pc.is_null() || frame.pc <= unsafe { (*irep).iseq } {
+        if irep.is_null() || frame.pc.is_null() {
             return None;
         }
-        // SAFETY: every frame a read reaches stands past the start of its
-        // instruction — a caller has advanced past the call it waits on,
-        // and the code fetch hook steps the running frame one byte into
-        // the instruction about to run — so one byte back lies within it,
-        // and within the code.
+        if index == 0 && self.at_instruction {
+            return Some((irep, frame.pc));
+        }
+        // SAFETY: a non-NULL irep is the frame's live code.
+        if frame.pc <= unsafe { (*irep).iseq } {
+            return None;
+        }
+        // SAFETY: a frame waiting on a call has advanced past it, so one
+        // byte back lies within that call, and within the code.
         Some((irep, unsafe { frame.pc.sub(1) }))
     }
 }
