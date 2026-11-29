@@ -42,7 +42,8 @@ fn range_new_surfaces_incomparable_bounds_as_err() {
 #[test]
 fn from_value_downcasts_by_the_range_tag() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"range_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"range_test.rb");
 
     // A Range-tagged value downcasts to the typed handle; a non-range
     // tag rejects instead of wrapping a value the range reads would
@@ -61,7 +62,8 @@ fn from_value_downcasts_by_the_range_tag() {
 #[test]
 fn reads_track_an_exclusive_literal() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"range_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"range_test.rb");
 
     // A `(1...5)` literal is exclusive; its bounds read back unchanged.
     let r = Range::from_value(
@@ -77,7 +79,8 @@ fn reads_track_an_exclusive_literal() {
 #[test]
 fn beg_len_maps_an_in_range_slice() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"range_test.rb").expect("allocating the context");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context");
+    cxt.filename(c"range_test.rb");
 
     // `2..7` against a length-10 collection selects 6 elements from
     // offset 2 (inclusive end, so 7 - 2 + 1). A negative end counts
@@ -108,7 +111,8 @@ fn beg_len_maps_an_in_range_slice() {
 #[test]
 fn beg_len_reports_a_begin_before_the_start_as_out() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"range_test.rb").expect("allocating the context");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context");
+    cxt.filename(c"range_test.rb");
 
     // `-20` counts back past the start of a length-10 collection, so
     // the begin offset is out of range.
@@ -127,7 +131,8 @@ fn beg_len_reports_a_begin_before_the_start_as_out() {
 #[test]
 fn beg_len_truncates_an_over_long_end() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"range_test.rb").expect("allocating the context");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context");
+    cxt.filename(c"range_test.rb");
 
     // `2..100` overruns a length-10 collection. With truncation the end
     // clamps to the length, selecting offsets 2 through 9; without it
@@ -152,7 +157,8 @@ fn beg_len_truncates_an_over_long_end() {
 #[test]
 fn beg_len_saturates_a_length_past_the_configured_width() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"range_test.rb").expect("allocating the context");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context");
+    cxt.filename(c"range_test.rb");
 
     // A length wider than the configured integer width saturates up to
     // the widest representable extent, so truncating `2..7` still selects

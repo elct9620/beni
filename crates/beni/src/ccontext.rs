@@ -1,6 +1,6 @@
 //! RAII wrapper around mruby's `mrb_ccontext *`.
 //!
-//! A compile context stamps a filename onto everything compiled
+//! A compile context given a filename stamps it onto everything compiled
 //! through it, so the produced IREP carries `debug_info` and the
 //! exceptions the program raises answer `Exception#backtrace` (see
 //! `vendor/mruby/src/backtrace.c::pack_backtrace`). One context serves
@@ -46,30 +46,11 @@ pub struct Ccontext<'mrb> {
 }
 
 impl<'mrb> Ccontext<'mrb> {
-    /// Allocate a fresh compile context and stamp it with `filename`.
-    /// Returns `None` when `mrb_ccontext_new` returns NULL.
-    ///
-    /// `mrb_ccontext_filename` copies the bytes, so the `&CStr` borrow
-    /// only has to outlive this call. Each load interns the copy as the
-    /// symbol it stamps, so a filename of `UINT16_MAX` bytes or more is
-    /// accepted here and fails every load and compile under the context
-    /// with mruby's `ArgumentError`.
-    pub fn new(mrb: &'mrb Mrb, filename: &core::ffi::CStr) -> Option<Self> {
-        let cxt = Self::unnamed(mrb)?;
-        // SAFETY: `mrb` is live; `cxt.raw` came from the matching
-        // `mrb_ccontext_new`; `filename.as_ptr()` is a NUL-terminated
-        // `*const c_char` by `CStr`'s invariant.
-        unsafe { sys::mrb_ccontext_filename(mrb.as_ptr(), cxt.raw, filename.as_ptr()) };
-        Some(cxt)
-    }
-
-    /// Allocate a context with no filename — everything a context
-    /// gives a load except the stamp its backtraces are packed from.
-    ///
-    /// `Mrb::eval` borrows one of these for a single load: a
-    /// caller who gave no context still gets the compiler's
-    /// diagnostics, which only a context can capture.
-    pub(crate) fn unnamed(mrb: &'mrb Mrb) -> Option<Self> {
+    /// Allocate a fresh compile context with no filename, so code
+    /// compiled through it carries no file name or line numbers until
+    /// `filename` stamps one. Returns `None` when `mrb_ccontext_new`
+    /// returns NULL.
+    pub fn new(mrb: &'mrb Mrb) -> Option<Self> {
         // SAFETY: `mrb` is live by the borrow.
         let raw = unsafe { sys::mrb_ccontext_new(mrb.as_ptr()) };
         if raw.is_null() {
@@ -90,6 +71,22 @@ impl<'mrb> Ccontext<'mrb> {
             raw,
             warnings: RefCell::new(Vec::new()),
         })
+    }
+
+    /// Stamp `filename` onto every later load and compile under this
+    /// context, replacing any filename set before it.
+    ///
+    /// `mrb_ccontext_filename` copies the bytes, so the `&CStr` borrow
+    /// only has to outlive this call. Each load interns the copy as the
+    /// symbol it stamps, so a filename of `UINT16_MAX` bytes or more is
+    /// accepted here and fails every later load and compile under the
+    /// context with mruby's `ArgumentError`.
+    pub fn filename(&mut self, filename: &core::ffi::CStr) -> &mut Self {
+        // SAFETY: `self.mrb` is live by the borrow; `self.raw` came from
+        // the matching `mrb_ccontext_new`; `filename.as_ptr()` is a
+        // NUL-terminated `*const c_char` by `CStr`'s invariant.
+        unsafe { sys::mrb_ccontext_filename(self.mrb.as_ptr(), self.raw, filename.as_ptr()) };
+        self
     }
 
     /// Compile and evaluate `source` under this context, yielding the

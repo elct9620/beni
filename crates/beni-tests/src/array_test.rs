@@ -151,7 +151,8 @@ fn push_surfaces_frozen_receiver_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_ary.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_ary.rb");
 
     // A frozen Array still carries the Array tag, so the downcast
     // holds, but pushing to it raises FrozenError — which protect
@@ -446,8 +447,8 @@ fn splice_surfaces_raising_edges_as_err() {
 
     // A frozen receiver raises FrozenError before any work — splice
     // routes through mrb_ary_modify like the other mutators.
-    let cxt =
-        Ccontext::new(&mrb, c"frozen_splice.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_splice.rb");
     let frozen = RArray::from_value(
         cxt.load_nstring(b"[1].freeze")
             .expect("the test source must compile and run"),
@@ -513,7 +514,8 @@ fn join_surfaces_a_raising_element_to_s_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"join_raise.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"join_raise.rb");
 
     // An element whose to_s raises long-jumps out of mrb_ary_join;
     // protect catches it into Err rather than unwinding across FFI.
@@ -530,7 +532,8 @@ fn pop_surfaces_frozen_receiver_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_pop.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_pop.rb");
 
     // pop checks frozen state before touching the elements, so even a
     // populated frozen array surfaces FrozenError as Err.
@@ -550,8 +553,8 @@ fn remaining_mutators_surface_frozen_receiver_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"frozen_ary_mut.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_ary_mut.rb");
 
     // Every mutator routes through mrb_ary_modify, which raises
     // FrozenError on a frozen receiver — protect catches each into Err.

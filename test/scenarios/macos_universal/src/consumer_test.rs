@@ -11,7 +11,8 @@ fn a_gem_answers_from_the_slice_this_host_runs() {
     mrb.init_gem::<Doubler>()
         .expect("installing the gem must succeed");
 
-    let cxt = Ccontext::new(&mrb, c"consumer.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"consumer.rb");
     let got = cxt
         .load_nstring(b"Doubler.new.call(21)")
         .expect("evaluating the gem surface must compile and run");

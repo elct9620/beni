@@ -185,8 +185,9 @@ fn load_irep_hands_back_an_exception_the_program_raised() {
 }
 
 fn dumped(mrb: &Mrb, source: &[u8]) -> Vec<u8> {
-    Ccontext::new(mrb, c"dumped.rb")
+    Ccontext::new(mrb)
         .expect("allocating the context must succeed")
+        .filename(c"dumped.rb")
         .compile(source)
         .expect("the source must compile")
         .dump(mrb, DumpOptions::default())

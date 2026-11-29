@@ -51,8 +51,8 @@ fn init_gem_installs_the_gem_surface() {
 
     // The surface must be reachable from plain Ruby source — the
     // embedder-shaped journey end to end.
-    let cxt = beni::Ccontext::new(&mrb, c"gem_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"gem_test.rb");
     let got = cxt
         .load_nstring(b"BeniGem::Widget.new.answer")
         .expect("the test source must compile and run");

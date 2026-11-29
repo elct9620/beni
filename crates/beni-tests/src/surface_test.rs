@@ -488,6 +488,7 @@ fn raw_layer_helpers_are_reachable_from_outside() {
 #[test]
 fn compiler_surface_is_reachable_from_outside() {
     let _ = Ccontext::new;
+    let _ = Ccontext::filename;
     let _ = Ccontext::load_nstring;
     let _ = Ccontext::compile;
     let _ = Ccontext::warnings;

@@ -56,7 +56,8 @@ fn set_surfaces_frozen_receiver_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_hash.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_hash.rb");
 
     // A frozen Hash still carries the Hash tag, so the downcast holds,
     // but assigning into it raises FrozenError — which protect catches
@@ -81,7 +82,8 @@ fn keyed_operations_surface_a_raising_key_as_err() {
     use beni::{Ccontext, Error};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"raising_key.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"raising_key.rb");
 
     // mruby locates a key by dispatching its `hash` and `eql?`; a key
     // that raises in both drives every keyed operation through the
@@ -128,8 +130,8 @@ fn read_surfaces_a_raising_default_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"raising_default.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"raising_default.rb");
 
     // A hash whose default block raises turns an absent-key read into
     // a raise protect must catch — the default path a read takes and
@@ -261,7 +263,8 @@ fn clear_surfaces_frozen_receiver_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_clear.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_clear.rb");
 
     // clear checks frozen state before touching entries, so even a
     // populated frozen hash surfaces FrozenError as Err.
@@ -303,7 +306,8 @@ fn delete_surfaces_frozen_receiver_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_del.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_del.rb");
 
     // delete checks frozen state before touching entries, so even a
     // populated frozen hash surfaces FrozenError as Err.
@@ -323,8 +327,8 @@ fn update_surfaces_frozen_receiver_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"frozen_update.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_update.rb");
 
     // merge checks frozen state before folding entries, so merging
     // into a frozen hash surfaces FrozenError as Err.
@@ -484,8 +488,9 @@ struct DeletingOnConvert;
 
 impl beni::TryConvert for DeletingOnConvert {
     fn try_convert(val: Value, mrb: &beni::Mrb) -> Result<Self, beni::Error> {
-        let cxt = beni::Ccontext::new(mrb, c"deleting_on_convert.rb")
-            .expect("allocating the compile context must succeed");
+        let mut cxt =
+            beni::Ccontext::new(mrb).expect("allocating the compile context must succeed");
+        cxt.filename(c"deleting_on_convert.rb");
         cxt.load_nstring(b"$beni_walked.delete('c')")
             .expect("the delete runs");
         i32::try_convert(val, mrb)?;

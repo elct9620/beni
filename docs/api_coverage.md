@@ -281,7 +281,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure
 | Symbol | Kind | sys | typed | Note |
 |--------|------|:---:|:-----:|------|
 | `mrb_ccontext_cleanup_local_variables` | fn | ✅ | ❌ |  |
-| `mrb_ccontext_filename` | fn | ✅ | ✅ | `Ccontext::new` — carried by the `compiler` capability feature |
+| `mrb_ccontext_filename` | fn | ✅ | ✅ | `Ccontext::filename` — carried by the `compiler` capability feature |
 | `mrb_ccontext_free` | fn | ✅ | ✅ | `Ccontext::drop` — carried by the `compiler` capability feature |
 | `mrb_ccontext_new` | fn | ✅ | ✅ | `Ccontext::new` — carried by the `compiler` capability feature |
 | `mrb_ccontext_partial_hook` | fn | ✅ | ❌ |  |

@@ -22,7 +22,7 @@ impl Mrb {
     /// back as that conversion's `Err`. Source that is not UTF-8 loads
     /// through `Ccontext::load_nstring`.
     ///
-    /// The load borrows an unnamed `Ccontext` and releases it on the
+    /// The load borrows a `Ccontext` with no filename and releases it on the
     /// way out, so it differs from one under a caller's context only
     /// where the context is what carries the difference: no filename
     /// is stamped, so a raised exception has no source-line backtrace,
@@ -30,7 +30,7 @@ impl Mrb {
     /// never holds. Reach for a `Ccontext` to keep either.
     #[cfg(feature = "compiler")]
     pub fn eval<T: crate::TryConvert>(&self, source: &str) -> Result<T, crate::Error> {
-        let Some(cxt) = crate::Ccontext::unnamed(self) else {
+        let Some(cxt) = crate::Ccontext::new(self) else {
             // The context allocator answers NULL rather than raising,
             // and a load that never reached the compiler has the same
             // nothing to report as one whose compiler recorded no

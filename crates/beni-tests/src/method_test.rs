@@ -300,8 +300,8 @@ fn block_accepting_method_yields_to_a_passed_block() {
 
     // Calling with a block: the registered method receives it as
     // `Some(Proc)` and yields the argument to it, here doubling it.
-    let cxt = beni::Ccontext::new(&mrb, c"block_method_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"block_method_test.rb");
     let got = cxt
         .load_nstring(b"BeniBlockApply.new.apply(21) { |x| x * 2 }")
         .expect("the test source must compile and run");
@@ -445,8 +445,8 @@ fn a_returned_handle_reaches_ruby_as_the_object_it_names() {
             .expect("registering the handle-returning method must succeed");
     }
 
-    let cxt = beni::Ccontext::new(&mrb, c"handle_echo_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"handle_echo_test.rb");
     for probe in [
         "s = 'beni'; BeniHandleEcho.new.string(s).equal?(s)",
         "a = [1]; BeniHandleEcho.new.array(a).equal?(a)",

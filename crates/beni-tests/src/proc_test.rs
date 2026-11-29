@@ -4,8 +4,8 @@ use beni::{Ccontext, DumpOptions, Error, FromValue, IntoValue, Mrb, Proc, RArray
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn proc_from(mrb: &Mrb, src: &[u8]) -> Proc {
-    let cxt =
-        Ccontext::new(mrb, c"proc_test.rb").expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"proc_test.rb");
     let value = cxt
         .load_nstring(src)
         .expect("the test source must compile and run");
@@ -72,8 +72,8 @@ fn as_value_round_trips_through_the_newtype() {
 #[test]
 fn a_dumped_program_loads_back_as_bytecode() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"proc_test.rb").expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"proc_test.rb");
     // The program answers a heap object, not an immediate: an
     // immediate result would read back the same whether or not the
     // load left its value arena-protected.
@@ -110,8 +110,8 @@ fn a_dumped_program_loads_back_as_bytecode() {
 #[test]
 fn asking_for_debug_info_carries_more_than_the_instructions() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"proc_test.rb").expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"proc_test.rb");
     let program = cxt
         .compile(b"a = 1\nb = 2\na + b\n")
         .expect("plain source must compile");

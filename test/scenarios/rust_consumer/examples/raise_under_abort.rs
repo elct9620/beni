@@ -11,7 +11,8 @@ fn main() {
     mrb.init_gem::<Doubler>()
         .expect("installing the gem must succeed");
 
-    let cxt = Ccontext::new(&mrb, c"consumer.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"consumer.rb");
     let got = cxt
         .load_nstring(b"begin; Doubler.new.call('21'); rescue TypeError; 1; end")
         .expect("the raise must reach the Ruby rescue");

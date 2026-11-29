@@ -151,8 +151,8 @@ fn assert_mark_refused(mrb: &beni::Mrb, err: beni::Error) {
 #[test]
 fn marking_refuses_a_singleton_class_so_no_carrier_shares_it() {
     let mrb = open_mrb();
-    let cxt = beni::Ccontext::new(&mrb, c"data_singleton_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"data_singleton_test.rb");
     let owner = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");

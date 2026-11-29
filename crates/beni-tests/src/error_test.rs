@@ -83,8 +83,8 @@ fn backtrace_reads_the_frames_a_raise_under_a_context_carries() {
     use beni::Ccontext;
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"backtrace_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"backtrace_test.rb");
 
     let err = cxt
         .load_nstring(b"def outer\n  inner\nend\ndef inner\n  raise 'deep'\nend\nouter\n")
@@ -107,8 +107,8 @@ fn backtrace_answers_empty_for_an_error_carrying_no_exception() {
     use beni::Ccontext;
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"backtrace_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"backtrace_test.rb");
 
     let syntax = cxt
         .load_nstring(b"end")
@@ -164,7 +164,8 @@ fn a_context_load_error_keeps_its_frames_through_a_collection() {
     use beni::Ccontext;
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"collected.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"collected.rb");
 
     let err = cxt
         .load_nstring(b"raise 'boom'")
@@ -186,7 +187,8 @@ fn a_bytecode_load_error_keeps_its_exception_through_a_collection() {
     use beni::{Ccontext, DumpOptions};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"collected.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"collected.rb");
     let bytes = cxt
         .compile(b"raise 'boom'")
         .expect("the source must compile")
@@ -304,7 +306,8 @@ fn is_kind_of_answers_false_for_a_break_object() {
     mrb.gv_set(c"$beni_break_kind_recv", recv)
         .expect("the name interns");
 
-    let cxt = Ccontext::new(&mrb, c"break_kind_test.rb").expect("allocating the compile context");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context");
+    cxt.filename(c"break_kind_test.rb");
     let got = cxt
         .load_nstring(b"$beni_break_kind_recv.run(:tag) { break 1 }")
         .expect("the probe answers without raising");

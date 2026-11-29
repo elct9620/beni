@@ -51,7 +51,8 @@ fn buf_append_appends_another_string_in_place() {
 #[test]
 fn buf_append_surfaces_frozen_receiver_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_test.rb");
 
     let frozen = RString::from_value(
         cxt.load_nstring(b"'fixed'.freeze")
@@ -71,7 +72,8 @@ fn buf_append_surfaces_frozen_receiver_as_err() {
 #[test]
 fn cat_surfaces_frozen_receiver_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_test.rb");
 
     // A frozen String still carries the String tag, so the downcast
     // holds, but appending to it raises FrozenError — which protect
@@ -249,7 +251,8 @@ fn concat_coerces_a_non_string_argument_in_place() {
 #[test]
 fn concat_surfaces_frozen_receiver_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_test.rb");
 
     let frozen = RString::from_value(
         cxt.load_nstring(b"'fixed'.freeze")
@@ -280,7 +283,8 @@ fn resize_truncates_and_extends_in_place() {
 #[test]
 fn resize_surfaces_frozen_receiver_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"frozen_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"frozen_test.rb");
 
     let frozen = RString::from_value(
         cxt.load_nstring(b"'fixed'.freeze")

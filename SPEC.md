@@ -2192,14 +2192,15 @@ The `compiler` capability feature carries everything in this section. Both opera
 
 ##### Compile contexts
 
-A compile context is created against a live interpreter with a filename and released when it is dropped. It never outlives that interpreter and stays on the thread that made it.
+A compile context is created against a live interpreter and released when it is dropped. It never outlives that interpreter and stays on the thread that made it. It is created with no filename; setting one replaces any set before it, and holds for every later load and compile under the context.
 
-| Filename length | Creating the context | Every load and compile under it |
+| Filename | Setting it | Every later load and compile under the context |
 |---|---|---|
+| none set | — | stamps nothing: the code carries no file name or line numbers |
 | under `UINT16_MAX` bytes | accepted | stamps the filename |
 | `UINT16_MAX` bytes or more | accepted | fails with the creating interns' `ArgumentError` |
 
-The filename is stamped onto everything compiled through it, so the exceptions the compiled program raises carry a source-line backtrace. The stamp is a symbol each load interns as it compiles, which is why creation accepts any filename. A filename of `UINT16_MAX` bytes or more is too long to be a symbol. One context serves any number of loads and carries the top-level local variables across them, so successive loads see each other's locals.
+The filename is stamped onto everything compiled through it, so the exceptions the compiled program raises carry a source-line backtrace. The stamp is a symbol each load interns as it compiles, which is why setting accepts any filename. A filename of `UINT16_MAX` bytes or more is too long to be a symbol. One context serves any number of loads and carries the top-level local variables across them, so successive loads see each other's locals.
 
 ##### Loads and compiles
 
@@ -2250,14 +2251,15 @@ The compiler's diagnostics never reach the process's standard error. The returne
 
 ##### Contextless loads
 
-`Mrb` compiles and runs Ruby source text without being given a compile context, converting the program's result through `TryConvert` into the type the caller names, mirroring `magnus`'s `eval`. It borrows an unnamed context for the load and releases it when the load returns. A failure surfaces exactly as under a caller's context: a parse failure as a parse message, a codegen failure or a raise as the exception; a result the target rejects surfaces that conversion's `Err`. Source that is not UTF-8 loads under a caller's context.
+`Mrb` compiles and runs Ruby source text without being given a compile context, converting the program's result through `TryConvert` into the type the caller names, mirroring `magnus`'s `eval`. It borrows a context with no filename for the load and releases it when the load returns. A failure surfaces exactly as under a caller's context: a parse failure as a parse message, a codegen failure or a raise as the exception; a result the target rejects surfaces that conversion's `Err`. Source that is not UTF-8 loads under a caller's context.
 
 | Context | Filename stamp | Captured warnings |
 |---|---|---|
-| caller's own | stamped; source-line backtrace | answered by the context |
+| caller's own, with a filename | stamped; source-line backtrace | answered by the context |
+| caller's own, with none | none; no source-line backtrace | answered by the context |
 | borrowed | none; no source-line backtrace | gone when the load returns |
 
-The borrowed context differs only where a context is the thing that would carry the difference. A caller who wants either holds a context of their own.
+The borrowed context differs only where a context is the thing that would carry the difference. A caller who wants the warnings holds a context of their own, and one who wants the stamp sets its filename.
 
 ##### Backtraces
 
@@ -2534,7 +2536,7 @@ measures complete.
 | A block invoked through `Proc::call` exiting via a non-local `break` or `return` | the escaping mruby break object surfaces as a Rust `Err`, inspectable as a typed break view; beni does not classify the exit into an outcome |
 | Creating a compile context against a live interpreter failing | returns no context, never aborts |
 | A codegen step failing, or the program raising while it runs, under a compile context | surfaced as a Rust `Err` carrying the exception, the pending exception cleared from the handle, never unwinds across FFI |
-| A load or compile under a compile context whose filename is `UINT16_MAX` bytes or more | surfaced as a Rust `Err` carrying the `ArgumentError`, the pending exception cleared from the handle, never a parse message; creating the context succeeds |
+| A load or compile under a compile context whose filename is `UINT16_MAX` bytes or more | surfaced as a Rust `Err` carrying the `ArgumentError`, the pending exception cleared from the handle, never a parse message; setting the filename succeeds |
 | Source that does not parse | surfaced as a Rust `Err` carrying a parse message with the first recorded diagnostic's line, column, and text; nothing written to standard error |
 | Source that does not parse, the compiler having recorded no diagnostic | surfaced as a Rust `Err` carrying a parse message with zero line, zero column, and empty text |
 | Allocating the context a load borrows failing | the load surfaces as a Rust `Err` carrying a parse message with zero line, zero column, and empty text, never aborts |
@@ -2564,7 +2566,7 @@ measures complete.
 | symbol-or-name key | a name keying an operation, resolved to the `Id` it names: a string interns to it, and an already-interned `Id` or `Symbol` is reused as-is; a string key is a NUL-terminated C string, keyed on the bytes before its first NUL, or a Rust string, keyed on all of its bytes — beni's mirror of `magnus`'s `IntoId` |
 | argument list | the positional arguments a Ruby call is handed: a slice or fixed-length array of value handles, or a tuple of up to twelve Rust values each through `IntoValue` — beni's mirror of `magnus`'s `ArgList`. It carries no keywords, since mruby's C call passes none, so a trailing hash is a positional argument |
 | toolchain | a vendored build dependency (mruby source, wasi-sdk, prism) |
-| compile context | a filename stamp and top-level local variable scope shared by every load compiled through it; a program compiled under a filename-stamped one raises exceptions carrying a source-line backtrace. A load given no context borrows an unnamed one for its own duration |
+| compile context | a top-level local variable scope, and a filename stamp once one is set, shared by every load compiled through it; a program compiled under a filename-stamped one raises exceptions carrying a source-line backtrace. A load given no context borrows one with no filename for its own duration |
 | parse message | the line, column, and message text beni reports one compiler diagnostic in — an error or a warning; a failure the compiler recorded no diagnostic for is reported in the same shape |
 | exception class | `Exception` itself or an ordinary class descending from it — never a singleton class — so every instance it allocates is an exception; the class an `ExceptionClass` handle names |
 | carrier record | one interpreter's record of the class each naming site of a macro-implemented `TypedData` type — its own `class` or an enum variant's — was marked as, and of each class an `InlineStruct` type was marked as together with the type it belongs to and the class `mark_carriers` last prepared for it; `mark_carriers` writes it and every naming of such a class, and every conversion to an inline struct, reads it |

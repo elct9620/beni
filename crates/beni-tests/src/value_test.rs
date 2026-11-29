@@ -107,8 +107,8 @@ fn funcall_with_block_yields_to_the_passed_block() {
     // A block that records each doubled element into a global array.
     // `Array#each` yields every element to it; reading `$seen` back
     // proves the block reached the dispatched method and ran.
-    let cxt = Ccontext::new(&mrb, c"funcall_block.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"funcall_block.rb");
     cxt.load_nstring(b"$seen = []")
         .expect("the test source must compile and run");
     let block = Proc::from_value(
@@ -136,8 +136,8 @@ fn funcall_with_block_yields_to_the_passed_block() {
 fn funcall_with_block_surfaces_a_raised_exception_as_err() {
     let mrb = open_mrb();
 
-    let cxt = Ccontext::new(&mrb, c"funcall_block_raise.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"funcall_block_raise.rb");
     let block = Proc::from_value(
         cxt.load_nstring(b"proc { raise 'boom from block' }")
             .expect("the test source must compile and run"),
@@ -178,8 +178,8 @@ fn the_string_downcast_discriminates_the_string_tag() {
 #[test]
 fn handle_downcasts_discriminate_module_range_and_exception() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"tag_pred_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"tag_pred_test.rb");
 
     let module = cxt
         .load_nstring(b"Enumerable")
@@ -227,7 +227,8 @@ fn handle_downcasts_discriminate_module_range_and_exception() {
 #[test]
 fn to_string_reads_a_string_subclass_result() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"to_s_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"to_s_test.rb");
 
     // `to_s` returns a String *subclass* instance: String-tagged, so it
     // reads the same way as a plain String. The tag, not the classname,
@@ -259,8 +260,8 @@ fn inspect_renders_the_ruby_debug_string() {
 #[test]
 fn inspect_swallows_a_raising_inspect_as_empty() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"inspect_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"inspect_test.rb");
 
     let obj = cxt
         .load_nstring(b"class BoomInspect; def inspect; raise 'no'; end; end; BoomInspect.new")
@@ -283,8 +284,8 @@ fn inspect_swallows_a_raising_inspect_as_empty() {
 #[test]
 fn any_to_s_renders_the_default_object_form() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"any_to_s_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"any_to_s_test.rb");
 
     // A user class with no to_s override renders the default
     // `#<ClassName:0x...>` form, built from the class name without
@@ -341,7 +342,8 @@ fn object_id_is_stable_per_value_and_distinct_across_identity() {
 #[test]
 fn equal_surfaces_a_raising_user_method_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"eq_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"eq_test.rb");
 
     let obj = cxt
         .load_nstring(b"class Boom; def ==(o); raise 'no'; end; end; Boom.new")
@@ -361,7 +363,8 @@ fn equal_surfaces_a_raising_user_method_as_err() {
 #[test]
 fn eql_surfaces_a_raising_user_method_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"eql_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"eql_test.rb");
 
     let obj = cxt
         .load_nstring(b"class BoomEql; def eql?(o); raise 'no'; end; end; BoomEql.new")
@@ -408,7 +411,8 @@ fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
     use core::cmp::Ordering;
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"cmp_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"cmp_test.rb");
 
     // A `<=>` is only obliged to return negative / zero / positive, so
     // a custom one can answer with any magnitude. `Wide#<=>` reports
@@ -436,7 +440,8 @@ fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
 #[test]
 fn cmp_surfaces_a_raising_user_method_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"cmp_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"cmp_test.rb");
 
     let obj = cxt
         .load_nstring(b"class BoomCmp; def <=>(o); raise 'no'; end; end; BoomCmp.new")
@@ -456,7 +461,8 @@ fn cmp_surfaces_a_raising_user_method_as_err() {
 #[test]
 fn dup_and_clone_surface_a_raising_initialize_copy_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"copy_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"copy_test.rb");
 
     let obj = cxt
         .load_nstring(b"class BoomCopy; def initialize_copy(o); raise 'no'; end; end; BoomCopy.new")
@@ -532,8 +538,8 @@ fn to_r_string_coerces_through_to_s() {
 #[test]
 fn to_r_string_renders_an_integer_without_its_to_s() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"to_r_string_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"to_r_string_test.rb");
 
     // An Integer renders its decimal digits directly, so an override of
     // `Integer#to_s` never runs.
@@ -550,8 +556,8 @@ fn to_r_string_renders_an_integer_without_its_to_s() {
 #[test]
 fn to_r_string_renders_the_default_form_for_a_non_string_to_s() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"to_r_string_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"to_r_string_test.rb");
 
     // A `to_s` answering a non-string falls back to the default render
     // rather than raising, so the coercion still answers a String.
@@ -572,8 +578,8 @@ fn to_r_string_renders_the_default_form_for_a_non_string_to_s() {
 #[test]
 fn to_r_string_surfaces_a_raising_to_s_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"to_r_string_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"to_r_string_test.rb");
 
     let raising = cxt
         .load_nstring(b"class RaiseToS; def to_s; raise 'no'; end; end; RaiseToS.new")
@@ -587,8 +593,8 @@ fn to_r_string_surfaces_a_raising_to_s_as_err() {
 #[test]
 fn to_r_string_renders_a_symbol_and_a_class_without_their_to_s() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"to_r_string_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"to_r_string_test.rb");
     cxt.load_nstring(b"class Symbol; def to_s; 'overridden'; end; end")
         .expect("the test source must compile and run");
 
@@ -614,8 +620,8 @@ fn to_r_string_renders_a_symbol_and_a_class_without_their_to_s() {
 #[test]
 fn to_r_string_surfaces_a_raising_inspect_of_a_singleton_class_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"to_r_string_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"to_r_string_test.rb");
 
     // A singleton class renders through the `inspect` of the class it is
     // attached to, so that `inspect` raising is the coercion's `Err`.
@@ -631,8 +637,8 @@ fn to_r_string_surfaces_a_raising_inspect_of_a_singleton_class_as_err() {
 #[test]
 fn to_r_string_refuses_a_value_without_to_s_as_a_type_error() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"to_r_string_test.rb")
-        .expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"to_r_string_test.rb");
 
     let bare = cxt
         .load_nstring(b"BasicObject.new")
@@ -744,8 +750,8 @@ fn to_bool_follows_ruby_truthiness() {
 #[test]
 fn dup_copies_state_into_an_independent_object() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"dup_test.rb").expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"dup_test.rb");
 
     let orig = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o")
@@ -768,8 +774,8 @@ fn dup_copies_state_into_an_independent_object() {
 #[test]
 fn ivar_set_surfaces_a_frozen_receiver_as_err() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"ivar_set_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_set_test.rb");
     let x = mrb.intern_cstr(c"@x").expect("the name interns");
     let one = 1i32.into_value(&mrb);
 
@@ -789,8 +795,8 @@ fn ivar_set_surfaces_a_frozen_receiver_as_err() {
 #[test]
 fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"const_get_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"const_get_test.rb");
 
     let module = cxt
         .load_nstring(b"module BeniConstHost; FOO = 7; end; BeniConstHost")
@@ -819,8 +825,8 @@ fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
 #[test]
 fn cvar_get_reads_a_class_variable_and_surfaces_an_absent_one_as_err() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"cvar_get_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"cvar_get_test.rb");
 
     let class = cxt
         .load_nstring(b"class BeniCvHost; @@count = 3; end; BeniCvHost")
@@ -851,8 +857,8 @@ fn cvar_get_reads_a_class_variable_and_surfaces_an_absent_one_as_err() {
 #[test]
 fn const_set_assigns_a_constant() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"const_set_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"const_set_test.rb");
 
     let module = cxt
         .load_nstring(b"module BeniConstWriteHost; end; BeniConstWriteHost")
@@ -876,8 +882,8 @@ fn const_set_assigns_a_constant() {
 #[test]
 fn const_remove_removes_a_constant_and_treats_an_absent_one_as_a_no_op() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"const_remove_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"const_remove_test.rb");
 
     let module = cxt
         .load_nstring(b"module BeniConstRemoveHost; GONE = 5; end; BeniConstRemoveHost")
@@ -905,8 +911,8 @@ fn const_remove_removes_a_constant_and_treats_an_absent_one_as_a_no_op() {
 #[test]
 fn const_defined_at_answers_only_for_the_receivers_own_constant() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"const_defined_at_test.rb")
-        .expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"const_defined_at_test.rb");
 
     let child = cxt
         .load_nstring(
@@ -948,8 +954,8 @@ fn const_defined_at_answers_only_for_the_receivers_own_constant() {
 #[test]
 fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"cvar_set_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"cvar_set_test.rb");
 
     let class = cxt
         .load_nstring(b"class BeniCvWriteHost; end; BeniCvWriteHost")
@@ -985,8 +991,8 @@ fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
 #[test]
 fn cvar_defined_tests_class_variable_presence_walking_the_ancestry() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"cvar_defined_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"cvar_defined_test.rb");
 
     let child = cxt
         .load_nstring(
@@ -1009,8 +1015,8 @@ fn cvar_defined_tests_class_variable_presence_walking_the_ancestry() {
 #[test]
 fn cvar_accessors_accept_a_singleton_class_receiver() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"cvar_sclass_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"cvar_sclass_test.rb");
 
     // A singleton class carries `MRB_TT_SCLASS`, inside the guarded
     // family: the accessors must keep working through it.
@@ -1035,8 +1041,8 @@ fn cvar_accessors_accept_a_singleton_class_receiver() {
 #[test]
 fn ivar_defined_tests_instance_variable_presence() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"ivar_defined_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_defined_test.rb");
 
     let obj = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o")
@@ -1055,8 +1061,8 @@ fn ivar_defined_tests_instance_variable_presence() {
 #[test]
 fn ivar_remove_yields_the_former_value_and_clears_presence() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"ivar_remove_test.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_remove_test.rb");
 
     let obj = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o")
@@ -1075,8 +1081,8 @@ fn ivar_remove_yields_the_former_value_and_clears_presence() {
 #[test]
 fn ivar_remove_distinguishes_absent_from_a_removed_nil() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"ivar_remove_absent_test.rb")
-        .expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_remove_absent_test.rb");
 
     let obj = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, nil); o")
@@ -1100,8 +1106,8 @@ fn ivar_remove_distinguishes_absent_from_a_removed_nil() {
 #[test]
 fn ivar_remove_surfaces_a_frozen_holder_as_err() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"ivar_remove_frozen_test.rb")
-        .expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_remove_frozen_test.rb");
 
     // A frozen instance-variable holder rejects removal — surfaced as
     // Err instead of unwinding across the call.
@@ -1120,8 +1126,8 @@ fn ivar_remove_surfaces_a_frozen_holder_as_err() {
 #[test]
 fn clone_carries_frozen_state_where_dup_drops_it() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"clone_test.rb").expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"clone_test.rb");
 
     let frozen = cxt
         .load_nstring(b"Object.new.freeze")
@@ -1164,8 +1170,8 @@ fn as_break_views_a_real_escaping_break() {
     // The block is captured via `&` so it stays non-orphan: `break
     // 88` surfaces as an RBreak the yielder catches, and `as_break`
     // reads its carried value back out.
-    let cxt =
-        Ccontext::new(&mrb, c"break_test.rb").expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    cxt.filename(c"break_test.rb");
     let got = cxt
         .load_nstring(b"$beni_break_recv.run(:tag) { break 88 }")
         .expect("the test source must compile and run");
@@ -1384,7 +1390,8 @@ fn ivar_foreach_visits_every_set_instance_variable() {
     use beni::{ForEach, Symbol};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"ivar_foreach.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_foreach.rb");
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
@@ -1455,8 +1462,8 @@ fn ivar_foreach_stops_early_on_stop() {
     use beni::ForEach;
 
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"ivar_foreach_stop.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_foreach_stop.rb");
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
@@ -1495,8 +1502,8 @@ fn ivar_foreach_visits_the_snapshot_when_the_closure_mutates_the_receiver() {
     use beni::{ForEach, Symbol};
 
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"ivar_foreach_mutate.rb")
-        .expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_foreach_mutate.rb");
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
@@ -1537,8 +1544,8 @@ fn ivar_foreach_keeps_snapshot_values_alive_across_removal_and_gc() {
     use beni::{ForEach, RString};
 
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"ivar_foreach_gc.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_foreach_gc.rb");
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
@@ -1582,8 +1589,8 @@ fn ivar_foreach_keeps_snapshot_values_alive_across_removal_and_gc() {
 #[test]
 fn ivar_foreach_resurfaces_a_closure_panic_on_the_rust_side() {
     let mrb = open_mrb();
-    let cxt =
-        Ccontext::new(&mrb, c"ivar_foreach_panic.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"ivar_foreach_panic.rb");
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
@@ -1672,7 +1679,8 @@ fn keeps_an_instance_variable<T: beni::Object>(mrb: &Mrb, holder: T) -> Option<i
 #[test]
 fn every_instance_variable_holder_keeps_an_instance_variable() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb, c"holders.rb").expect("allocating the context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"holders.rb");
     let eval = |src: &[u8]| cxt.load_nstring(src).expect("the source evaluates");
 
     let object = RObject::from_value(eval(b"Object.new")).expect("a plain object");
