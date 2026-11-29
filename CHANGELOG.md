@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.28.0](https://github.com/elct9620/beni/compare/v0.27.0...v0.28.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **beni:** `Ccontext::new` takes only the interpreter. A caller that passed a filename sets it on the context: `let mut cxt = Ccontext::new(&mrb)?; cxt.filename(c"main.rb");`
+
+### Features
+
+* **beni:** create a compile context without a filename, set through Ccontext::filename ([ceb4317](https://github.com/elct9620/beni/commit/ceb4317e959a999ff01f3fefc807be6666273a39))
+* **beni:** identify a frame's code through DebugInspector::frame_iseq_get ([91ede11](https://github.com/elct9620/beni/commit/91ede11292bd75e07c5a6edd2cf05af17850dd27))
+* **beni:** tell the root fiber apart through DebugInspector::is_root_fiber ([f7adfd2](https://github.com/elct9620/beni/commit/f7adfd2c3adb148b3b02fbb1f27336cb0be9f977))
+
+
+### Bug Fixes
+
+* **beni:** keep the hook trampoline free of cleanup pads on MSVC ([3d47749](https://github.com/elct9620/beni/commit/3d477496ee37d626b67bd88f3fd9aee4d2864b63))
+* **beni:** parse inside a protected frame so a too-long filename is an Err ([258fe0c](https://github.com/elct9620/beni/commit/258fe0c4f4858e8e5f65d466558591ab35d1bc19))
+
+
+### Performance Improvements
+
+* **beni:** lend a debug read the file names the symbol table keeps ([e3a8a87](https://github.com/elct9620/beni/commit/e3a8a8773847a598c8e6fc917b4f9668a1d21ba6))
+* **beni:** step a hook's frame into its instruction only to raise ([edb105c](https://github.com/elct9620/beni/commit/edb105cba147dc30a4d998bfdef43bb824753117))
+
 ## [0.27.0](https://github.com/elct9620/beni/compare/v0.26.0...v0.27.0) (2026-11-11)
 
 
