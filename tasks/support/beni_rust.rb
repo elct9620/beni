@@ -63,17 +63,6 @@ module BeniRust
     }
   end
 
-  # What every cargo test task hands its test binaries: a skip for each
-  # test BENI_TEST_SKIP names, whitespace-separated. A CI job running a
-  # release the crates do not support yet lists its known failures
-  # there, so the chain still fails on any other.
-  def self.test_harness_args
-    names = ENV.fetch("BENI_TEST_SKIP", "").split
-    return [] if names.empty?
-
-    ["--", *names.flat_map { |name| ["--skip", name] }]
-  end
-
   # What a documentation host sets: DOCS_RS on and no archive discovery
   # variable, so beni-sys stages the generated documentation bindings.
   # Its own target dir, since flipping DOCS_RS would otherwise

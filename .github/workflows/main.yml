@@ -67,8 +67,7 @@ jobs:
   # platform and mruby release. Tarballs are not cached: a real
   # download is what exercises each platform's detection. A release
   # candidate's combination is experimental and only warns, since the crates
-  # promise behavior on final releases alone. It skips its known
-  # failures by name, so a new failure still turns it red.
+  # promise behavior on final releases alone.
   verify:
     runs-on: ${{ matrix.os }}
     name: Verify (${{ matrix.os }}, mruby ${{ matrix.mruby }})
@@ -89,17 +88,8 @@ jobs:
           - os: ubuntu-latest
             mruby: 4.1.0-rc2
             experimental: true
-            # Prism, 4.1's compiler, reports diagnostics and filenames
-            # differently until the compile surface is reconciled with it.
-            test_skip: >-
-              a_filename_too_long_to_be_a_symbol
-              warnings_answer_empty_before_a_load_and_after_a_clean_one
-              warnings_carry_the_compiler_diagnostics_a_load_produced
-              eval_stamps_no_filename_so_a_raise_carries_no_backtrace
-              eval_still_runs_source_the_compiler_warns_about
     env:
       BENI_MRUBY_VERSION: ${{ matrix.mruby }}
-      BENI_TEST_SKIP: ${{ matrix.test_skip }}
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3

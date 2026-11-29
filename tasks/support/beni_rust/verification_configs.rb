@@ -112,7 +112,7 @@ module BeniRust
   # link the test binaries against each of its WASI archives.
   def self.test_against(config)
     stage(config)
-    cargo(config, "host", "test", "-p", "beni", "-p", "beni-tests", *test_harness_args)
+    cargo(config, "host", "test", "-p", "beni", "-p", "beni-tests")
     config.builds.compact.each_key { |build| cargo(config, build, "test", "--workspace", "--no-run") }
   end
 

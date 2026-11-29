@@ -66,10 +66,6 @@
 #                              single local entry point for "does the
 #                              Rust side build on every target and pass
 #                              where it runs".
-#
-# Every cargo test task skips the tests BENI_TEST_SKIP names, so a chain
-# run against a release the crates do not support yet can list the
-# failures it already knows.
 
 require_relative "support/beni_rust"
 
@@ -93,7 +89,7 @@ namespace :rust do
 
   desc "cargo test the workspace on the host (wasm32 is held to building and linking)"
   cargo_task(:test) do
-    BeniRust.cargo(vendored, "host", "test", "--workspace", *BeniRust.test_harness_args)
+    BeniRust.cargo(vendored, "host", "test", "--workspace")
   end
 
   # Every verification config compiles a different shape of the crates,
