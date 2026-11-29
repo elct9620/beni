@@ -280,10 +280,29 @@ pub(crate) unsafe fn handle_error<F>(mrb: &Mrb, f: F) -> Value
 where
     F: FnOnce() -> Result<Value, Error>,
 {
+    // SAFETY: forwarded from the caller's bridge-frame contract.
+    unsafe { handle_error_with(mrb, f, || ()) }
+}
+
+/// As `handle_error`, running `before_raise` once the error is caught
+/// and before it is raised.
+///
+/// # Safety
+///
+/// As `raise_error`: bridge frame only, `before_raise` included — it
+/// captures nothing that needs `Drop`.
+pub(crate) unsafe fn handle_error_with<F, B>(mrb: &Mrb, f: F, before_raise: B) -> Value
+where
+    F: FnOnce() -> Result<Value, Error>,
+    B: FnOnce(),
+{
     match crate::sys::catch_unwind(std::panic::AssertUnwindSafe(f)).and_then(|res| res) {
         Ok(value) => value,
-        // SAFETY: forwarded from the caller's bridge-frame contract.
-        Err(err) => unsafe { raise_error(mrb, err) },
+        Err(err) => {
+            before_raise();
+            // SAFETY: forwarded from the caller's bridge-frame contract.
+            unsafe { raise_error(mrb, err) }
+        }
     }
 }
 

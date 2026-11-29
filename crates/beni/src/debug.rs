@@ -136,45 +136,29 @@ unsafe extern "C" fn code_fetch_hook(
         pc,
         _call: PhantomData,
     };
-    let step_in = StepIn {
-        // SAFETY: the running frame is the one `pc` stands in, and the
-        // hook runs no Ruby, so it stays in place.
-        frame: unsafe { (*(*mrb.as_ptr()).c).ci },
-        pc,
-    };
-    // SAFETY: this is a bridge frame mruby may unwind out of; the one
-    // value needing `Drop` moves into the closure, which drops or forgets
-    // it before any raise.
+    // mruby finds the rescue covering a raise, and the line its backtrace
+    // names, from the frame's pc taken as already past the instruction
+    // that raised (`catch_handler_find` in `vendor/mruby/src/vm.c`, and
+    // the `pc[-1]` of `src/backtrace.c`). The hook runs with the pc at
+    // the start of the instruction, so an `Err` or a panic steps it one
+    // byte in before the raise, landing it on this instruction rather
+    // than the one before.
+    // SAFETY: the running frame is the one `pc` stands in, and the hook
+    // runs no Ruby, so it stays in place.
+    let frame = unsafe { (*(*mrb.as_ptr()).c).ci };
+    // SAFETY: this is a bridge frame mruby may unwind out of, holding
+    // nothing that needs `Drop`; an instruction is at least one byte
+    // long.
     unsafe {
-        crate::method::handle_error(mrb, move || {
-            hook(arg)?;
-            core::mem::forget(step_in);
-            Ok(crate::value::qnil().as_value())
-        })
+        crate::method::handle_error_with(
+            mrb,
+            || {
+                hook(arg)?;
+                Ok(crate::value::qnil().as_value())
+            },
+            || (*frame).pc = pc.add(1),
+        )
     };
-}
-
-/// Steps the running frame one byte into the instruction a hook was
-/// called before, when the hook's `Err` or panic leaves without it
-/// returning. mruby finds the rescue covering a raise, and the line its
-/// backtrace names, from the frame's pc taken as already past the
-/// instruction that raised (`catch_handler_find` in
-/// `vendor/mruby/src/vm.c`, and the `pc[-1]` of `src/backtrace.c`); the
-/// hook runs with the pc at the start of the instruction, so the step
-/// lands the raise on this instruction rather than the one before.
-#[cfg(mrb_debug_hook)]
-struct StepIn {
-    frame: *mut sys::mrb_callinfo,
-    pc: *const sys::mrb_code,
-}
-
-#[cfg(mrb_debug_hook)]
-impl Drop for StepIn {
-    fn drop(&mut self) {
-        // SAFETY: the frame stays in place while the hook runs, and an
-        // instruction is at least one byte long.
-        unsafe { (*self.frame).pc = self.pc.add(1) };
-    }
 }
 
 /// The instruction a code fetch hook was called before — magnus's
