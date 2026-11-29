@@ -105,22 +105,18 @@ impl ParseMessage {
     /// `slot` must point at a live `mrb_parser_message` belonging to a
     /// parser that has not been freed.
     pub(crate) unsafe fn from_slot(slot: *const sys::mrb_parser_message) -> Self {
-        // SAFETY: the caller guarantees `slot` points at a live slot.
-        let text = unsafe { (*slot).message };
-        if text.is_null() {
+        // SAFETY: the caller guarantees `slot` points at a live slot, and
+        // the parser copies a diagnostic's text with its terminator into
+        // its own pool.
+        let Some(message) = (unsafe { crate::sys::owned_str((*slot).message) }) else {
             return Self::unrecorded();
-        }
+        };
         Self {
             // SAFETY: as above.
             line: unsafe { (*slot).lineno },
             // SAFETY: as above.
             column: unsafe { (*slot).column },
-            // SAFETY: `text` is non-NULL and NUL-terminated — the
-            // parser copies the diagnostic with its terminator into
-            // its own pool.
-            message: unsafe { core::ffi::CStr::from_ptr(text) }
-                .to_string_lossy()
-                .into_owned(),
+            message,
         }
     }
 }
