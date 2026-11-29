@@ -266,13 +266,14 @@ fn no_frames_are_found_with_no_ruby_call_running() {
     assert_eq!(mrb.debug_inspector_current_depth(), 0);
     let read = mrb
         .debug_inspector_open(|frames| {
-            (0..2).all(|index| {
-                frames.frame_depth(index).is_none()
-                    && frames.frame_path(index).is_none()
-                    && frames.frame_lineno(index).is_none()
-                    && frames.frame_self_get(index).is_none()
-                    && frames.frame_local_variables(index).is_none()
-            })
+            frames.is_root_fiber()
+                && (0..2).all(|index| {
+                    frames.frame_depth(index).is_none()
+                        && frames.frame_path(index).is_none()
+                        && frames.frame_lineno(index).is_none()
+                        && frames.frame_self_get(index).is_none()
+                        && frames.frame_local_variables(index).is_none()
+                })
         })
         .expect("the closure answers");
     assert_eq!(bool::from_value(read), Some(true));

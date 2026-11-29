@@ -494,6 +494,22 @@ fn a_hook_in_a_fiber_reads_only_that_fibers_frames() {
 }
 
 #[test]
+fn a_hook_tells_the_root_fiber_from_a_resumed_one() {
+    let mut mrb = open_mrb();
+    let source = "a = 1\nFiber.new do\n  y = 3\n  y\nend.resume\n";
+
+    let at_top = read_at(&mut mrb, source, 1, |arg| {
+        arg.debug_inspector().is_root_fiber()
+    });
+    let in_fiber = read_at(&mut mrb, source, 4, |arg| {
+        arg.debug_inspector().is_root_fiber()
+    });
+
+    assert!(at_top, "the top level runs in the root fiber");
+    assert!(!in_fiber, "the block runs in the fiber that resumed it");
+}
+
+#[test]
 fn the_running_frames_line_is_the_instructions() {
     let mut mrb = open_mrb();
     let agree = Arc::new(Mutex::new(Vec::new()));

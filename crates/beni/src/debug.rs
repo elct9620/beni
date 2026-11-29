@@ -329,6 +329,16 @@ impl<'a> DebugInspector<'a> {
         Some(class)
     }
 
+    /// Whether the running fiber is the root fiber, the one the
+    /// interpreter starts in; true with no Ruby call running. magnus has
+    /// no such read, for CRuby's `Fiber.current` serves a tracepoint;
+    /// mruby's runs Ruby, which neither a hook nor a read may.
+    pub fn is_root_fiber(self) -> bool {
+        // SAFETY: a read runs no Ruby, so the state stays live.
+        let state = unsafe { &*self.mrb };
+        core::ptr::eq(state.c, state.root_c)
+    }
+
     /// The identity of the indexed frame's code, or nothing for a frame
     /// running Rust or C code. An `Irep` key where magnus answers the
     /// `RubyVM::InstructionSequence` value: mruby's compiled code is an
