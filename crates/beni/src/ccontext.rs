@@ -170,20 +170,33 @@ impl<'mrb> Ccontext<'mrb> {
     /// produced and handing back the parser for the caller to spend.
     /// Source that does not parse is released here and reported as the
     /// compiler's first recorded diagnostic, unless the parse failed on a
-    /// raise the parser caught, which is reported as that exception.
+    /// raise, which is reported as that exception.
     fn parse(&self, source: &[u8]) -> Result<*mut sys::mrb_parser_state, Error> {
-        // SAFETY: `self.mrb` is live by the borrow; `self.raw` was
-        // produced by `mrb_ccontext_new` in `Self::new` and is owned
-        // for the lifetime of `&self`; the source bytes outlive the
-        // call because `mrb_parse_nstring` copies what it keeps.
-        let parser = unsafe {
-            sys::mrb_parse_nstring(
-                self.mrb.as_ptr(),
-                source.as_ptr() as *const core::ffi::c_char,
-                source.len(),
-                self.raw,
-            )
-        };
+        let mut parser = core::ptr::null_mut();
+        // Interning a filename too long to be a symbol raises inside the
+        // parse. mruby 4.0 interns it under the parser's own jump target
+        // and leaves it pending (`MRB_TRY` in `mrb_parser_parse`); from
+        // 4.1 it is interned as the parser is allocated, outside any jump
+        // target (`parser_alloc` in `mrbgems/mruby-compiler/src/mruby_compat.c`),
+        // so the protected frame is what catches it.
+        let parsed = self.mrb.protect_unit(|mrb| {
+            // SAFETY: `mrb` is live by the borrow; `self.raw` was
+            // produced by `mrb_ccontext_new` in `Self::new` and is owned
+            // for the lifetime of `&self`; the source bytes outlive the
+            // call because `mrb_parse_nstring` copies what it keeps.
+            parser = unsafe {
+                sys::mrb_parse_nstring(
+                    mrb.as_ptr(),
+                    source.as_ptr() as *const core::ffi::c_char,
+                    source.len(),
+                    self.raw,
+                )
+            };
+        });
+        if let Err(raised) = parsed {
+            self.warnings.replace(Vec::new());
+            return Err(raised);
+        }
         if parser.is_null() {
             self.warnings.replace(Vec::new());
             return Err(Error::Syntax(ParseMessage::unrecorded()));
