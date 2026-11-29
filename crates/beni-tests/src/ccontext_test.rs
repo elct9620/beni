@@ -112,28 +112,33 @@ fn a_context_survives_a_parse_failure_and_keeps_loading() {
     assert_eq!(i32::from_value(got), Some(2));
 }
 
+/// Source both of mruby's compilers warn about and still run: a `-1`
+/// after a method name reads as an argument or as a subtraction.
+const AMBIGUOUS_ARGUMENT: &[u8] = b"def m(x)\n  x\nend\nm -1\n";
+
 #[test]
 fn warnings_carry_the_compiler_diagnostics_a_load_produced() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
-    // `else` on a `begin` with no `rescue` never runs; mruby warns.
     let got = cxt
-        .load_nstring(b"begin\n  1\nelse\n  2\nend\n")
+        .load_nstring(AMBIGUOUS_ARGUMENT)
         .expect("a warning must not change the load's outcome");
 
-    assert_eq!(i32::from_value(got), Some(2), "the useless else still runs");
+    assert_eq!(
+        i32::from_value(got),
+        Some(-1),
+        "`-1` is read as the argument"
+    );
     let warnings = cxt.warnings();
     assert_eq!(warnings.len(), 1, "got {warnings:?}");
     assert!(
-        warnings[0].message().contains("else without rescue"),
+        warnings[0].message().contains("ambiguous first argument"),
         "unexpected warning: {}",
         warnings[0].message()
     );
-    // mruby resolves the `begin` node at its `end`, so that is where it
-    // places the warning.
-    assert_eq!(warnings[0].line(), 5);
+    assert_eq!(warnings[0].line(), 4);
 }
 
 #[test]
@@ -144,11 +149,12 @@ fn warnings_answer_empty_before_a_load_and_after_a_clean_one() {
 
     assert!(cxt.warnings().is_empty(), "a context that has run no load");
 
-    cxt.load_nstring(b"begin\n  1\nelse\n  2\nend\n")
+    cxt.load_nstring(AMBIGUOUS_ARGUMENT)
         .expect("the warning source must still run");
     assert_eq!(cxt.warnings().len(), 1);
 
-    cxt.load_nstring(b"1 + 1").expect("clean source must run");
+    cxt.load_nstring(b"Object.new")
+        .expect("clean source must run");
     assert!(
         cxt.warnings().is_empty(),
         "warnings answer the most recent load, not every load"
@@ -384,7 +390,7 @@ fn a_context_with_no_filename_stamps_nothing_and_keeps_its_warnings() {
     let mrb = open_mrb();
     let cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
 
-    cxt.load_nstring(b"begin\n  1\nelse\n  2\nend\n")
+    cxt.load_nstring(AMBIGUOUS_ARGUMENT)
         .expect("a warning must not change the load's outcome");
     assert_eq!(cxt.warnings().len(), 1, "the context answers the warning");
 

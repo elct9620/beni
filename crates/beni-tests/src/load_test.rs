@@ -84,10 +84,10 @@ fn eval_still_runs_source_the_compiler_warns_about() {
     // The borrowed context captures the warning and is released with
     // it; a caller who wants the warning holds a context of their own.
     let got = mrb
-        .eval::<beni::Value>("begin\n  1\nelse\n  2\nend\n")
+        .eval::<beni::Value>("def m(x)\n  x\nend\nm -1\n")
         .expect("a warning must not change the load's outcome");
 
-    assert_eq!(i32::from_value(got), Some(2));
+    assert_eq!(i32::from_value(got), Some(-1));
 }
 
 /// The `ScriptError` a blob mruby cannot read as a program comes back
