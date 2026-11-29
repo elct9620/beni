@@ -340,6 +340,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = debug::DebugInspector::frame_local_variables;
     let _ = debug::DebugInspector::frame_self_get;
     let _ = debug::DebugInspector::frame_class_get;
+    let _ = debug::DebugInspector::frame_iseq_get;
     let _ = Mrb::debug_inspector_current_depth;
     let _ = Mrb::debug_inspector_open::<fn(debug::DebugInspector<'_>) -> i32, i32>;
     let _ = Mrb::exc_get::<&core::ffi::CStr>;

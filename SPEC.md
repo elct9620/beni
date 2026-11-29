@@ -2103,9 +2103,12 @@ A `DebugInspector` reads the frames of the running fiber, mirroring `magnus`'s `
 | `frame_method_id` | the name of its method, as `method_id` does |
 | `frame_self_get` | its `self` |
 | `frame_class_get` | the class or module defining its method, as `defined_class` does |
+| `frame_iseq_get` | the identity of its code, mirroring `magnus`'s `frame_iseq_get` |
 | `frame_local_variables` | each local variable its code can name, with its value |
 
-A frame running Rust or C code has no file name, no line, and no local variables. Code compiled without its local variable names declares none. A `DebugInspector` writes nothing.
+A frame running Rust or C code has no file name, no line, no code identity, and no local variables. Code compiled without its local variable names declares none. A `DebugInspector` writes nothing.
+
+A code identity is an `Irep` key, comparable and hashable and nothing more: it reads no code and crosses threads. Each method body, block, class or module body, and top-level program is one unit of compiled code. Frames running the same unit answer equal keys, and frames running different units both still held answer different keys. A unit is held while a proc or a running frame keeps it; a unit released afterwards may share its key with a unit compiled later.
 
 ##### Local variables
 

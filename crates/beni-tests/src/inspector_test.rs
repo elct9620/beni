@@ -197,6 +197,67 @@ fn a_file_name_in_the_symbol_table_is_lent_and_outlasts_later_interning() {
     );
 }
 
+std::thread_local! {
+    static CODE_KEYS: std::cell::RefCell<Vec<Option<beni::debug::Irep>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Record the code identity of this method's frame and the three beneath.
+fn record_code_keys(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
+    mrb.debug_inspector_open(|frames| {
+        CODE_KEYS.with_borrow_mut(|keys| keys.extend((0..4).map(|i| frames.frame_iseq_get(i))));
+    })
+}
+
+fn define_record_code_keys(mrb: &Mrb) {
+    mrb.class_object()
+        .define_method(mrb, c"record_code_keys", beni::method!(record_code_keys, 0))
+        .expect("registering the method succeeds");
+}
+
+#[test]
+fn frames_running_the_same_code_answer_the_same_code_identity() {
+    let mrb = open_mrb();
+    define_record_code_keys(&mrb);
+
+    run(
+        &mrb,
+        "def rec(n)\n  n == 0 ? record_code_keys : rec(n - 1)\nend\nrec(1)\n",
+    )
+    .expect("the source runs");
+
+    let keys = CODE_KEYS.with_borrow_mut(std::mem::take);
+    assert_eq!(
+        keys[0], None,
+        "the Rust method's frame runs no compiled code"
+    );
+    assert!(keys[1].is_some());
+    assert_eq!(keys[1], keys[2], "both `rec` frames run its body");
+    assert_ne!(keys[2], keys[3], "the top level is other code");
+}
+
+#[test]
+fn blocks_compiled_from_different_files_answer_different_code_identities() {
+    let mrb = open_mrb();
+    define_record_code_keys(&mrb);
+    for (file, global) in [(c"first.rb", "$first"), (c"second.rb", "$second")] {
+        Ccontext::new(&mrb, file)
+            .expect("allocating the compile context must succeed")
+            .load_nstring(format!("{global} = proc {{ record_code_keys }}\n").as_bytes())
+            .expect("the block is made");
+    }
+
+    run(&mrb, "$first.call\n$second.call\n").expect("the source runs");
+
+    let keys = CODE_KEYS.with_borrow_mut(std::mem::take);
+    let (first, second) = (keys[1], keys[5]);
+    assert!(first.is_some() && second.is_some());
+    let differ = std::thread::spawn(move || first != second)
+        .join()
+        .expect("the keys cross to another thread");
+    assert!(differ);
+}
+
 #[test]
 fn no_frames_are_found_with_no_ruby_call_running() {
     let mrb = open_mrb();

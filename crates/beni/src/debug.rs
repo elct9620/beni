@@ -307,6 +307,17 @@ impl<'a> DebugInspector<'a> {
         Some(class)
     }
 
+    /// The identity of the indexed frame's code, or nothing for a frame
+    /// running Rust or C code. An `Irep` key where magnus answers the
+    /// `RubyVM::InstructionSequence` value: mruby's compiled code is an
+    /// `mrb_irep`, which no Ruby object wraps.
+    pub fn frame_iseq_get(self, index: usize) -> Option<Irep> {
+        let frame = self.frame(index)?;
+        // SAFETY: as `frame_local_variables`.
+        let irep = unsafe { sys::mrb_ci_irep_func(frame) };
+        (!irep.is_null()).then_some(Irep(irep as usize))
+    }
+
     /// Each local variable the indexed frame's code can name, with its
     /// value: its own scope's, then each enclosing scope's out to the
     /// nearest scope start, an inner variable hiding an outer one of the
@@ -450,6 +461,15 @@ impl<'a> DebugInspector<'a> {
         Some((irep, unsafe { frame.pc.sub(1) }))
     }
 }
+
+/// The identity of a unit of compiled code — a method body, a block, a
+/// class or module body, or a top-level program — as
+/// `DebugInspector::frame_iseq_get` reads it. Compares and hashes only;
+/// it reads no code. It names its code while a proc or a running frame
+/// keeps that code, and code released afterwards may share it with code
+/// compiled later.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Irep(usize);
 
 /// The class or module `class` stands for. A method's frame holds the
 /// class its method was found in, which for a module's method or a class
