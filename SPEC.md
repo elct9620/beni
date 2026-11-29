@@ -2196,7 +2196,7 @@ A compile context is created against a live interpreter and released when it is 
 
 | Filename | Setting it | Every later load and compile under the context |
 |---|---|---|
-| none set | — | stamps nothing: the code carries no file name or line numbers |
+| none set | — | stamps the release's default: none before mruby 4.1, so the code carries no file name or line numbers; from 4.1 the compiler names the code `-e` and records its lines |
 | under `UINT16_MAX` bytes | accepted | stamps the filename |
 | `UINT16_MAX` bytes or more | accepted | fails with the creating interns' `ArgumentError` |
 
@@ -2256,8 +2256,8 @@ The compiler's diagnostics never reach the process's standard error. The returne
 | Context | Filename stamp | Captured warnings |
 |---|---|---|
 | caller's own, with a filename | stamped; source-line backtrace | answered by the context |
-| caller's own, with none | none; no source-line backtrace | answered by the context |
-| borrowed | none; no source-line backtrace | gone when the load returns |
+| caller's own, with none | the release's default, as with no filename set | answered by the context |
+| borrowed | the release's default, as with no filename set | gone when the load returns |
 
 The borrowed context differs only where a context is the thing that would carry the difference. A caller who wants the warnings holds a context of their own, and one who wants the stamp sets its filename.
 

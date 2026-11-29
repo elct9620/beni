@@ -64,17 +64,21 @@ fn eval_surfaces_a_parse_failure_with_its_location() {
 }
 
 #[test]
-fn eval_stamps_no_filename_so_a_raise_carries_no_backtrace() {
+fn eval_compiles_under_the_releases_default_filename() {
     let mrb = open_mrb();
 
     let err = mrb
         .eval::<beni::Value>("def outer\n  raise 'deep'\nend\nouter\n")
         .expect_err("a raising script must come back Err");
 
-    assert!(
-        err.backtrace(&mrb).is_empty(),
-        "the borrowed context is unnamed, so nothing packs frames"
-    );
+    // Before mruby 4.1 code compiled with no filename carries no lines,
+    // so nothing packs frames; from 4.1 the compiler names it `-e`.
+    let expected: &[&str] = if cfg!(mruby_lt_4_1) {
+        &[]
+    } else {
+        &["-e:2:in outer", "-e:4"]
+    };
+    assert_eq!(err.backtrace(&mrb), expected);
 }
 
 #[test]

@@ -386,7 +386,7 @@ fn raised_backtrace(mrb: &Mrb, cxt: &Ccontext<'_>) -> Vec<String> {
 }
 
 #[test]
-fn a_context_with_no_filename_stamps_nothing_and_keeps_its_warnings() {
+fn a_context_with_no_filename_stamps_the_releases_default_and_keeps_its_warnings() {
     let mrb = open_mrb();
     let cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
 
@@ -394,11 +394,10 @@ fn a_context_with_no_filename_stamps_nothing_and_keeps_its_warnings() {
         .expect("a warning must not change the load's outcome");
     assert_eq!(cxt.warnings().len(), 1, "the context answers the warning");
 
-    let backtrace = raised_backtrace(&mrb, &cxt);
-    assert!(
-        backtrace.iter().all(|line| !line.contains(':')),
-        "no source line is stamped: {backtrace:?}"
-    );
+    // Before mruby 4.1 code compiled with no filename carries no lines;
+    // from 4.1 the compiler names it `-e`.
+    let expected: &[&str] = if cfg!(mruby_lt_4_1) { &[] } else { &["-e:1"] };
+    assert_eq!(raised_backtrace(&mrb, &cxt), expected);
 }
 
 #[test]
