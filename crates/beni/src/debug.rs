@@ -328,9 +328,7 @@ impl<'a> DebugInspector<'a> {
     /// `RubyVM::InstructionSequence` value: mruby's compiled code is an
     /// `mrb_irep`, which no Ruby object wraps.
     pub fn frame_iseq_get(self, index: usize) -> Option<Irep> {
-        let frame = self.frame(index)?;
-        // SAFETY: as `frame_local_variables`.
-        let irep = unsafe { sys::mrb_ci_irep_func(frame) };
+        let (_, irep) = self.frame_with_code(index)?;
         (!irep.is_null()).then_some(Irep(irep as usize))
     }
 
@@ -341,11 +339,8 @@ impl<'a> DebugInspector<'a> {
     /// running Rust or C code, or code compiled without its local
     /// variable names, declares none.
     pub fn frame_local_variables(self, index: usize) -> Option<Vec<(Id, Value)>> {
-        let frame = self.frame(index)?;
+        let (frame, mut irep) = self.frame_with_code(index)?;
         let mut locals: Vec<(Id, Value)> = Vec::new();
-        // SAFETY: `frame` lies in the running fiber's frame stack, which
-        // stays in place while a read runs no Ruby.
-        let mut irep = unsafe { sys::mrb_ci_irep_func(frame) };
         let mut proc_ = frame.proc_;
         // The frame's registers hold `self` then each of its own locals.
         let mut values = frame.stack.cast_const();
@@ -456,13 +451,23 @@ impl<'a> DebugInspector<'a> {
         Some(unsafe { &*base.add(depth) })
     }
 
+    /// The indexed frame and its code, the code NULL for a frame running
+    /// Rust or C code.
+    fn frame_with_code(
+        self,
+        index: usize,
+    ) -> Option<(&'a sys::mrb_callinfo, *const sys::mrb_irep)> {
+        let frame = self.frame(index)?;
+        // SAFETY: `frame` lies in the running fiber's frame stack, which
+        // stays in place while a read runs no Ruby.
+        Some((frame, unsafe { sys::mrb_ci_irep_func(frame) }))
+    }
+
     /// The indexed frame's code and the instruction it stands at: the
     /// one about to run for the running frame, the call it waits on for
     /// any other.
     fn position(self, index: usize) -> Option<(*const sys::mrb_irep, *const sys::mrb_code)> {
-        let frame = self.frame(index)?;
-        // SAFETY: as `frame_local_variables`.
-        let irep = unsafe { sys::mrb_ci_irep_func(frame) };
+        let (frame, irep) = self.frame_with_code(index)?;
         if irep.is_null() || frame.pc.is_null() {
             return None;
         }
