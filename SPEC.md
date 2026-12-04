@@ -1038,7 +1038,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Marks a class so its instances carry Rust data; prepares a `TypedData` type's carrier classes in an interpreter | the class's instances are neither plain objects nor data carriers: a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number (`TypeError`); preparing also when a class path resolves to no class, or to a value that is not a class | `Result` |
 | Reads a data carrier's payload through an `RTypedData` handle; copies a carrier through `typed_data::Dup`'s `clone` | the carrier holds no payload, or one of another data type (`TypeError`); `clone` also when it is passed an argument (`ArgumentError`), the copy's `initialize_copy` raises, or that `initialize_copy` installs a payload of another data type (`TypeError`) | `Result` |
 | Prepares an `InlineStruct` type's class in an interpreter; converts a value to an inline struct of a type; replaces an inline struct's payload | preparing: the class's instances are not plain objects and the class does not belong to the same type (`TypeError`), or the class path resolves to no class or to a value that is not a class; converting: the value is no inline struct of the type (`TypeError`); replacing: the receiver is frozen (`FrozenError`) | `Result` |
-| Reads the call's arguments by shape: a scan read or the single-argument read in a method registered for any arity; a named keyword read of a keyword hash | the call does not fit the read's shape: too few or too many positionals; an argument or keyword value of the wrong type; a missing required block; a missing required keyword; a keyword no list names when the read collects no rest. A scan read of an array-handle splat and an optional block alone fits every call | `Result` |
+| Reads the call's arguments by shape: a scan read or the single-argument read in a method registered for any arity; a named keyword read of a keyword hash; a block read | the call does not fit the read's shape: too few or too many positionals; an argument or keyword value of the wrong type; a missing required block; a missing required keyword; a keyword no list names when the read collects no rest. A scan read of an array-handle splat and an optional block alone fits every call | `Result` |
 | Compiles and runs Ruby source, under a caller's compile context or one borrowed for the load | the source does not parse; the context's filename is too long to be a symbol; from mruby 4.1, a name the program carries finds no dynamic symbol slot; a codegen step fails; the program raises while it runs | `Result`; a parse failure carries a parse message, every other failure carries the exception |
 | Switches fibers: a fiber creation, resume, or alive test; a registered method's returned fiber yield | creation: the `Proc` is backed by a C function; resume: the fiber has finished, is the running fiber or one already resumed, was transferred to, or was never initialized, or its block raises; alive test: the fiber was never initialized; fiber yield: the method runs outside a resumed fiber, or a call from C or Rust code into Ruby stands between the fiber's block and the method | `Result`; a fiber yield's `Err` raised to the method's Ruby caller |
 | Reads or examines without dispatching: an array's borrowed slice; size; emptiness; container duplication; substring read by character range; substring search by byte index; byte comparison; a range's exclusive-end read; instance-variable, class-variable, and constant presence; `respond_to?`; `equal?`; `is_a?`; `instance_of?`; class; type downcast; `nil` test | never | a bare value, or the absent value when the substring range falls outside the read |
@@ -1505,7 +1505,7 @@ A constant name may hold bytes that are not UTF-8, so the path read, the `Class`
 
 ##### Receiver conversion
 
-Every typed method registration, whatever its arity, hands the registered Rust function its receiver converted through `TryConvert`, mirroring `magnus`'s typed `self`. A function taking the receiver as a `Value` sees it unchanged. One taking a typed handle or a Rust value sees the receiver converted by that type's rule. A call failing more than one check raises the first failure in this order:
+A typed registration is a method, mirroring `magnus`'s `method!`, or a function, mirroring its `function!`: a function ignores its receiver, for a module function or a singleton method. Every method registration, whatever its arity, hands the registered Rust function its receiver converted through `TryConvert`, mirroring `magnus`'s typed `self`. A function taking the receiver as a `Value` sees it unchanged. One taking a typed handle or a Rust value sees the receiver converted by that type's rule. A call failing more than one check raises the first failure in this order:
 
 1. A fixed-arity registration's positional count.
 2. The receiver's conversion.
@@ -1515,33 +1515,32 @@ A receiver that fails the conversion raises its exception to the Ruby caller bef
 
 ##### Positional arguments
 
-A typed method registration declares a fixed count of required positionals and, after them, a count of optional positionals. Mirroring `magnus`'s trailing-`Option` arguments, the optional slots are the trailing parameters of the registered Rust function.
+A typed registration declares its arity, mirroring `magnus`'s. The arity counts
+the registered Rust function's parameters after the receiver, or after the
+interpreter handle for a function:
 
-| Positional | Crosses as |
-|---|---|
-| required | its type, through `TryConvert` |
-| optional, present in the call | `Some` of the argument converted through `TryConvert` |
-| optional, omitted | `None` |
+| Arity | Parameters | Derived aspec |
+|---|---|---|
+| `0` through `15` | that many positionals, each through `TryConvert` | the required aspec |
+| `-1` | the call's arguments as a slice | the any-arguments aspec |
+| `-2` | the call's arguments as a new array | the any-arguments aspec |
 
-The registration derives the argument-spec aspec from the two counts.
-
-| Declaration | Derived aspec |
-|---|---|
-| required only | the required aspec |
-| required plus optional | the required-and-optional aspec, accepting the optionals while still requiring the leading ones |
-
-A `TryConvert` failure on a supplied argument, required or optional, raises its exception to the Ruby caller before the body runs, as for the required-only form.
+A `TryConvert` failure on an argument raises its exception to the Ruby caller
+before the body runs. Optional positionals, a splat, keywords, and a block are
+read from the frame under `-1` or `-2`.
 
 ##### Block arguments
 
-A typed method registration declares that it accepts a block. The block crosses as an `Option<Proc>` trailing parameter following the required positionals, mirroring `magnus`'s `Option<Proc>` block argument. The registration derives its aspec by adding the block flag, the aspec mruby uses to mark a method block-accepting, to the required aspec. The parameter is the typed `Proc` the consumer invokes through `Proc::call`; receiving a block needs no `beni::sys`.
+A registered method asks whether it was called with a block through a total
+predicate on the `Mrb` handle, mirroring magnus's `Ruby::block_given_p`. It
+reads the current call and never raises. A second read on the handle answers
+the block itself as a typed `Proc`, mirroring magnus's `Ruby::block_proc`;
+receiving a block needs no `beni::sys`.
 
-A registered method asks whether it was called with a block through a total predicate on the `Mrb` handle, mirroring magnus's `Ruby::block_given_p`. It reads the current call and never raises. It is a plain boolean question: it surfaces neither the call frame's block slot nor any other VM-internal structure.
-
-| Call | Block parameter | Block-given predicate |
+| Call | Block-given predicate | Block read |
 |---|---|---|
-| passes a block | `Some` | `true` |
-| passes none (mruby leaves the block slot nil) | `None` | `false` |
+| passes a block | `true` | the block |
+| passes none | `false` | an `Err` carrying the `ArgumentError` "no block given" mruby's required-block read raises |
 
 ##### Method returns
 
@@ -1560,7 +1559,7 @@ return.
 
 ##### Call frame reads
 
-A method registered for any arity receives the call's arguments as a slice, mirroring `magnus`'s `method!(f, -1)`. The slice is the method's own copy, valid whatever the body re-enters.
+A registration of arity `-1` receives the call's arguments as a slice, and one of arity `-2` as a new array holding the same values, mirroring `magnus`'s `-1` and `-2`. The slice is the method's own copy, valid whatever the body re-enters.
 
 | Call passes | Slice holds |
 |---|---|
@@ -2398,7 +2397,7 @@ through that construct.
 | Rust-native construct | Covers |
 |---|---|
 | a typed handle's downcast read from the value tag | the per-type `_p` macro it stands in for |
-| a typed method definition's required and optional arity counts and block-accepting flag | the argument-spec aspec it declares |
+| a typed registration's arity | the argument-spec aspec it declares |
 
 The derived aspecs are the required, the required-and-optional, the
 any-arguments, and the block aspecs.
@@ -2572,7 +2571,7 @@ as `>= 4.1` or `< 4.1`.
 | A warning message longer than the longest string the interpreter holds, in an archive built with standard I/O | surfaced as a Rust `Err` carrying mruby's `ArgumentError`; nothing is written |
 | Rust panic raised inside a `sys::protect` body | the process aborts at the FFI boundary; never unwinds into mruby's C frames |
 | Registered method whose receiver or argument fails `TryConvert` conversion | the exception the conversion's `Err` carries raised to the Ruby caller, the closure body never runs |
-| A registered method body's scan, single-argument, or named keyword read that the call does not fit — a wrong positional count, an argument or keyword value of the wrong type, a missing required block, a missing required keyword, or an unnamed keyword with no rest to collect it | surfaced to the body as a Rust `Err` carrying the exception raised for the mismatch; nothing raises past the body |
+| A registered method body's scan, single-argument, named keyword, or block read that the call does not fit — a wrong positional count, an argument or keyword value of the wrong type, a missing required block, a missing required keyword, or an unnamed keyword with no rest to collect it | surfaced to the body as a Rust `Err` carrying the exception raised for the mismatch; nothing raises past the body |
 | A heap region buffer too small to hold one heap page | no pages are added and the count answers zero; the interpreter keeps allocating as before |
 | `Gem::init` returns `Err` | interpreter setup aborts, the error surfaces to the embedder |
 

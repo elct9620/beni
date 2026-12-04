@@ -70,11 +70,8 @@
 # rake task.
 ---
 typed:
-  MRB_ARGS_ANY: a typed method's `-1` arity, derived by `Module::define_method`
+  MRB_ARGS_ANY: a typed registration's `-1` or `-2` arity, derived by `Module::define_method`
   MRB_ARGS_NONE: a typed method's `0` arity, derived by `Module::define_method` (the no-argument aspec a zero-arity definition declares)
-  MRB_ARGS_ARG: a typed method's required-and-optional arity, derived by `Module::define_method` (the `method!(f, req, opt)` form's aspec)
-  MRB_ARGS_BLOCK: a typed method's block-accepting flag, derived by `Module::define_method` (the `method!(f, req, &)` form's aspec, OR-ed into the positional aspec)
-  MRB_ARGS_OPT: a typed method's optional positional arity, derived by `Module::define_method` (the optional component of the `method!(f, req, opt)` aspec)
   MRB_ARGS_REQ: a typed method's positional arity, derived by `Module::define_method`
   MRB_SET_INSTANCE_TT: RClass::set_instance_data_tt
   MRB_UNDEF_ALLOCATOR: Class::undef_default_alloc_func
@@ -223,9 +220,9 @@ typed:
     mruby: ">= 4.1"
     note: "`BoxValue`'s drop — undoes the one registration its `BoxValue::new` took, the registry counting registrations (`mrb_gc_unregister`, `vendor/mruby/src/gc.c`)"
   mrb_get_arg1: "`Mrb::arg1` — the single required argument, or the keyword hash when the call passed keywords alone; any other count comes back as the `ArgumentError` `Err`"
-  mrb_get_argc: "`method!(f, -1)`'s argument slice — its length is the call's argument count, a non-empty keyword hash counted as one trailing value as magnus's slice holds it; the positionals alone are a `scan_args` splat beside its keyword part; a fixed- or optional-arity `method!` reads a keyword-less call of a count its arity accepts by this count, with no format parse"
+  mrb_get_argc: "the argument slice or array a `-1` or `-2` registration receives — the call's argument count, a non-empty keyword hash counted last; a fixed arity reads a keyword-less call of its own count by it"
   mrb_get_args: "scan_args — the magnus-shaped frame read; the format string's specifier vocabulary is measured in the get_args_formats lens below, not by this single symbol"
-  mrb_get_argv: "`method!(f, -1)`'s argument slice — a copy of the call's arguments, valid across a VM re-entry, a non-empty keyword hash its last value; a fixed- or optional-arity `method!`'s arguments when a keyword-less call passes a count its arity accepts"
+  mrb_get_argv: "the argument slice or array a `-1` or `-2` registration receives — a copy of the call's arguments, a non-empty keyword hash last; a fixed arity's arguments when a keyword-less call passes its own count"
   mrb_get_mid: "`Mrb::mid` — the name the running call reached its method by, the alias itself through an alias, `None` where no method runs (the id mruby records as 0)"
   mrb_gv_get: Mrb::gv_get
   mrb_gv_remove: Mrb::gv_remove
@@ -494,26 +491,26 @@ extensions:
 # registration. `via` names the covering Rust surface; the `api:formats` gate
 # checks that every specifier the crate hands `mrb_get_args` is marked covered.
 get_args_formats:
-  o: { status: covered, via: "scan_args required / optional / trailing parts, or the typed method registration" }
+  o: { status: covered, via: "scan_args required / optional / trailing parts, or a fixed-arity registration" }
   C: { status: covered, via: "scan_args + FromValue<RClass> / FromValue<RModule>" }
   S: { status: covered, via: "scan_args + TryConvert<RString>" }
   A: { status: covered, via: "scan_args + TryConvert<RArray>" }
   H: { status: covered, via: "scan_args + TryConvert<RHash>" }
-  s: { status: covered, via: "scan_args + FromValue<Vec<u8>> — a copy of the String argument's bytes" }
+  s: { status: covered, via: "scan_args + RString::to_bytes, or a copy of RString::as_slice" }
   z: { status: covered, via: "scan_args + RString::to_c_string" }
   a: { status: covered, via: "scan_args + RArray::entries" }
   c: { status: covered, via: "scan_args + FromValue<RClass> / FromValue<RModule>" }
   f: { status: covered, via: "scan_args + TryConvert<f64> / TryConvert<Float>" }
   i: { status: covered, via: "scan_args + TryConvert<i64> / TryConvert<Integer>" }
-  b: { status: covered, via: "scan_args + FromValue<bool>" }
+  b: { status: covered, via: "scan_args + TryConvert<bool>" }
   n: { status: covered, via: "scan_args + FromValue<Symbol>" }
   d: { status: covered, via: "scan_args + TryConvert for &T / Obj<T>" }
-  "&": { status: covered, via: "scan_args block part, or block-accepting registration" }
+  "&": { status: covered, via: "scan_args block part, or Mrb::block_proc" }
   "*": { status: covered, via: "scan_args splat part — an `RArray` handle or a converted Vec" }
-  "|": { status: covered, via: "scan_args optional part, or optional-positional registration" }
-  "?": { status: covered, via: "the Option a scan_args optional part or an optional-positional registration binds" }
+  "|": { status: covered, via: "scan_args optional part" }
+  "?": { status: covered, via: "the Option a scan_args optional part binds" }
   ":": { status: covered, via: "scan_args keyword part, then get_kwargs by name" }
-  "!": { status: covered, via: "scan_args + FromValue<Option<T>> — nil reads as None, any other value by T's rule" }
+  "!": { status: covered, via: "scan_args + TryConvert<Option<T>>, or Mrb::block_proc's required block" }
   "+": { status: covered, via: "scan_args + ReprValue::check_frozen" }
 subsumed:
   mrb_check_error: "`Mrb::clear_error` — clears the pending exception through `mrb_clear_error` when one is set (`mrb_check_error`, `vendor/mruby/src/error.c`); whether one was set, the bool it returns, is what `Mrb::pending_exc` answers before the clear"
@@ -553,6 +550,9 @@ subsumed:
   mrb_check_string_type: "`FromValue` -> `RString` — the nil-returning String tag check (`mrb_check_string_type`, `vendor/mruby/src/object.c`), see `mrb_check_array_type`"
   mrb_check_type: "the `FromValue` downcasts — the raising assertion over a raw `enum mrb_vtype` (`mrb_check_type`, `vendor/mruby/src/object.c`); every tag a typed caller can name has a downcast whose `None` it raises from, so the assertion tests nothing the typed surface cannot"
 declined:
+  MRB_ARGS_ARG: "an aspec no typed registration declares: magnus's arities name no optional count, so `scan_args` reads optionals under arity `-1` or `-2`"
+  MRB_ARGS_BLOCK: "an aspec flag no typed registration declares: magnus's arities name no block, which `Mrb::block_proc` or `scan_args` reads"
+  MRB_ARGS_OPT: "the optional half of `MRB_ARGS_ARG` — see it"
   mrb_debug_info_alloc: "the compiler's line-table writer (`mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table"
   mrb_debug_info_append_file: "the compiler's line-table writer — see `mrb_debug_info_alloc`"
   mrb_debug_info_free: "releases an irep's line table, which the irep's own release does (`mrb_irep_free`, `vendor/mruby/src/state.c`); an embedder only reads the table"

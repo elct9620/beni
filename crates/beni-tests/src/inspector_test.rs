@@ -1,7 +1,7 @@
 use crate::support::{open_mrb, sweep_lock, SWEEPING_INTERNS};
 use beni::prelude::*;
 use beni::TryConvert;
-use beni::{Ccontext, Error, FromValue, IntoValue, Mrb, Proc, RArray, RString, Value};
+use beni::{Ccontext, Error, FromValue, IntoValue, Mrb, RArray, RString, Value};
 
 /// Run `source` under a file name, so its code carries line numbers.
 fn run(mrb: &Mrb, source: &str) -> Result<Value, Error> {
@@ -85,11 +85,8 @@ fn an_inspector_opened_from_rust_reads_its_callers_across_a_moved_frame_stack() 
 /// Read the caller's local `x`, let the block drop the caller's
 /// reference to it, collect, and answer whether the read value is
 /// still a String. A collected object reads back with the free tag.
-fn local_survives_its_reassignment(
-    mrb: &Mrb,
-    _self: Value,
-    block: Option<Proc>,
-) -> Result<Value, Error> {
+fn local_survives_its_reassignment(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
+    let block = mrb.block_proc()?;
     let x = mrb.intern(b"x").expect("a short name interns");
     mrb.debug_inspector_open(|frames| {
         let (_, local) = frames
@@ -98,9 +95,7 @@ fn local_survives_its_reassignment(
             .into_iter()
             .find(|&(name, _)| name == x)
             .expect("the caller declares `x`");
-        block
-            .expect("the test passes a block")
-            .call::<_, beni::Value>(mrb, ())?;
+        block.call::<_, beni::Value>(mrb, ())?;
         mrb.gc_start();
         Ok::<_, Error>(RString::from_value(local).is_some())
     })
@@ -113,7 +108,7 @@ fn a_local_read_from_rust_stays_reachable_after_its_frame_lets_it_go() {
         .define_method(
             &mrb,
             c"local_survives_its_reassignment",
-            beni::method!(local_survives_its_reassignment, 0, &),
+            beni::method!(local_survives_its_reassignment, 0),
         )
         .expect("registering the method succeeds");
 

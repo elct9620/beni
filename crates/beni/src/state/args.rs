@@ -39,6 +39,29 @@ impl Mrb {
         // total — it inspects the current call and never raises.
         unsafe { sys::mrb_block_given_p(self.as_ptr()) }
     }
+
+    /// The block the current call was passed, as a `Proc`; the
+    /// `ArgumentError` "no block given" mruby's required-block read
+    /// raises when it was passed none. Mirrors magnus's
+    /// `Ruby::block_proc`.
+    #[inline]
+    pub fn block_proc(&self) -> Result<crate::Proc, Error> {
+        let mut block = sys::mrb_value::zeroed();
+        self.protect_unit(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame and `block`
+            // is a valid `*mut mrb_value`; `&!` raises for a call passed
+            // no block, which `protect` catches.
+            unsafe {
+                sys::mrb_get_args(
+                    mrb.as_ptr(),
+                    c"&!".as_ptr(),
+                    &mut block as *mut sys::mrb_value,
+                );
+            }
+        })?;
+        // SAFETY: a `&!` read that returns wrote the passed Proc.
+        Ok(unsafe { crate::Proc::from_value_unchecked(Value::from_raw_unchecked(block)) })
+    }
 }
 
 /// Arguments held inline before the copy spills to the heap.
@@ -57,51 +80,16 @@ pub(crate) fn with_args<R>(mrb: &Mrb, body: impl FnOnce(&[Value]) -> R) -> R {
     body(ArgsCopy::new(frame_positionals(mrb), None).as_slice())
 }
 
-/// The call's positionals as `N` slots, read without a format parse when
-/// the call passed no keywords and between `required` and `N` positionals
-/// — the shapes a read of `required` positionals and `N - required`
-/// optional ones accepts as they stand. Each slot the call left out holds
-/// undef, as `mrb_get_args` leaves an omitted optional. Any other call
+/// The call's `N` positionals, read without a format parse when the
+/// call passed no keywords and exactly `N` positionals. Any other call
 /// answers `None`, leaving the frame to `mrb_get_args`, which folds
 /// keywords into a positional or raises mruby's own count error.
 #[inline]
-pub(crate) fn frame_args<const N: usize>(mrb: &Mrb, required: usize) -> Option<[Value; N]> {
+pub(crate) fn frame_args<const N: usize>(mrb: &Mrb) -> Option<[Value; N]> {
     if keywords_given(mrb) {
         return None;
     }
-    let positionals = frame_positionals(mrb);
-    if positionals.len() == N {
-        return positionals.try_into().ok();
-    }
-    if positionals.len() < required || positionals.len() > N {
-        return None;
-    }
-    // SAFETY: an absent optional's undef slot is read only by the
-    // bridge, which answers `None` for it and hands no Ruby code the value.
-    let mut slots = [unsafe { crate::value::qundef().as_value() }; N];
-    slots[..positionals.len()].copy_from_slice(positionals);
-    Some(slots)
-}
-
-/// The call's `N` positionals and its block slot, read without a protect
-/// frame: the uncopied-rest read accepts every count and folds a keyword
-/// hash into the positionals as a fixed-count read does, so the count is
-/// checked here and a mismatch answers the `ArgumentError` mruby's own
-/// read raises for it.
-#[inline]
-pub(crate) fn frame_args_with_block<const N: usize>(
-    mrb: &Mrb,
-) -> Result<([Value; N], Value), Error> {
-    let call = crate::scan_args::read_raw(mrb, false);
-    match call.positionals.try_into() {
-        Ok(positionals) => Ok((positionals, call.block)),
-        Err(_) => Err(crate::scan_args::argnum_error(
-            mrb,
-            call.positionals.len(),
-            N,
-            Some(N),
-        )),
-    }
+    frame_positionals(mrb).try_into().ok()
 }
 
 /// As `with_args`, also handing over the call's block: the `Proc` the

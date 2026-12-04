@@ -1,7 +1,7 @@
 use crate::support::open_mrb;
 use beni::debug::TraceArg;
 use beni::prelude::*;
-use beni::{Ccontext, DumpOptions, Error, Id, Mrb, Proc, TryConvert, Value};
+use beni::{Ccontext, DumpOptions, Error, Id, Mrb, TryConvert, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -26,8 +26,8 @@ impl Drop for Tracked {
     }
 }
 
-fn yield_to(mrb: &Mrb, _self: Value, block: Option<Proc>) -> Result<Value, Error> {
-    block.expect("the test passes a block").call(mrb, ())
+fn yield_to(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
+    mrb.block_proc()?.call(mrb, ())
 }
 
 #[test]
@@ -214,7 +214,7 @@ fn the_inspector_walks_from_the_running_frame_to_its_callers() {
 
 fn define_yield_to(mrb: &Mrb) {
     mrb.class_object()
-        .define_method(mrb, c"yield_to", beni::method!(yield_to, 0, &))
+        .define_method(mrb, c"yield_to", beni::method!(yield_to, 0))
         .expect("registering the method succeeds");
 }
 
@@ -473,7 +473,7 @@ fn a_rust_frame_answers_the_module_its_method_was_found_in() {
         .define_module(c"BeniDebugHelper")
         .expect("defining the module succeeds");
     helper
-        .define_method(&mrb, c"yield_to", beni::method!(yield_to, 0, &))
+        .define_method(&mrb, c"yield_to", beni::method!(yield_to, 0))
         .expect("registering the method succeeds");
     let source = "class Holder\n  include BeniDebugHelper\nend\nHolder.new.yield_to do\n  1\nend\n";
 

@@ -122,25 +122,14 @@ pub(crate) mod private {
     }
 }
 
-/// Derive the mruby aspec from a `method!` wrapper's arity counts:
-/// `-1` accepts any arguments (the wrapped function reads the call
-/// frame itself), `0..` requires that many positionals, and a
-/// non-zero `opt` adds that many optional positionals after them.
-/// `block` ORs in the block-accepting flag, which composes with the
-/// positional aspec the way mruby's own `MRB_ARGS_ARG` composes its
-/// required and optional parts.
-pub(crate) fn method_aspec(arity: i8, opt: i8, block: bool) -> sys::mrb_aspec {
-    let positional = if arity < 0 {
+/// Derive the mruby aspec from a `method!` or `function!` wrapper's
+/// arity: a negative arity accepts any arguments (the wrapped function
+/// takes them whole), any other requires that many positionals.
+pub(crate) fn method_aspec(arity: i8) -> sys::mrb_aspec {
+    if arity < 0 {
         sys::mrb_args_any()
-    } else if opt > 0 {
-        sys::mrb_args_arg(arity as u32, opt as u32)
     } else {
         sys::mrb_args_req(arity as u32)
-    };
-    if block {
-        positional | sys::mrb_args_block()
-    } else {
-        positional
     }
 }
 
@@ -153,7 +142,7 @@ where
     F: FnOnce(&Mrb, sys::mrb_func_t, sys::mrb_aspec),
 {
     mrb.protect_unit(|mrb| {
-        let aspec = method_aspec(method.arity, method.opt, method.block);
+        let aspec = method_aspec(method.arity);
         // SAFETY: `Value` is `#[repr(transparent)]` over
         // `sys::mrb_value` (pinned by
         // `value::tests::value_shares_abi_with_mrb_value`), so

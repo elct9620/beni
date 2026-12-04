@@ -5,20 +5,20 @@
 //!
 //! mruby's `mrb_define_method` takes a bare C function pointer with
 //! no userdata slot, so a registered Rust function must be reachable
-//! from a monomorphic `extern "C"` bridge. The `method!` macro
-//! expands one anonymous bridge per registration site; the bridge
-//! delegates to the matching `MethodN` trait, which owns the typed
-//! crossing:
+//! from a monomorphic `extern "C"` bridge. The `method!` and
+//! `function!` macros expand one anonymous bridge per registration
+//! site; the bridge delegates to the matching `MethodN` / `FunctionN`
+//! trait, which owns the typed crossing:
 //!
 //!   1. read the call-frame arguments — straight from the argument
-//!      vector when the call passed no keywords and a count the arity
-//!      accepts, otherwise via `mrb_get_args` (the `"o"` format repeated
-//!      per arity) under exception protection; a block-accepting arity
-//!      reads once through a format that accepts every count and checks
-//!      the count itself. A mismatch comes back as mruby's `ArgumentError`
-//!      `Err` before any `TryConvert` conversion runs,
-//!   2. convert the receiver, then each argument, through `TryConvert`
-//!      — mirroring magnus's typed `self` — a failed conversion
+//!      vector when the call passed no keywords and the count the arity
+//!      names, otherwise via `mrb_get_args` (the `"o"` format repeated
+//!      per arity) under exception protection. A mismatch comes back as
+//!      mruby's `ArgumentError` `Err` before any `TryConvert` conversion
+//!      runs,
+//!   2. convert the receiver (a method's; a function ignores it), then
+//!      each argument, through `TryConvert` — mirroring magnus's typed
+//!      `self` — a failed conversion
 //!      raises its exception to the Ruby caller **before** the wrapped
 //!      function runs,
 //!   3. call the function inside `catch_unwind` — a Rust panic is
@@ -33,70 +33,34 @@
 //! Unlike CRuby, mruby does not split the argv by arity at the C
 //! signature — every bridge is `(mrb_state*, mrb_value) ->
 //! mrb_value` — so the arity cannot be recovered from the bridge's
-//! type. `method!` therefore yields a `MethodDef` carrying the
+//! type. Each macro therefore yields a `MethodDef` carrying the
 //! bridge pointer and the arity, and `Module::define_method` derives
 //! the mruby aspec from it.
 //!
-//! Like `magnus::method!`, the macro accepts function items and
+//! Like magnus's macros, they accept function items and
 //! non-capturing closures; a capturing closure fails to compile
 //! because the expansion nests it inside an `extern "C" fn`.
 
-use crate::{sys::AsRawValue, Error, FromValue, Mrb, Qundef, TryConvert, Value};
+use crate::{sys::AsRawValue, Error, Mrb, TryConvert, Value};
 use beni_sys as sys;
 
-/// Bridge + arity pair produced by the `method!` macro and
-/// consumed by `Module::define_method` /
-/// `Object::define_singleton_method`, which derives the mruby aspec
-/// from the arity: `-1` is any, `arity` is the required positional
-/// count, and `opt` the optional positional count that follows them.
-/// `block` declares the method accepts a block, which the bridge
-/// reads into an `Option<Proc>` trailing parameter.
+/// Bridge + arity pair produced by the `method!` and `function!`
+/// macros and consumed by the registration calls, which derive the
+/// mruby aspec from the arity: a negative arity accepts any arguments,
+/// any other requires that many positionals.
 #[derive(Copy, Clone)]
 pub struct MethodDef {
     pub(crate) func: crate::mrb_func_t,
     pub(crate) arity: i8,
-    pub(crate) opt: i8,
-    pub(crate) block: bool,
 }
 
 impl MethodDef {
-    /// Plumbing constructor for the `method!` macro — the macro
-    /// expands in the consumer's crate, so this must be reachable,
-    /// but registrations should always go through the macro.
+    /// Plumbing constructor for the `method!` and `function!` macros —
+    /// the macros expand in the consumer's crate, so this must be
+    /// reachable, but registrations should always go through a macro.
     #[doc(hidden)]
     pub const fn new(func: crate::mrb_func_t, arity: i8) -> Self {
-        Self {
-            func,
-            arity,
-            opt: 0,
-            block: false,
-        }
-    }
-
-    /// As `new`, declaring `opt` optional positionals after the
-    /// required ones — the constructor the `method!(f, req, opt)` form
-    /// expands to.
-    #[doc(hidden)]
-    pub const fn new_with_opt(func: crate::mrb_func_t, arity: i8, opt: i8) -> Self {
-        Self {
-            func,
-            arity,
-            opt,
-            block: false,
-        }
-    }
-
-    /// As `new`, declaring the method accepts a block after its
-    /// required positionals — the constructor the `method!(f, req, &)`
-    /// form expands to.
-    #[doc(hidden)]
-    pub const fn new_with_block(func: crate::mrb_func_t, arity: i8) -> Self {
-        Self {
-            func,
-            arity,
-            opt: 0,
-            block: true,
-        }
+        Self { func, arity }
     }
 }
 
@@ -308,17 +272,25 @@ where
     }
 }
 
-/// Generate one `MethodN` trait: the typed crossing for a registered
-/// function of fixed arity. `call_convert_value` owns steps 1–2 and
-/// 4 of the module-doc pipeline; `call_handle_error` adds the panic
+/// The receiver, passed through once its conversion has run; a
+/// function's expansion names no receiver and never calls it.
+#[inline(always)]
+fn receiver<S>(self_: S) -> S {
+    self_
+}
+
+/// Generate one fixed-arity trait: the typed crossing for a registered
+/// function of that many positionals, with its receiver converted
+/// (`[S]`) or ignored (`[]`). `call_convert_value` owns steps 1–2 and 4
+/// of the module-doc pipeline; `call_handle_error` adds the panic
 /// boundary and the raise.
-macro_rules! define_method_trait {
-    ($(#[$attr:meta])* $name:ident, $fmt:literal, $(($arg:ident, $t:ident)),*) => {
+macro_rules! define_fixed_arity_trait {
+    ($(#[$attr:meta])* $name:ident, [$($s:ident)?] $(, ($arg:ident, $t:ident))*) => {
         $(#[$attr])*
-        pub trait $name<S, $($t,)* Res>
+        pub trait $name<$($s,)? $($t,)* Res>
         where
-            Self: Sized + Fn(&Mrb, S $(, $t)*) -> Res,
-            S: TryConvert,
+            Self: Sized + Fn(&Mrb $(, $s)? $(, $t)*) -> Res,
+            $($s: TryConvert,)?
             $($t: TryConvert,)*
             Res: ReturnValue,
         {
@@ -333,8 +305,8 @@ macro_rules! define_method_trait {
             /// fibers, which mruby allows only as the method's return.
             #[doc(hidden)]
             unsafe fn call_convert_value(self, mrb: &Mrb, self_: Value) -> Result<Value, Error> {
-                let arity = <[&str]>::len(&[$(stringify!($arg)),*]);
-                let args = match crate::state::args::frame_args(mrb, arity) {
+                let _ = self_;
+                let args = match crate::state::args::frame_args(mrb) {
                     Some(args) => args,
                     None => {
                         $(let mut $arg = sys::mrb_value::zeroed();)*
@@ -347,7 +319,7 @@ macro_rules! define_method_trait {
                             unsafe {
                                 sys::mrb_get_args(
                                     mrb.as_ptr(),
-                                    $fmt.as_ptr()
+                                    concat!($(arg_format!($arg),)* "\0").as_ptr().cast()
                                     $(, &mut $arg as *mut sys::mrb_value)*
                                 );
                             }
@@ -356,11 +328,10 @@ macro_rules! define_method_trait {
                     }
                 };
                 let [$($arg),*] = args;
-                let self_ = S::try_convert(self_, mrb)?;
-                $(
-                    let $arg = $t::try_convert($arg, mrb)?;
-                )*
-                (self)(mrb, self_ $(, $arg)*).into_return_value(mrb, private::Bridge(()))
+                $(let self_ = <$s as TryConvert>::try_convert(self_, mrb)?;)?
+                $(let $arg = <$t as TryConvert>::try_convert($arg, mrb)?;)*
+                (self)(mrb $(, receiver::<$s>(self_))? $(, $arg)*)
+                    .into_return_value(mrb, private::Bridge(()))
             }
 
             /// Bridge entry: `call_convert_value` inside the panic
@@ -376,10 +347,10 @@ macro_rules! define_method_trait {
             }
         }
 
-        impl<Func, S, $($t,)* Res> $name<S, $($t,)* Res> for Func
+        impl<Func, $($s,)? $($t,)* Res> $name<$($s,)? $($t,)* Res> for Func
         where
-            Func: Fn(&Mrb, S $(, $t)*) -> Res,
-            S: TryConvert,
+            Func: Fn(&Mrb $(, $s)? $(, $t)*) -> Res,
+            $($s: TryConvert,)?
             $($t: TryConvert,)*
             Res: ReturnValue,
         {
@@ -387,319 +358,283 @@ macro_rules! define_method_trait {
     };
 }
 
-define_method_trait!(
-    /// Typed crossing for a zero-argument method
-    /// (`Fn(&Mrb, Value) -> Res`).
+/// One `o` of the `mrb_get_args` format per positional.
+macro_rules! arg_format {
+    ($arg:ident) => {
+        "o"
+    };
+}
+
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 0 arguments after its receiver (`method!(f, 0)`).
     Method0,
-    c"",
+    [S]
 );
-define_method_trait!(
-    /// Typed crossing for a one-argument method.
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 1 argument after its receiver (`method!(f, 1)`).
     Method1,
-    c"o",
-    (a, T0)
+    [S], (a, T0)
 );
-define_method_trait!(
-    /// Typed crossing for a two-argument method.
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 2 arguments after its receiver (`method!(f, 2)`).
     Method2,
-    c"oo",
-    (a, T0),
-    (b, T1)
+    [S], (a, T0), (b, T1)
 );
-define_method_trait!(
-    /// Typed crossing for a three-argument method.
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 3 arguments after its receiver (`method!(f, 3)`).
     Method3,
-    c"ooo",
-    (a, T0),
-    (b, T1),
-    (c, T2)
+    [S], (a, T0), (b, T1), (c, T2)
 );
-define_method_trait!(
-    /// Typed crossing for a four-argument method.
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 4 arguments after its receiver (`method!(f, 4)`).
     Method4,
-    c"oooo",
-    (a, T0),
-    (b, T1),
-    (c, T2),
-    (d, T3)
+    [S], (a, T0), (b, T1), (c, T2), (d, T3)
 );
-
-/// Generate one `MethodReqOpt` trait: the typed crossing for a
-/// registered function with `$req` required positionals followed by
-/// `$opt` optional ones. The optional parameters are `Option<O>` on
-/// the wrapped function — `Some` when the caller supplied the slot,
-/// `None` when it was omitted. The format string separates the two
-/// groups with `|`, mruby's optional marker.
-///
-/// An omitted optional leaves its out-parameter untouched, so each
-/// optional slot is seeded with the undef sentinel and read back: an
-/// unchanged (still-undef) slot is the omitted case, any other value
-/// the supplied case converted through `TryConvert`.
-macro_rules! define_method_req_opt_trait {
-    (
-        $(#[$attr:meta])* $name:ident, $fmt:literal,
-        [$(($req:ident, $rt:ident)),*],
-        [$(($opt:ident, $ot:ident)),*]
-    ) => {
-        $(#[$attr])*
-        pub trait $name<S, $($rt,)* $($ot,)* Res>
-        where
-            Self: Sized + Fn(&Mrb, S $(, $rt)* $(, Option<$ot>)*) -> Res,
-            S: TryConvert,
-            $($rt: TryConvert,)*
-            $($ot: TryConvert,)*
-            Res: ReturnValue,
-        {
-            /// Read and convert the call-frame arguments, run the
-            /// wrapped function, and project its return. A failed
-            /// receiver or argument conversion — required or supplied
-            /// optional — returns `Err` before the wrapped function runs.
-            ///
-            /// # Safety
-            ///
-            /// Bridge frame only — projecting a fiber yield switches
-            /// fibers, which mruby allows only as the method's return.
-            #[doc(hidden)]
-            unsafe fn call_convert_value(self, mrb: &Mrb, self_: Value) -> Result<Value, Error> {
-                let required = <[&str]>::len(&[$(stringify!($req)),*]);
-                let args = match crate::state::args::frame_args(mrb, required) {
-                    Some(args) => args,
-                    None => {
-                        $(let mut $req = sys::mrb_value::zeroed();)*
-                        // SAFETY: the undef sentinel marks an optional slot
-                        // mruby leaves untouched, answered `None` below.
-                        $(let mut $opt = unsafe { crate::value::qundef().as_value() }.as_raw();)*
-                        // `mrb_get_args` raises for a call this shape does
-                        // not accept, which comes back as the `Err`.
-                        mrb.protect_unit(|mrb| {
-                            // SAFETY: `mrb` is alive; each out-parameter is a
-                            // valid `*mut mrb_value`; the format string holds
-                            // one `o` per out-parameter, `|` before the
-                            // optional group.
-                            unsafe {
-                                sys::mrb_get_args(
-                                    mrb.as_ptr(),
-                                    $fmt.as_ptr()
-                                    $(, &mut $req as *mut sys::mrb_value)*
-                                    $(, &mut $opt as *mut sys::mrb_value)*
-                                );
-                            }
-                        })?;
-                        [$(Value::from_raw_unchecked($req),)* $(Value::from_raw_unchecked($opt)),*]
-                    }
-                };
-                let [$($req,)* $($opt),*] = args;
-                let self_ = S::try_convert(self_, mrb)?;
-                $(
-                    let $req = $rt::try_convert($req, mrb)?;
-                )*
-                $(
-                    let $opt = if Qundef::from_value($opt).is_some() {
-                        None
-                    } else {
-                        Some($ot::try_convert($opt, mrb)?)
-                    };
-                )*
-                (self)(mrb, self_ $(, $req)* $(, $opt)*).into_return_value(mrb, private::Bridge(()))
-            }
-
-            /// Bridge entry: `call_convert_value` inside the panic
-            /// boundary, raising any error to the Ruby caller.
-            ///
-            /// # Safety
-            ///
-            /// Bridge frame only — the raise long-jumps out.
-            #[doc(hidden)]
-            unsafe fn call_handle_error(self, mrb: &Mrb, self_: Value) -> Value {
-                // SAFETY: forwarded from the caller.
-                unsafe { handle_error(mrb, || self.call_convert_value(mrb, self_)) }
-            }
-        }
-
-        impl<Func, S, $($rt,)* $($ot,)* Res> $name<S, $($rt,)* $($ot,)* Res> for Func
-        where
-            Func: Fn(&Mrb, S $(, $rt)* $(, Option<$ot>)*) -> Res,
-            S: TryConvert,
-            $($rt: TryConvert,)*
-            $($ot: TryConvert,)*
-            Res: ReturnValue,
-        {
-        }
-    };
-}
-
-define_method_req_opt_trait!(
-    /// Typed crossing for a method with one optional positional and
-    /// no required ones.
-    Method0Opt1,
-    c"|o",
-    [],
-    [(a, O0)]
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 5 arguments after its receiver (`method!(f, 5)`).
+    Method5,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4)
 );
-define_method_req_opt_trait!(
-    /// Typed crossing for a method with one required positional
-    /// followed by one optional.
-    Method1Opt1,
-    c"o|o",
-    [(a, T0)],
-    [(b, O0)]
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 6 arguments after its receiver (`method!(f, 6)`).
+    Method6,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5)
 );
-
-/// Generate one `MethodReqBlock` trait: the typed crossing for a
-/// registered function with `$req` required positionals followed by a
-/// block parameter. The block is an `Option<Proc>` trailing parameter
-/// on the wrapped function — `Some` when the caller passed a block,
-/// `None` when none was passed. The frame is read once by
-/// `frame_args_with_block`, which checks the count itself.
-///
-/// mruby leaves the block slot nil when no block is passed, so a nil
-/// slot is the `None` case; any other value is a `Proc` the slot is
-/// guaranteed to carry, wrapped through the unchecked downcast.
-macro_rules! define_method_req_block_trait {
-    (
-        $(#[$attr:meta])* $name:ident,
-        [$(($req:ident, $rt:ident)),*]
-    ) => {
-        $(#[$attr])*
-        pub trait $name<S, $($rt,)* Res>
-        where
-            Self: Sized + Fn(&Mrb, S $(, $rt)*, Option<crate::Proc>) -> Res,
-            S: TryConvert,
-            $($rt: TryConvert,)*
-            Res: ReturnValue,
-        {
-            /// Read and convert the call-frame arguments and the block,
-            /// run the wrapped function, and project its return. A
-            /// failed receiver or required-argument conversion returns
-            /// `Err` before the wrapped function runs.
-            ///
-            /// # Safety
-            ///
-            /// Bridge frame only — projecting a fiber yield switches
-            /// fibers, which mruby allows only as the method's return.
-            #[doc(hidden)]
-            unsafe fn call_convert_value(self, mrb: &Mrb, self_: Value) -> Result<Value, Error> {
-                let (args, block) = crate::state::args::frame_args_with_block(mrb)?;
-                let [$($req),*] = args;
-                let self_ = S::try_convert(self_, mrb)?;
-                $(
-                    let $req = $rt::try_convert($req, mrb)?;
-                )*
-                // SAFETY: `mrb` is alive; `block` is a valid value.
-                let block = if unsafe { sys::mrb_nil_p_func(block.as_raw()) } {
-                    None
-                } else {
-                    // The block slot carries a Proc whenever it is
-                    // not nil, so the unchecked downcast is sound.
-                    // SAFETY: the non-nil block slot is Proc-tagged
-                    // by mruby's call convention.
-                    Some(unsafe { crate::Proc::from_value_unchecked(block) })
-                };
-                (self)(mrb, self_ $(, $req)*, block).into_return_value(mrb, private::Bridge(()))
-            }
-
-            /// Bridge entry: `call_convert_value` inside the panic
-            /// boundary, raising any error to the Ruby caller.
-            ///
-            /// # Safety
-            ///
-            /// Bridge frame only — the raise long-jumps out.
-            #[doc(hidden)]
-            unsafe fn call_handle_error(self, mrb: &Mrb, self_: Value) -> Value {
-                // SAFETY: forwarded from the caller.
-                unsafe { handle_error(mrb, || self.call_convert_value(mrb, self_)) }
-            }
-        }
-
-        impl<Func, S, $($rt,)* Res> $name<S, $($rt,)* Res> for Func
-        where
-            Func: Fn(&Mrb, S $(, $rt)*, Option<crate::Proc>) -> Res,
-            S: TryConvert,
-            $($rt: TryConvert,)*
-            Res: ReturnValue,
-        {
-        }
-    };
-}
-
-define_method_req_block_trait!(
-    /// Typed crossing for a method that accepts a block and no
-    /// required positionals.
-    Method0Block,
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 7 arguments after its receiver (`method!(f, 7)`).
+    Method7,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 8 arguments after its receiver (`method!(f, 8)`).
+    Method8,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 9 arguments after its receiver (`method!(f, 9)`).
+    Method9,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 10 arguments after its receiver (`method!(f, 10)`).
+    Method10,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 11 arguments after its receiver (`method!(f, 11)`).
+    Method11,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 12 arguments after its receiver (`method!(f, 12)`).
+    Method12,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 13 arguments after its receiver (`method!(f, 13)`).
+    Method13,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 14 arguments after its receiver (`method!(f, 14)`).
+    Method14,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12), (n, T13)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a method taking 15 arguments after its receiver (`method!(f, 15)`).
+    Method15,
+    [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12), (n, T13), (o, T14)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 0 arguments, its receiver ignored (`function!(f, 0)`).
+    Function0,
     []
 );
-define_method_req_block_trait!(
-    /// Typed crossing for a method with one required positional and a
-    /// block.
-    Method1Block,
-    [(a, T0)]
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 1 argument, its receiver ignored (`function!(f, 1)`).
+    Function1,
+    [], (a, T0)
 );
-define_method_req_block_trait!(
-    /// Typed crossing for a method with two required positionals and a
-    /// block.
-    Method2Block,
-    [(a, T0), (b, T1)]
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 2 arguments, its receiver ignored (`function!(f, 2)`).
+    Function2,
+    [], (a, T0), (b, T1)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 3 arguments, its receiver ignored (`function!(f, 3)`).
+    Function3,
+    [], (a, T0), (b, T1), (c, T2)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 4 arguments, its receiver ignored (`function!(f, 4)`).
+    Function4,
+    [], (a, T0), (b, T1), (c, T2), (d, T3)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 5 arguments, its receiver ignored (`function!(f, 5)`).
+    Function5,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 6 arguments, its receiver ignored (`function!(f, 6)`).
+    Function6,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 7 arguments, its receiver ignored (`function!(f, 7)`).
+    Function7,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 8 arguments, its receiver ignored (`function!(f, 8)`).
+    Function8,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 9 arguments, its receiver ignored (`function!(f, 9)`).
+    Function9,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 10 arguments, its receiver ignored (`function!(f, 10)`).
+    Function10,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 11 arguments, its receiver ignored (`function!(f, 11)`).
+    Function11,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 12 arguments, its receiver ignored (`function!(f, 12)`).
+    Function12,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 13 arguments, its receiver ignored (`function!(f, 13)`).
+    Function13,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 14 arguments, its receiver ignored (`function!(f, 14)`).
+    Function14,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12), (n, T13)
+);
+define_fixed_arity_trait!(
+    /// Typed crossing for a function taking 15 arguments, its receiver ignored (`function!(f, 15)`).
+    Function15,
+    [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12), (n, T13), (o, T14)
 );
 
-/// Typed crossing for an any-arity method (`method!(f, -1)`): the
-/// wrapped function receives the call's arguments as a slice — the
-/// positionals, then a non-empty keyword hash — and registration uses
-/// the any-arguments aspec. The panic boundary and return seam still
-/// apply. Mirrors magnus's `method!(f, -1)`.
-pub trait MethodAny<S, Res>
-where
-    Self: Sized + Fn(&Mrb, S, &[Value]) -> Res,
-    S: TryConvert,
-    Res: ReturnValue,
-{
-    /// Convert the receiver, run the wrapped function over the call's
-    /// arguments, and project its return.
-    ///
-    /// # Safety
-    ///
-    /// Bridge frame only — projecting a fiber yield switches fibers,
-    /// which mruby allows only as the method's return.
-    #[doc(hidden)]
-    unsafe fn call_convert_value(self, mrb: &Mrb, self_: Value) -> Result<Value, Error> {
-        let rb_self = S::try_convert(self_, mrb)?;
-        crate::state::args::with_args(mrb, |args| (self)(mrb, rb_self, args))
-            .into_return_value(mrb, private::Bridge(()))
-    }
+/// Generate one any-arity trait: the typed crossing for a registered
+/// function taking the call's arguments whole — as a slice (`CAry`,
+/// arity `-1`) or a new array (`RbAry`, arity `-2`) — with its receiver
+/// converted (`[S]`) or ignored (`[]`). The panic boundary and return
+/// seam still apply.
+macro_rules! define_any_arity_trait {
+    ($(#[$attr:meta])* $name:ident, [$($s:ident)?], $args:ty, |$mrb:ident, $copy:ident| $read:expr) => {
+        $(#[$attr])*
+        pub trait $name<$($s,)? Res>
+        where
+            Self: Sized + Fn(&Mrb $(, $s)?, $args) -> Res,
+            $($s: TryConvert,)?
+            Res: ReturnValue,
+        {
+            /// Convert the receiver, run the wrapped function over the
+            /// call's arguments, and project its return.
+            ///
+            /// # Safety
+            ///
+            /// Bridge frame only — projecting a fiber yield switches
+            /// fibers, which mruby allows only as the method's return.
+            #[doc(hidden)]
+            unsafe fn call_convert_value(self, mrb: &Mrb, self_: Value) -> Result<Value, Error> {
+                let _ = self_;
+                $(let self_ = <$s as TryConvert>::try_convert(self_, mrb)?;)?
+                let $mrb = mrb;
+                crate::state::args::with_args(mrb, |$copy| -> Result<Res, Error> {
+                    Ok((self)(mrb $(, receiver::<$s>(self_))?, $read))
+                })?
+                .into_return_value(mrb, private::Bridge(()))
+            }
 
-    /// Bridge entry: `call_convert_value` inside the panic boundary,
-    /// raising any error to the Ruby caller.
-    ///
-    /// # Safety
-    ///
-    /// Bridge frame only — the raise long-jumps out.
-    #[doc(hidden)]
-    unsafe fn call_handle_error(self, mrb: &Mrb, self_: Value) -> Value {
-        // SAFETY: forwarded from the caller.
-        unsafe { handle_error(mrb, || self.call_convert_value(mrb, self_)) }
-    }
+            /// Bridge entry: `call_convert_value` inside the panic
+            /// boundary, raising any error to the Ruby caller.
+            ///
+            /// # Safety
+            ///
+            /// Bridge frame only — the raise long-jumps out.
+            #[doc(hidden)]
+            unsafe fn call_handle_error(self, mrb: &Mrb, self_: Value) -> Value {
+                // SAFETY: forwarded from the caller.
+                unsafe { handle_error(mrb, || self.call_convert_value(mrb, self_)) }
+            }
+        }
+
+        impl<Func, $($s,)? Res> $name<$($s,)? Res> for Func
+        where
+            Func: Fn(&Mrb $(, $s)?, $args) -> Res,
+            $($s: TryConvert,)?
+            Res: ReturnValue,
+        {
+        }
+    };
 }
 
-impl<Func, S, Res> MethodAny<S, Res> for Func
-where
-    Func: Fn(&Mrb, S, &[Value]) -> Res,
-    S: TryConvert,
-    Res: ReturnValue,
-{
-}
+define_any_arity_trait!(
+    /// Typed crossing for a method taking the call's arguments as a
+    /// slice after its receiver (`method!(f, -1)`): the positionals,
+    /// then a non-empty keyword hash.
+    MethodCAry,
+    [S],
+    &[Value],
+    |_mrb, args| args
+);
+define_any_arity_trait!(
+    /// Typed crossing for a method taking the call's arguments as a new
+    /// array after its receiver (`method!(f, -2)`), holding what
+    /// `MethodCAry`'s slice holds.
+    MethodRbAry,
+    [S],
+    crate::RArray,
+    |mrb, args| mrb.ary_new_from_values(args)?
+);
+define_any_arity_trait!(
+    /// Typed crossing for a function taking the call's arguments as a
+    /// slice, its receiver ignored (`function!(f, -1)`).
+    FunctionCAry,
+    [],
+    &[Value],
+    |_mrb, args| args
+);
+define_any_arity_trait!(
+    /// Typed crossing for a function taking the call's arguments as a
+    /// new array, its receiver ignored (`function!(f, -2)`).
+    FunctionRbAry,
+    [],
+    crate::RArray,
+    |mrb, args| mrb.ary_new_from_values(args)?
+);
 
-/// Wrap a Rust function as an mruby method registration.
+/// Wrap a Rust function as an mruby method registration, its receiver
+/// converted through `TryConvert` into the parameter after `&Mrb`, as
+/// magnus's typed `self`. Mirrors magnus's `method!`.
 ///
-/// The arity follows the function: `0..=4` for that many required
-/// positional arguments (each converted through `TryConvert` before
-/// the function runs), or `-1` for a function taking the call's
-/// arguments as a trailing `&[Value]`, reading any further shape from
-/// the frame via `scan_args::scan_args`. The receiver, the parameter
-/// after `&Mrb`, converts through `TryConvert` too, so a method takes it
-/// as the handle or Rust value it expects, as magnus's typed `self`.
+/// The arity follows the function's parameters after the receiver:
+///
+/// | Arity | Parameters |
+/// |---|---|
+/// | `0..=15` | that many positionals, each through `TryConvert` |
+/// | `-1` | the call's arguments as a `&[Value]` |
+/// | `-2` | the call's arguments as an `RArray` |
+///
+/// Under `-1` and `-2` the arguments are the positionals followed by a
+/// non-empty keyword hash; `scan_args::scan_args` reads any further
+/// shape, optional positionals and a block included, from the frame.
 ///
 /// ```
 /// # use beni::prelude::*;
-/// # use beni::{method, Error, Mrb, Proc, RClass, Value};
+/// # use beni::{method, Error, Mrb, RClass, Value};
 /// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
 /// fn add(_mrb: &Mrb, _self: Value, a: i32, b: i32) -> i32 {
 ///     a + b
@@ -708,64 +643,14 @@ where
 /// # Ok(())
 /// # }
 /// ```
-///
-/// A second count declares optional positionals after the required
-/// ones; each optional is an `Option` trailing parameter — `Some` when
-/// supplied, `None` when omitted.
-///
-/// ```
-/// # use beni::prelude::*;
-/// # use beni::{method, Error, Mrb, Proc, RClass, Value};
-/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
-/// fn add(_mrb: &Mrb, _self: Value, a: i32, b: Option<i32>) -> i32 {
-///     a + b.unwrap_or(0)
-/// }
-/// class.define_method(mrb, c"add", method!(add, 1, 1))?;
-/// # Ok(())
-/// # }
-/// ```
-///
-/// A trailing `&` declares the method accepts a block, read into a
-/// final `Option<Proc>` parameter — `Some` when the caller passed a
-/// block, `None` otherwise — that the body invokes through
-/// `Proc::call`.
-///
-/// ```
-/// # use beni::prelude::*;
-/// # use beni::{method, Error, IntoValue, Mrb, Proc, RClass, Value};
-/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
-/// fn each(mrb: &Mrb, _self: Value, a: i32, block: Option<Proc>) -> Result<Value, Error> {
-///     match block {
-///         Some(b) => b.call(mrb, [a.into_value(mrb)]),
-///         None => Ok(beni::value::qnil().as_value()),
-///     }
-/// }
-/// class.define_method(mrb, c"each", method!(each, 1, &))?;
-/// # Ok(())
-/// # }
-/// ```
 #[macro_export]
 macro_rules! method {
-    ($f:expr, -1) => {{
-        unsafe extern "C" fn bridge(
-            mrb: *mut $crate::sys::mrb_state,
-            self_: $crate::Value,
-        ) -> $crate::Value {
-            // Evaluated outside the unsafe block so caller-supplied
-            // code is never silently wrapped in it.
-            let f = $f;
-            // SAFETY: mruby invokes the bridge with a live state
-            // pointer that outlives the call frame, and its `ud` is the
-            // typed surface's slot or empty, as every interpreter the
-            // surface runs on leaves it.
-            let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
-            // SAFETY: this is the bridge frame the raise contract
-            // names. The explicit trait path disambiguates from the
-            // fixed-arity traits, which carry methods of the same name.
-            unsafe { $crate::method::MethodAny::call_handle_error(f, mrb, self_) }
-        }
-        $crate::method::MethodDef::new(bridge, -1)
-    }};
+    ($f:expr, -2) => {
+        $crate::__method_arity!($f, -2, MethodRbAry)
+    };
+    ($f:expr, -1) => {
+        $crate::__method_arity!($f, -1, MethodCAry)
+    };
     ($f:expr, 0) => {
         $crate::__method_arity!($f, 0, Method0)
     };
@@ -781,26 +666,118 @@ macro_rules! method {
     ($f:expr, 4) => {
         $crate::__method_arity!($f, 4, Method4)
     };
-    ($f:expr, 0, 1) => {
-        $crate::__method_req_opt!($f, 0, 1, Method0Opt1)
+    ($f:expr, 5) => {
+        $crate::__method_arity!($f, 5, Method5)
     };
-    ($f:expr, 1, 1) => {
-        $crate::__method_req_opt!($f, 1, 1, Method1Opt1)
+    ($f:expr, 6) => {
+        $crate::__method_arity!($f, 6, Method6)
     };
-    ($f:expr, 0, &) => {
-        $crate::__method_block!($f, 0, Method0Block)
+    ($f:expr, 7) => {
+        $crate::__method_arity!($f, 7, Method7)
     };
-    ($f:expr, 1, &) => {
-        $crate::__method_block!($f, 1, Method1Block)
+    ($f:expr, 8) => {
+        $crate::__method_arity!($f, 8, Method8)
     };
-    ($f:expr, 2, &) => {
-        $crate::__method_block!($f, 2, Method2Block)
+    ($f:expr, 9) => {
+        $crate::__method_arity!($f, 9, Method9)
+    };
+    ($f:expr, 10) => {
+        $crate::__method_arity!($f, 10, Method10)
+    };
+    ($f:expr, 11) => {
+        $crate::__method_arity!($f, 11, Method11)
+    };
+    ($f:expr, 12) => {
+        $crate::__method_arity!($f, 12, Method12)
+    };
+    ($f:expr, 13) => {
+        $crate::__method_arity!($f, 13, Method13)
+    };
+    ($f:expr, 14) => {
+        $crate::__method_arity!($f, 14, Method14)
+    };
+    ($f:expr, 15) => {
+        $crate::__method_arity!($f, 15, Method15)
     };
 }
 
-/// Shared expansion behind `method!`'s fixed arities. Not part of
-/// the public surface — `#[macro_export]` is only required so the
-/// `method!` expansion can reach it from consumer crates.
+/// Wrap a Rust function as an mruby method registration that ignores
+/// its receiver, for a module function or a singleton method. Mirrors
+/// magnus's `function!`; the arities are `method!`'s, counted from the
+/// parameter after `&Mrb`.
+///
+/// ```
+/// # use beni::prelude::*;
+/// # use beni::{function, Error, Mrb, RModule};
+/// # fn register(mrb: &Mrb, module: RModule) -> Result<(), Error> {
+/// fn double(_mrb: &Mrb, n: i32) -> i32 {
+///     n * 2
+/// }
+/// module.define_module_function(mrb, c"double", function!(double, 1))?;
+/// # Ok(())
+/// # }
+/// ```
+#[macro_export]
+macro_rules! function {
+    ($f:expr, -2) => {
+        $crate::__method_arity!($f, -2, FunctionRbAry)
+    };
+    ($f:expr, -1) => {
+        $crate::__method_arity!($f, -1, FunctionCAry)
+    };
+    ($f:expr, 0) => {
+        $crate::__method_arity!($f, 0, Function0)
+    };
+    ($f:expr, 1) => {
+        $crate::__method_arity!($f, 1, Function1)
+    };
+    ($f:expr, 2) => {
+        $crate::__method_arity!($f, 2, Function2)
+    };
+    ($f:expr, 3) => {
+        $crate::__method_arity!($f, 3, Function3)
+    };
+    ($f:expr, 4) => {
+        $crate::__method_arity!($f, 4, Function4)
+    };
+    ($f:expr, 5) => {
+        $crate::__method_arity!($f, 5, Function5)
+    };
+    ($f:expr, 6) => {
+        $crate::__method_arity!($f, 6, Function6)
+    };
+    ($f:expr, 7) => {
+        $crate::__method_arity!($f, 7, Function7)
+    };
+    ($f:expr, 8) => {
+        $crate::__method_arity!($f, 8, Function8)
+    };
+    ($f:expr, 9) => {
+        $crate::__method_arity!($f, 9, Function9)
+    };
+    ($f:expr, 10) => {
+        $crate::__method_arity!($f, 10, Function10)
+    };
+    ($f:expr, 11) => {
+        $crate::__method_arity!($f, 11, Function11)
+    };
+    ($f:expr, 12) => {
+        $crate::__method_arity!($f, 12, Function12)
+    };
+    ($f:expr, 13) => {
+        $crate::__method_arity!($f, 13, Function13)
+    };
+    ($f:expr, 14) => {
+        $crate::__method_arity!($f, 14, Function14)
+    };
+    ($f:expr, 15) => {
+        $crate::__method_arity!($f, 15, Function15)
+    };
+}
+
+/// Shared expansion behind `method!` and `function!`. Not part of the
+/// public surface — `#[macro_export]` is only required so the macros'
+/// expansion can reach it from consumer crates.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __method_arity {
@@ -818,69 +795,10 @@ macro_rules! __method_arity {
             // surface runs on leaves it.
             let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
             // SAFETY: this is the bridge frame the raise contract
-            // names. The explicit trait path disambiguates the
-            // zero-argument shape from `MethodAny`, which shares its
-            // signature.
+            // names. The explicit trait path disambiguates shapes that
+            // share a signature, such as `Method0` and `Function1`.
             unsafe { $crate::method::$trait_::call_handle_error(f, mrb, self_) }
         }
         $crate::method::MethodDef::new(bridge, $arity)
-    }};
-}
-
-/// Shared expansion behind `method!`'s required-plus-optional arities.
-/// As `__method_arity!`, but carries the optional count so the aspec
-/// derives the required-and-optional form. Not part of the public
-/// surface — `#[macro_export]` is only required so the `method!`
-/// expansion can reach it from consumer crates.
-#[doc(hidden)]
-#[macro_export]
-macro_rules! __method_req_opt {
-    ($f:expr, $req:literal, $opt:literal, $trait_:ident) => {{
-        unsafe extern "C" fn bridge(
-            mrb: *mut $crate::sys::mrb_state,
-            self_: $crate::Value,
-        ) -> $crate::Value {
-            // Evaluated outside the unsafe block so caller-supplied
-            // code is never silently wrapped in it.
-            let f = $f;
-            // SAFETY: mruby invokes the bridge with a live state
-            // pointer that outlives the call frame, and its `ud` is the
-            // typed surface's slot or empty, as every interpreter the
-            // surface runs on leaves it.
-            let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
-            // SAFETY: this is the bridge frame the raise contract
-            // names.
-            unsafe { $crate::method::$trait_::call_handle_error(f, mrb, self_) }
-        }
-        $crate::method::MethodDef::new_with_opt(bridge, $req, $opt)
-    }};
-}
-
-/// Shared expansion behind `method!`'s block-accepting arities. As
-/// `__method_arity!`, but marks the def block-accepting so the aspec
-/// ORs in the block flag. Not part of the public surface —
-/// `#[macro_export]` is only required so the `method!` expansion can
-/// reach it from consumer crates.
-#[doc(hidden)]
-#[macro_export]
-macro_rules! __method_block {
-    ($f:expr, $req:literal, $trait_:ident) => {{
-        unsafe extern "C" fn bridge(
-            mrb: *mut $crate::sys::mrb_state,
-            self_: $crate::Value,
-        ) -> $crate::Value {
-            // Evaluated outside the unsafe block so caller-supplied
-            // code is never silently wrapped in it.
-            let f = $f;
-            // SAFETY: mruby invokes the bridge with a live state
-            // pointer that outlives the call frame, and its `ud` is the
-            // typed surface's slot or empty, as every interpreter the
-            // surface runs on leaves it.
-            let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
-            // SAFETY: this is the bridge frame the raise contract
-            // names.
-            unsafe { $crate::method::$trait_::call_handle_error(f, mrb, self_) }
-        }
-        $crate::method::MethodDef::new_with_block(bridge, $req)
     }};
 }

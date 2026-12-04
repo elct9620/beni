@@ -197,8 +197,12 @@ fn full_api_surface_is_reachable_from_outside() {
     fn _surface_any(_mrb: &Mrb, _self: Value, _args: &[Value]) -> Value {
         beni::value::qnil().as_value()
     }
+    fn _surface_function(_mrb: &Mrb, _a: i32) -> i32 {
+        0
+    }
     let _ = beni::method!(_surface_typed, 1);
     let _ = beni::method!(_surface_any, -1);
+    let _ = beni::function!(_surface_function, 1);
     let _ = RArray::from_value_unchecked;
     let _ = RArray::push::<Value>;
     let _ = RArray::entry::<Value>;
@@ -316,13 +320,12 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RHash::len;
     let _ = RHash::update;
     let _ = RHash::values;
-    let _ = MethodDef::new_with_block;
-    let _ = MethodDef::new_with_opt;
     let _ = Mrb::arg1;
     let _ = Mrb::ary_new_capa;
     let _ = Mrb::ary_new_from_values::<Value>;
     let _ = Mrb::assoc_new::<Value, Value>;
     let _ = Mrb::block_given;
+    let _ = Mrb::block_proc;
     let _ = Mrb::mid;
     let _: fn(&Mrb, value::Opaque<RClass>) -> RClass = Mrb::get_inner;
     let _: for<'a> fn(&Mrb, &'a value::Opaque<RClass>) -> &'a RClass = Mrb::get_inner_ref;
