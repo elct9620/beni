@@ -671,3 +671,42 @@ fn gv_set_surfaces_a_virtual_setters_raise_as_err() {
         err.message(&mrb)
     );
 }
+
+/// A virtual global's getter that raises on every read.
+#[cfg(mruby_gte_4_1)]
+unsafe extern "C" fn refuse_get(mrb: *mut beni::sys::mrb_state) -> beni::sys::mrb_value {
+    // SAFETY: as `refuse_set`.
+    unsafe {
+        let class = beni::sys::mrb_class_get(mrb, c"TypeError".as_ptr());
+        beni::sys::mrb_raise(mrb, class, c"refused".as_ptr());
+    }
+}
+
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn gv_get_surfaces_a_virtual_getters_raise_as_err() {
+    let mrb = open_mrb();
+    let id = mrb
+        .intern(b"$beni_unreadable")
+        .expect("a short name interns");
+    // SAFETY: `mrb` is alive; the getter keeps the virtual-global ABI.
+    unsafe {
+        beni::sys::mrb_gv_define_virtual(
+            mrb.as_ptr(),
+            beni::sys::AsRawId::as_raw(id),
+            Some(refuse_get),
+            None,
+        )
+    };
+
+    let err = mrb
+        .gv_get::<_, Value>(c"$beni_unreadable")
+        .expect_err("the getter raises");
+
+    let type_error = mrb.exc_get(c"TypeError").expect("a core exception class");
+    assert!(
+        err.is_kind_of(&mrb, type_error),
+        "got {}",
+        err.message(&mrb)
+    );
+}

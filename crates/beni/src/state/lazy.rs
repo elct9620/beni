@@ -155,8 +155,9 @@ impl Mrb {
             return Some(record);
         }
         let name = self.check_id(RECORD_GLOBAL)?;
-        // SAFETY: `self` is alive; reading a global neither raises nor
-        // dispatches.
+        // SAFETY: `self` is alive. The record's name carries no `$`, so no
+        // Ruby program names it and only beni sets it: the read only looks
+        // the table up.
         let record = unsafe { sys::mrb_gv_get(self.as_ptr(), name.to_raw()) };
         let record = RArray::from_value(Value::from_raw_unchecked(record))?;
         if let Some(slot) = slot {

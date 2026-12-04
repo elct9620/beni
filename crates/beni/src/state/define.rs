@@ -217,17 +217,35 @@ impl Mrb {
     /// CRuby's `rb_gv_get`; an unset global reads as nil, as
     /// does a key too long to name a symbol. The read happens at call
     /// time, so a reassigned global yields its current value. The value
-    /// converts to `T`, a value `T` rejects surfacing as `Err`.
+    /// converts to `T`, a value `T` rejects surfacing as `Err`. From
+    /// mruby 4.1 a virtual global answers through its getter, whose
+    /// raise surfaces as `Err` too.
     #[inline]
     pub fn gv_get<K: IntoId, T: TryConvert>(&self, name: K) -> Result<T, Error> {
         let v = match crate::symbol::key(self, crate::symbol::Namespace::Gvar, name) {
-            // SAFETY: `self` is alive; the id was interned against it.
-            Ok(id) => self.hold(Value::from_raw_unchecked(unsafe {
-                sys::mrb_gv_get(self.as_ptr(), id.to_raw())
-            })),
+            Ok(id) => self.read_global(id)?,
             Err(_) => crate::value::qnil().as_value(),
         };
         T::try_convert(v, self)
+    }
+
+    #[cfg(mruby_lt_4_1)]
+    fn read_global(&self, id: crate::Id) -> Result<Value, Error> {
+        // SAFETY: `self` is alive; the id was interned against it, and a
+        // global read before mruby 4.1 only looks the table up.
+        Ok(self.hold(Value::from_raw_unchecked(unsafe {
+            sys::mrb_gv_get(self.as_ptr(), id.to_raw())
+        })))
+    }
+
+    #[cfg(not(mruby_lt_4_1))]
+    fn read_global(&self, id: crate::Id) -> Result<Value, Error> {
+        self.protect(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame; the id was
+            // interned against it. A virtual global's getter may raise,
+            // caught by `protect`.
+            Value::from_raw_unchecked(unsafe { sys::mrb_gv_get(mrb.as_ptr(), id.to_raw()) })
+        })
     }
 
     /// `mrb_gv_remove(mrb, sym)` — remove the global variable named by a
