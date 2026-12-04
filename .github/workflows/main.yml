@@ -64,14 +64,11 @@ jobs:
           fi
 
   # Integration job: rust:verify, the full dogfooding chain, per build
-  # platform and mruby release. Tarballs are not cached: a real
-  # download is what exercises each platform's detection. A release
-  # candidate's combination is experimental and only warns, since the crates
-  # promise behavior on final releases alone.
+  # platform and supported mruby release. Tarballs are not cached: a real
+  # download is what exercises each platform's detection.
   verify:
     runs-on: ${{ matrix.os }}
     name: Verify (${{ matrix.os }}, mruby ${{ matrix.mruby }})
-    continue-on-error: ${{ matrix.experimental || false }}
     strategy:
       fail-fast: false
       matrix:
@@ -81,13 +78,11 @@ jobs:
           - macos-latest
         mruby:
           - 4.0.0
+          - 4.1.0
         include:
           - os: ubuntu-latest
-            mruby: 4.0.0
+            mruby: 4.1.0
             static_checks: true
-          - os: ubuntu-latest
-            mruby: 4.1.0-rc2
-            experimental: true
     env:
       BENI_MRUBY_VERSION: ${{ matrix.mruby }}
 
@@ -109,7 +104,8 @@ jobs:
       - name: Full compile verification
         run: bundle exec rake rust:verify
       # The checks below read what rust:verify staged and do not vary by
-      # host, so one matrix combination runs them.
+      # host, so one matrix combination runs them, on the gem's default
+      # release the committed coverage report measures.
       - name: cargo clippy (every verification config)
         if: matrix.static_checks
         run: bundle exec rake rust:clippy
@@ -134,12 +130,16 @@ jobs:
   # Windows uses. wasi-sdk has no Windows tarball, so only host-target
   # scenarios run there.
   scenario:
-    runs-on: ${{ matrix.os }}
-    name: Scenario ${{ matrix.scenario }} (${{ matrix.os }})
+    runs-on: ${{ matrix.cell.os }}
+    name: Scenario ${{ matrix.cell.scenario }} (${{ matrix.cell.os }}, mruby ${{ matrix.mruby.version }})
     strategy:
       fail-fast: false
       matrix:
-        include:
+        mruby:
+          - version: 4.1.0
+            default: true
+          - version: 4.0.0
+        cell:
           # Zero configuration: mruby's toolchain detection is the
           # platform-sensitive part.
           - os: ubuntu-latest
@@ -176,7 +176,6 @@ jobs:
             scenario: macos_universal
             rust: true
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
-
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
@@ -188,39 +187,46 @@ jobs:
       # A scenario is its own cargo workspace; the combinations running
       # the suite also build the repo's.
       - name: Set up Rust
-        if: matrix.rust
+        if: matrix.cell.rust
         uses: ./.github/actions/rust
         with:
-          targets: ${{ matrix.rust_targets }}
+          targets: ${{ matrix.cell.rust_targets }}
           cache: "true"
-          cache-key: ${{ matrix.scenario }}
+          cache-key: ${{ matrix.cell.scenario }}-${{ matrix.mruby.version }}
           cache-workspaces: |
-            test/scenarios/${{ matrix.scenario }} -> target
+            test/scenarios/${{ matrix.cell.scenario }} -> target
             . -> target
       # Later steps keep the runner's default shell: bash would put its
       # GNU tools ahead of MSVC's link.exe.
       - name: Set up MSVC
-        if: matrix.msvc
+        if: matrix.cell.msvc
         uses: ./.github/actions/msvc
+      # A release other than the gem's default reaches the scenario's
+      # Rakefile as BENI_MRUBY_VERSION; the default runs it as written.
+      - name: Select the mruby release
+        if: ${{ !matrix.mruby.default }}
+        shell: bash
+        run: echo "BENI_MRUBY_VERSION=${{ matrix.mruby.version }}" >> "$GITHUB_ENV"
       # The verify job already proves the download per platform. The key
-      # carries the built-in pairs, and a hit still verifies checksums.
+      # carries the release and the built-in pairs, and a hit still
+      # verifies checksums.
       - name: Cache the scenario's toolchain tarballs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: test/scenarios/${{ matrix.scenario }}/vendor/.cache
-          key: toolchains-${{ matrix.scenario }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lib/beni/vendor.rb') }}
+          path: test/scenarios/${{ matrix.cell.scenario }}/vendor/.cache
+          key: toolchains-${{ matrix.cell.scenario }}-${{ matrix.mruby.version }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lib/beni/vendor/built_in_pairs.rb') }}
       - name: Build through the gem's task interface
         run: rake scenario:setup beni:build scenario:verify
-        working-directory: test/scenarios/${{ matrix.scenario }}
+        working-directory: test/scenarios/${{ matrix.cell.scenario }}
       # The staged archive is upstream-default: rust:test:default's.
       - name: Run the crates' suite against the staged archive
-        if: matrix.suite
+        if: matrix.cell.suite
         env:
-          BENI_VENDOR_DIR: ${{ github.workspace }}\test\scenarios\${{ matrix.scenario }}\vendor
+          BENI_VENDOR_DIR: ${{ github.workspace }}\test\scenarios\${{ matrix.cell.scenario }}\vendor
         run: cargo test -p beni -p beni-tests
       # Optimisation decides which cleanups a raise's long-jump meets.
       - name: Run the crates' suite optimised against the staged archive
-        if: matrix.suite
+        if: matrix.cell.suite
         env:
-          BENI_VENDOR_DIR: ${{ github.workspace }}\test\scenarios\${{ matrix.scenario }}\vendor
+          BENI_VENDOR_DIR: ${{ github.workspace }}\test\scenarios\${{ matrix.cell.scenario }}\vendor
         run: cargo test --release -p beni -p beni-tests

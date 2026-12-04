@@ -29,7 +29,10 @@ ARCHES = { "aarch64-apple-darwin" => "arm64", "x86_64-apple-darwin" => "x86_64" 
 # it; its `cross` target serves the other.
 NATIVE_TRIPLE = RbConfig::CONFIG["host_cpu"] == "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin"
 
+# BENI_MRUBY_VERSION, when set, points the scenario at an mruby release
+# other than the gem's default.
 TASKS = Beni::Tasks.new do
+  version ENV.fetch("BENI_MRUBY_VERSION") if ENV.key?("BENI_MRUBY_VERSION")
   build_config CONFIG
 
   target :host

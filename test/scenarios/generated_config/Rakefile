@@ -18,7 +18,10 @@ require "beni/tasks"
 
 CONFIG = File.expand_path("build_config/mruby.rb", __dir__)
 
+# BENI_MRUBY_VERSION, when set, points the scenario at an mruby release
+# other than the gem's default.
 TASKS = Beni::Tasks.new do
+  version ENV.fetch("BENI_MRUBY_VERSION") if ENV.key?("BENI_MRUBY_VERSION")
   build_config CONFIG
 
   target :host

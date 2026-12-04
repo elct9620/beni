@@ -3,8 +3,10 @@
 # Consumer scenario: the gem's zero-configuration path.
 #
 # A consumer adds `Beni::Tasks.new` to its Rakefile with no settings:
-# mruby alone is vendored, the build runs mruby's untouched upstream
-# build_config/default.rb, and the single `host` target is produced.
+# the default release's mruby source is vendored, completed by any
+# source part that release needs, the build runs mruby's untouched
+# upstream build_config/default.rb, and the single `host` target is
+# produced.
 # Run from this directory so the default vendor_dir resolves here,
 # exactly as it would in a consumer's project root:
 #
@@ -17,7 +19,11 @@ $LOAD_PATH.unshift File.expand_path("../../../lib", __dir__)
 
 require "beni/tasks"
 
-TASKS = Beni::Tasks.new
+# BENI_MRUBY_VERSION, when set, points the scenario at an mruby release
+# other than the gem's default.
+TASKS = Beni::Tasks.new do
+  version ENV.fetch("BENI_MRUBY_VERSION") if ENV.key?("BENI_MRUBY_VERSION")
+end
 
 # Wired from the same resolved declarations the task surface was,
 # so the check cannot drift from what `beni:build` actually stages.

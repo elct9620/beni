@@ -15,7 +15,11 @@ $LOAD_PATH.unshift File.expand_path("../../../lib", __dir__)
 
 require "beni/tasks"
 
-TASKS = Beni::Tasks.new
+# BENI_MRUBY_VERSION, when set, points the scenario at an mruby release
+# other than the gem's default.
+TASKS = Beni::Tasks.new do
+  version ENV.fetch("BENI_MRUBY_VERSION") if ENV.key?("BENI_MRUBY_VERSION")
+end
 
 namespace :scenario do
   # Part of the harness contract every scenario implements
