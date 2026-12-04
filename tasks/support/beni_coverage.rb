@@ -6,6 +6,7 @@ require "fileutils"
 require_relative "beni_coverage/surface"
 require_relative "beni_coverage/aliases"
 require_relative "beni_coverage/releases"
+require_relative "beni_coverage/citations"
 require_relative "beni_coverage/release_range"
 require_relative "beni_coverage/coverage"
 require_relative "beni_coverage/frequency"
@@ -127,6 +128,13 @@ module BeniCoverage
   # support — the gate `api:aliases` gives the derived tier.
   def alias_drift
     Aliases.drift(Surface.aliases(INCLUDE_ROOT), typed_notes)
+  end
+
+  # Every citation of mruby's source the repo's tracked files make that
+  # no supported release holds — empty when every one does. The report
+  # is left out: it copies the manifest's citations, read here already.
+  def citation_drift
+    Citations.scan(ROOT, Releases.source_roots(mruby_version), skip: [OUTPUT.delete_prefix("#{ROOT}/")])
   end
 
   def alias_claims_count

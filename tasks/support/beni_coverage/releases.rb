@@ -29,15 +29,25 @@ module BeniCoverage
       new(staged:, declared:)
     end
 
-    # Each release other than the staged one unpacks under +tmp/+, beside
-    # the vendor tree it leaves alone.
     def self.include_root(release)
+      File.join(source_root(release), "include")
+    end
+
+    # Every supported release's mruby tree, the +staged+ one the vendor
+    # tree.
+    def self.source_roots(staged)
+      SUPPORTED.keys.map { |release| release == staged ? File.join(ROOT, "vendor", "mruby") : source_root(release) }
+    end
+
+    # A release's mruby tree. Each release other than the staged one
+    # unpacks under +tmp/+, beside the vendor tree it leaves alone.
+    def self.source_root(release)
       vendor_dir = File.join(ROOT, "tmp", "coverage-releases", release)
       toolchain = Beni::Vendor.mruby(vendor_dir:, version: release,
                                      sha256: SUPPORTED.fetch(release))
       toolchain.fetch unless File.exist?(toolchain.tarball_path)
       toolchain.install
-      File.join(toolchain.final_dir, "include")
+      toolchain.final_dir
     end
 
     # +declared+ maps each release to the names its headers declare.

@@ -15,6 +15,11 @@
 #                           where they are staged: as api:coverage's
 #                           prerequisite, not in the default task.
 #
+#   $ rake api:citations  — hold every (`symbol`, `vendor/mruby/<path>`)
+#                           citation the tracked files make to a supported
+#                           release's source: its file carries the
+#                           symbol. api:coverage's prerequisite.
+#
 #   $ rake api:coverage   — rewrite docs/api_coverage.md. Reads the
 #                           generated bindings.rs when an archive is
 #                           staged (run after `rake beni:build` for the
@@ -50,9 +55,24 @@ namespace :api do
   end
 end
 
+# Every citation of mruby's source names a symbol its file holds on some
+# supported release, so a citation outlives the lines it was read at.
+namespace :api do
+  desc "Verify every cited mruby symbol is in the file cited beside it"
+  task :citations do
+    abort "[api:citations] vendored headers absent; run rake beni:vendor:setup first" unless BeniCoverage.headers?
+
+    problems = BeniCoverage.citation_drift
+    problems.each { |problem| puts "[api:citations] #{problem}" }
+    abort "[api:citations] cited symbols missing from their files" unless problems.empty?
+
+    puts "[api:citations] every citation holds"
+  end
+end
+
 namespace :api do
   desc "Regenerate docs/api_coverage.md (mruby C API ↔ Rust binding coverage)"
-  task coverage: :aliases do
+  task coverage: %i[aliases citations] do
     coverage = BeniCoverage.generate.coverage
     puts "[api:coverage] wrote #{BeniCoverage::OUTPUT}"
     if coverage.conflicting.any?
