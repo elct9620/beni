@@ -26,8 +26,9 @@ module Beni
   # The block is the declarative DSL from SPEC.md, run on +DSL::Context+:
   # scalar settings (+version+ / +build_config+ / +vendor_dir+), target
   # declarations carrying toolchain references, and top-level toolchain
-  # definitions overriding a built-in pair — and, for +prism+, selecting
-  # the toolchain. Every malformed declaration
+  # definitions overriding a built-in pair. A part completing the mruby
+  # source, such as +prism+, is selected by its definition or by the
+  # mruby version's own built-in pair. Every malformed declaration
   # raises here — no task defined, nothing downloaded.
   #
   # Defined tasks:
