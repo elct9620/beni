@@ -3,6 +3,7 @@ use crate::support::OwnedBytes;
 #[cfg(mruby_gte_4_1)]
 use crate::support::{sweep_lock, SWEEPING_INTERNS};
 use beni::prelude::*;
+use beni::TryConvert;
 use beni::{FromValue, Id, IntoValue, Symbol};
 
 #[test]
@@ -119,7 +120,7 @@ fn string_coercion_reifies_the_name_as_a_mutable_string() {
     let str = sym
         .to_r_string(&mrb)
         .expect("a symbol coerces without raising");
-    assert_eq!(str.owned_bytes(), b"flags");
+    assert_eq!(str.owned_bytes(&mrb), b"flags");
 
     // It is `Symbol#to_s`, not `#name`: the value is unfrozen, so a
     // consumer may mutate it — `Symbol#name` would come back frozen.
@@ -219,8 +220,14 @@ fn an_id_keys_a_named_operation_like_its_name() {
     let by_id = receiver.funcall(&mrb, id, ()).expect("the call runs");
     let by_name = receiver.funcall(&mrb, "upcase", ()).expect("the call runs");
 
-    assert_eq!(String::from_value(by_id), Some("BENI".to_owned()));
-    assert_eq!(String::from_value(by_id), String::from_value(by_name));
+    assert_eq!(
+        String::try_convert(by_id, &mrb).ok(),
+        Some("BENI".to_owned())
+    );
+    assert_eq!(
+        String::try_convert(by_id, &mrb).ok(),
+        String::try_convert(by_name, &mrb).ok()
+    );
 }
 
 /// Intern `SWEEPING_INTERNS` fresh dynamic names, enough to run the

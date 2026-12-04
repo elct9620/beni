@@ -1,7 +1,7 @@
 use crate::support::{open_mrb, Is};
 use beni::prelude::*;
 use beni::scan_args::scan_args;
-use beni::{Ccontext, Error, FromValue, IntoValue, Module, Mrb, Proc, RArray, Symbol, Value};
+use beni::{Ccontext, Error, IntoValue, Module, Mrb, Proc, RArray, Symbol, TryConvert, Value};
 
 #[test]
 fn new_builds_an_exception_error_carrying_the_message() {
@@ -314,7 +314,7 @@ fn is_kind_of_answers_false_for_a_break_object() {
         .load_nstring(b"$beni_break_kind_recv.run(:tag) { break 1 }")
         .expect("the probe answers without raising");
 
-    assert!(!bool::from_value(got).expect("the probe answers a boolean"));
+    assert!(!bool::try_convert(got, &mrb).expect("the probe answers a boolean"));
 }
 
 /// The environment variable naming which report the child run makes.

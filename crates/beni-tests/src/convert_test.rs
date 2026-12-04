@@ -15,15 +15,15 @@ fn scalars_roundtrip_through_a_live_vm() {
     let mrb = open_mrb();
 
     let int_val = 42i32.into_value(&mrb);
-    assert_eq!(i32::from_value(int_val), Some(42));
+    assert_eq!(i32::try_convert(int_val, &mrb).ok(), Some(42));
 
     let float_val = 1.5f32.into_value(&mrb);
-    assert_eq!(f64::from_value(float_val), Some(1.5));
+    assert_eq!(f64::try_convert(float_val, &mrb).ok(), Some(1.5));
 
-    // Cross-type downcasts fail cleanly instead of misreading the
-    // payload.
-    assert_eq!(i32::from_value(float_val), None);
-    assert_eq!(f64::from_value(int_val), None);
+    // Each crosses to the other's type by mruby's numeric conversion,
+    // which reads the payload by its own tag.
+    assert_eq!(i32::try_convert(float_val, &mrb).ok(), Some(1));
+    assert_eq!(f64::try_convert(int_val, &mrb).ok(), Some(42.0));
 }
 
 #[test]
@@ -31,13 +31,19 @@ fn bool_round_trips_and_converts_totally() {
     let mrb = open_mrb();
 
     // The two canonical booleans round-trip through IntoValue.
-    assert_eq!(bool::from_value(true.into_value(&mrb)), Some(true));
-    assert_eq!(bool::from_value(false.into_value(&mrb)), Some(false));
+    assert_eq!(
+        bool::try_convert(true.into_value(&mrb), &mrb).ok(),
+        Some(true)
+    );
+    assert_eq!(
+        bool::try_convert(false.into_value(&mrb), &mrb).ok(),
+        Some(false)
+    );
     // The conversion is total — it never returns None — and reads a
     // non-boolean through Ruby truthiness (`nil` is falsy). The full
     // truthiness boundary lives with `Value::to_bool` in value.rs.
     assert_eq!(
-        bool::from_value(beni::value::qnil().as_value()),
+        bool::try_convert(beni::value::qnil().as_value(), &mrb).ok(),
         Some(false)
     );
 }
@@ -56,15 +62,15 @@ fn string_converts_utf8_and_rejects_otherwise() {
     // A UTF-8 string value converts to an owned Rust String,
     // multi-byte characters included.
     let s = mrb.str_new("héllo".as_bytes()).unwrap().as_value();
-    assert_eq!(String::from_value(s), Some("héllo".to_string()));
+    assert_eq!(String::try_convert(s, &mrb).ok(), Some("héllo".to_string()));
 
     // A non-string tag rejects.
-    assert_eq!(String::from_value(42i32.into_value(&mrb)), None);
+    assert_eq!(String::try_convert(42i32.into_value(&mrb), &mrb).ok(), None);
 
     // A String-tagged value whose bytes are not valid UTF-8 rejects
     // — it cannot become a Rust String, whose invariant is UTF-8.
     let invalid = mrb.str_new(&[0xff, 0xfe]).unwrap().as_value();
-    assert_eq!(String::from_value(invalid), None);
+    assert_eq!(String::try_convert(invalid, &mrb).ok(), None);
 }
 
 #[test]
@@ -76,22 +82,10 @@ fn rstring_downcasts_by_tag() {
     // `mrb_str_*` calls would misread.
     let s = mrb.str_new(b"hi").unwrap().as_value();
     assert_eq!(
-        RString::from_value(s).map(|r| r.owned_bytes()),
+        RString::from_value(s).map(|r| r.owned_bytes(&mrb)),
         Some(b"hi".to_vec())
     );
     assert!(RString::from_value(42i32.into_value(&mrb)).is_none());
-}
-
-#[test]
-fn vec_u8_converts_arbitrary_bytes_and_rejects_non_string() {
-    let mrb = open_mrb();
-
-    // A String-tagged value yields its bytes verbatim — non-UTF-8
-    // bytes that the owned `String` conversion rejects survive here.
-    let binary = mrb.str_new(&[0xff, 0x00, 0xfe]).unwrap().as_value();
-    assert_eq!(Vec::<u8>::from_value(binary), Some(vec![0xff, 0x00, 0xfe]));
-    // A non-string tag rejects, like every other downcast.
-    assert_eq!(Vec::<u8>::from_value(42i32.into_value(&mrb)), None);
 }
 
 #[test]
@@ -270,27 +264,43 @@ fn i64_holds_every_integer_the_configured_width_carries() {
     let widest = beni::sys::mrb_int::MAX.into_value(&mrb);
 
     assert_eq!(
-        i64::from_value(widest).map(|n| n.to_string()),
+        i64::try_convert(widest, &mrb).ok().map(|n| n.to_string()),
         Some(beni::sys::mrb_int::MAX.to_string())
     );
-    assert_eq!(i64::from_value((-3i32).into_value(&mrb)), Some(-3));
     assert_eq!(
-        i64::from_value(1.5f32.into_value(&mrb)),
-        None,
-        "a Float is not widened"
+        i64::try_convert((-3i32).into_value(&mrb), &mrb).ok(),
+        Some(-3)
     );
-    assert_eq!(i64::from_value(beni::value::qnil().as_value()), None);
+    assert_eq!(
+        i64::try_convert(beni::value::qnil().as_value(), &mrb).ok(),
+        None
+    );
 }
 
 #[test]
 fn integers_every_width_holds_round_trip_at_their_bounds() {
     let mrb = open_mrb();
 
-    assert_eq!(i8::from_value(i8::MIN.into_value(&mrb)), Some(i8::MIN));
-    assert_eq!(i16::from_value(i16::MIN.into_value(&mrb)), Some(i16::MIN));
-    assert_eq!(i32::from_value(i32::MIN.into_value(&mrb)), Some(i32::MIN));
-    assert_eq!(u8::from_value(u8::MAX.into_value(&mrb)), Some(u8::MAX));
-    assert_eq!(u16::from_value(u16::MAX.into_value(&mrb)), Some(u16::MAX));
+    assert_eq!(
+        i8::try_convert(i8::MIN.into_value(&mrb), &mrb).ok(),
+        Some(i8::MIN)
+    );
+    assert_eq!(
+        i16::try_convert(i16::MIN.into_value(&mrb), &mrb).ok(),
+        Some(i16::MIN)
+    );
+    assert_eq!(
+        i32::try_convert(i32::MIN.into_value(&mrb), &mrb).ok(),
+        Some(i32::MIN)
+    );
+    assert_eq!(
+        u8::try_convert(u8::MAX.into_value(&mrb), &mrb).ok(),
+        Some(u8::MAX)
+    );
+    assert_eq!(
+        u16::try_convert(u16::MAX.into_value(&mrb), &mrb).ok(),
+        Some(u16::MAX)
+    );
 }
 
 #[test]
@@ -298,12 +308,15 @@ fn an_integer_target_takes_only_what_its_own_range_holds() {
     let mrb = open_mrb();
     let int = |n: i32| n.into_value(&mrb);
 
-    assert_eq!(u8::from_value(int(256)), None);
-    assert_eq!(i8::from_value(int(-129)), None);
-    assert_eq!(u16::from_value(int(65_536)), None);
-    assert_eq!(i16::from_value(int(-32_769)), None);
-    assert_eq!(u32::from_value(int(i32::MAX)), Some(i32::MAX as u32));
-    assert_eq!(isize::from_value(int(-1)), Some(-1));
+    assert_eq!(u8::try_convert(int(256), &mrb).ok(), None);
+    assert_eq!(i8::try_convert(int(-129), &mrb).ok(), None);
+    assert_eq!(u16::try_convert(int(65_536), &mrb).ok(), None);
+    assert_eq!(i16::try_convert(int(-32_769), &mrb).ok(), None);
+    assert_eq!(
+        u32::try_convert(int(i32::MAX), &mrb).ok(),
+        Some(i32::MAX as u32)
+    );
+    assert_eq!(isize::try_convert(int(-1), &mrb).ok(), Some(-1));
 }
 
 #[test]
@@ -311,11 +324,11 @@ fn an_unsigned_target_rejects_every_negative_integer() {
     let mrb = open_mrb();
     let negative = (-1i32).into_value(&mrb);
 
-    assert_eq!(u8::from_value(negative), None);
-    assert_eq!(u16::from_value(negative), None);
-    assert_eq!(u32::from_value(negative), None);
-    assert_eq!(u64::from_value(negative), None);
-    assert_eq!(usize::from_value(negative), None);
+    assert_eq!(u8::try_convert(negative, &mrb).ok(), None);
+    assert_eq!(u16::try_convert(negative, &mrb).ok(), None);
+    assert_eq!(u32::try_convert(negative, &mrb).ok(), None);
+    assert_eq!(u64::try_convert(negative, &mrb).ok(), None);
+    assert_eq!(usize::try_convert(negative, &mrb).ok(), None);
 }
 
 #[test]
@@ -324,21 +337,30 @@ fn the_widest_integer_reaches_every_target_wide_enough_for_it() {
     let widest = beni::sys::mrb_int::MAX.into_value(&mrb);
     let expected = Some(beni::sys::mrb_int::MAX.to_string());
 
-    assert_eq!(u64::from_value(widest).map(|n| n.to_string()), expected);
-    assert_eq!(isize::from_value(widest).map(|n| n.to_string()), expected);
-    assert_eq!(usize::from_value(widest).map(|n| n.to_string()), expected);
+    assert_eq!(
+        u64::try_convert(widest, &mrb).ok().map(|n| n.to_string()),
+        expected
+    );
+    assert_eq!(
+        isize::try_convert(widest, &mrb).ok().map(|n| n.to_string()),
+        expected
+    );
+    assert_eq!(
+        usize::try_convert(widest, &mrb).ok().map(|n| n.to_string()),
+        expected
+    );
 }
 
 #[test]
-fn an_integer_target_rejects_every_value_that_is_not_an_integer() {
+fn an_integer_target_rejects_a_value_that_is_not_numeric() {
     let mrb = open_mrb();
-    let float = 2.0f32.into_value(&mrb);
 
-    assert_eq!(u8::from_value(float), None);
-    assert_eq!(u64::from_value(float), None);
-    assert_eq!(isize::from_value(beni::value::qnil().as_value()), None);
     assert_eq!(
-        usize::from_value(mrb.str_new(b"1").unwrap().as_value()),
+        isize::try_convert(beni::value::qnil().as_value(), &mrb).ok(),
+        None
+    );
+    assert_eq!(
+        usize::try_convert(mrb.str_new(b"1").unwrap().as_value(), &mrb).ok(),
         None
     );
 }
@@ -348,19 +370,21 @@ fn option_reads_nil_as_none_and_defers_the_rest_to_its_inner_type() {
     let mrb = open_mrb();
 
     assert!(matches!(
-        Option::<RString>::from_value(beni::value::qnil().as_value()),
+        Option::<RString>::try_convert(beni::value::qnil().as_value(), &mrb).ok(),
         Some(None)
     ));
     assert!(matches!(
-        Option::<RString>::from_value(mrb.str_new(b"s").unwrap().as_value()),
+        Option::<RString>::try_convert(mrb.str_new(b"s").unwrap().as_value(), &mrb).ok(),
         Some(Some(_))
     ));
     assert!(
-        Option::<RString>::from_value(1i32.into_value(&mrb)).is_none(),
+        Option::<RString>::try_convert(1i32.into_value(&mrb), &mrb)
+            .ok()
+            .is_none(),
         "what the inner type rejects stays rejected"
     );
     assert_eq!(
-        Option::<bool>::from_value(false.into_value(&mrb)),
+        Option::<bool>::try_convert(false.into_value(&mrb), &mrb).ok(),
         Some(Some(false)),
         "only nil reads as absent, not every falsy value"
     );
@@ -375,7 +399,7 @@ fn an_f32_converts_under_every_configured_float_width() {
     // every width in the other direction.
     let boxed = 1.5f32.into_value(&mrb);
     assert!(boxed.is::<beni::Float>());
-    assert_eq!(f64::from_value(boxed), Some(1.5));
+    assert_eq!(f64::try_convert(boxed, &mrb).ok(), Some(1.5));
 }
 
 #[test]
@@ -398,7 +422,7 @@ fn a_class_handle_reads_out_as_its_value_and_crosses_back_through_the_downcast()
 fn text_paths_and_options_convert_into_their_ruby_values() {
     let mrb = open_mrb();
 
-    let text = |v: Value| String::from_value(v).expect("a String");
+    let text = |v: Value| String::try_convert(v, &mrb).expect("a String");
     assert_eq!(text("héllo".try_into_value(&mrb).unwrap()), "héllo");
     assert_eq!(
         text(String::from("owned").try_into_value(&mrb).unwrap()),
@@ -419,7 +443,7 @@ fn text_paths_and_options_convert_into_their_ruby_values() {
     );
     assert!(None::<i32>.try_into_value(&mrb).unwrap().is_nil());
     assert_eq!(
-        i32::from_value(Some(3).try_into_value(&mrb).unwrap()),
+        i32::try_convert(Some(3).try_into_value(&mrb).unwrap(), &mrb).ok(),
         Some(3)
     );
     assert_eq!(

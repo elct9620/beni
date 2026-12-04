@@ -1,6 +1,7 @@
 use crate::support::{open_mrb, same_object, Is, OwnedBytes};
 use beni::prelude::*;
 use beni::scan_args::scan_args;
+use beni::TryConvert;
 use beni::{
     Ccontext, Error, FromValue, IntoValue, Module, Mrb, Proc, RArray, RClass, RModule, RObject,
     Symbol, Value,
@@ -53,7 +54,7 @@ fn funcall_passes_the_argument_slice_to_the_method() {
         .into_value(&mrb)
         .funcall(&mrb, c"+", [2i32.into_value(&mrb)])
         .expect("a non-raising dispatch must come back Ok");
-    assert_eq!(i32::from_value(got), Some(42));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(42));
 }
 
 #[test]
@@ -298,7 +299,7 @@ fn any_to_s_renders_the_default_object_form() {
     let obj = cxt
         .load_nstring::<beni::Value>(b"class Plain; end; Plain.new")
         .expect("the test source must compile and run");
-    let rendered = obj.any_to_s(&mrb).owned_bytes();
+    let rendered = obj.any_to_s(&mrb).owned_bytes(&mrb);
     assert!(
         rendered.starts_with(b"#<Plain:0x"),
         "expected the default heap-object form, got {:?}",
@@ -542,7 +543,7 @@ fn to_r_string_coerces_through_to_s() {
         .into_value(&mrb)
         .to_r_string(&mrb)
         .expect("to_s of an integer does not raise")
-        .owned_bytes();
+        .owned_bytes(&mrb);
     assert_eq!(rendered, b"42");
 }
 
@@ -560,7 +561,7 @@ fn to_r_string_renders_an_integer_without_its_to_s() {
     let rendered = n
         .to_r_string(&mrb)
         .expect("an integer coerces without raising")
-        .owned_bytes();
+        .owned_bytes(&mrb);
     assert_eq!(rendered, b"42");
 }
 
@@ -578,7 +579,7 @@ fn to_r_string_renders_the_default_form_for_a_non_string_to_s() {
     let rendered = obj
         .to_r_string(&mrb)
         .expect("a non-string to_s falls back without raising")
-        .owned_bytes();
+        .owned_bytes(&mrb);
     assert!(
         rendered.starts_with(b"#<IntToS:0x"),
         "expected the default heap-object form, got {:?}",
@@ -627,7 +628,7 @@ fn to_r_string_renders_a_symbol_and_a_class_without_their_to_s() {
             .expect("the test source must compile and run")
             .to_r_string(&mrb)
             .expect("a direct render does not raise")
-            .owned_bytes();
+            .owned_bytes(&mrb);
         assert_eq!(rendered, expected);
     }
 }
@@ -695,7 +696,11 @@ fn to_ary_spreads_or_wraps_each_value_kind() {
         RArray::to_ary(7i32.into_value(&mrb), &mrb).expect("a scalar wraps without raising");
     assert_eq!(wrapped.len(), 1);
     assert_eq!(
-        i32::from_value(wrapped.entry::<Value>(&mrb, 0).expect("the element reads")),
+        i32::try_convert(
+            wrapped.entry::<Value>(&mrb, 0).expect("the element reads"),
+            &mrb
+        )
+        .ok(),
         Some(7)
     );
 
@@ -1089,7 +1094,10 @@ fn ivar_remove_yields_the_former_value_and_clears_presence() {
     // the variable undefined.
     let x = mrb.intern(b"@x").expect("the name interns");
     let removed = obj.ivar_remove(&mrb, x).expect("removal does not raise");
-    assert_eq!(removed.and_then(i32::from_value), Some(1));
+    assert_eq!(
+        removed.and_then(|v| i32::try_convert(v, &mrb).ok()),
+        Some(1)
+    );
     assert!(!obj.ivar_defined(&mrb, x));
 }
 
@@ -1196,7 +1204,7 @@ fn as_break_views_a_real_escaping_break() {
         "the protected yield must not leave a pending exception: {}",
         mrb.pending_exc().to_string(&mrb)
     );
-    assert_eq!(i32::from_value(got), Some(88));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(88));
 }
 
 #[test]
@@ -1309,18 +1317,18 @@ fn arithmetic_computes_on_integers_and_floats() {
         .into_value(&mrb)
         .add(&mrb, 3i32.into_value(&mrb))
         .expect("2 + 3 computes");
-    assert_eq!(i32::from_value(sum), Some(5));
+    assert_eq!(i32::try_convert(sum, &mrb).ok(), Some(5));
     // Subtraction and multiplication follow the same Integer path.
     let diff = 10i32
         .into_value(&mrb)
         .sub(&mrb, 4i32.into_value(&mrb))
         .expect("10 - 4 computes");
-    assert_eq!(i32::from_value(diff), Some(6));
+    assert_eq!(i32::try_convert(diff, &mrb).ok(), Some(6));
     let product = 6i32
         .into_value(&mrb)
         .mul(&mrb, 7i32.into_value(&mrb))
         .expect("6 * 7 computes");
-    assert_eq!(i32::from_value(product), Some(42));
+    assert_eq!(i32::try_convert(product, &mrb).ok(), Some(42));
 }
 
 #[test]
@@ -1334,13 +1342,13 @@ fn arithmetic_widens_a_mixed_operand_to_float() {
         .into_value(&mrb)
         .add(&mrb, 3.5f32.into_value(&mrb))
         .expect("2 + 3.5 computes");
-    assert_eq!(f64::from_value(sum), Some(5.5));
+    assert_eq!(f64::try_convert(sum, &mrb).ok(), Some(5.5));
     // The float receiver path widens the same way.
     let product = 1.5f32
         .into_value(&mrb)
         .mul(&mrb, 4i32.into_value(&mrb))
         .expect("1.5 * 4 computes");
-    assert_eq!(f64::from_value(product), Some(6.0));
+    assert_eq!(f64::try_convert(product, &mrb).ok(), Some(6.0));
 }
 
 #[test]
@@ -1363,11 +1371,13 @@ fn arithmetic_rejects_a_non_numeric_operand() {
     ));
     // The VM stays usable after the protected raise.
     assert_eq!(
-        i32::from_value(
+        i32::try_convert(
             1i32.into_value(&mrb)
                 .add(&mrb, 1i32.into_value(&mrb))
-                .expect("the VM survives the protected raise")
-        ),
+                .expect("the VM survives the protected raise"),
+            &mrb
+        )
+        .ok(),
         Some(2)
     );
 }
@@ -1434,7 +1444,7 @@ fn ivar_foreach_visits_every_set_instance_variable() {
     obj.ivar_foreach(&mrb, |name: Symbol, val| {
         seen.push((
             name.name(&mrb).expect("an ivar name interns to a name"),
-            i32::from_value(val).expect("the seeded values are integers"),
+            i32::try_convert(val, &mrb).expect("the seeded values are integers"),
         ));
         ForEach::Continue
     });
@@ -1543,7 +1553,7 @@ fn ivar_foreach_visits_the_snapshot_when_the_closure_mutates_the_receiver() {
             .expect("reassigning a variable mid-iteration lands on the receiver");
         seen.push((
             name.name(&mrb).expect("an ivar name interns to a name"),
-            i32::from_value(val).expect("the seeded values are integers"),
+            i32::try_convert(val, &mrb).expect("the seeded values are integers"),
         ));
         ForEach::Continue
     });
@@ -1591,7 +1601,7 @@ fn ivar_foreach_keeps_snapshot_values_alive_across_removal_and_gc() {
             mrb.gc_start();
         }
         let s = RString::from_value(val).expect("the seeded values are strings");
-        seen.push(String::from_utf8(s.owned_bytes()).expect("the seeded bytes are UTF-8"));
+        seen.push(String::from_utf8(s.owned_bytes(&mrb)).expect("the seeded bytes are UTF-8"));
         ForEach::Continue
     });
     seen.sort();

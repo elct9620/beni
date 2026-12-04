@@ -1,6 +1,6 @@
 use crate::support::open_mrb;
 use beni::prelude::*;
-use beni::{Error, FromValue, Id, IntoId, Module, Mrb, Symbol, Value};
+use beni::{Error, Id, IntoId, Module, Mrb, Symbol, TryConvert, Value};
 use std::ffi::CString;
 
 /// The shortest name mruby refuses to make a symbol: `UINT16_MAX` bytes.
@@ -269,7 +269,7 @@ fn a_method_body_hands_an_over_long_intern_to_ruby_as_a_rescuable_argument_error
         )
         .expect("the rescue answers without raising");
 
-    assert_eq!(i32::from_value(rescued), Some(1));
+    assert_eq!(i32::try_convert(rescued, &mrb).ok(), Some(1));
 }
 
 #[test]

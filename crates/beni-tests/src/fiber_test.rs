@@ -1,7 +1,7 @@
 use beni::prelude::*;
-use beni::{Error, Fiber, FiberYield, FromValue, IntoValue, Mrb, Proc, Value};
+use beni::{Error, Fiber, FiberYield, FromValue, IntoValue, Mrb, Proc, RString, Value};
 
-use crate::support::{open_mrb, same_object};
+use crate::support::{open_mrb, same_object, OwnedBytes};
 
 fn fiber(mrb: &Mrb, source: &str) -> Fiber {
     let value = mrb
@@ -12,8 +12,12 @@ fn fiber(mrb: &Mrb, source: &str) -> Fiber {
 
 fn inspect(mrb: &Mrb, value: Value) -> String {
     let rendered = value.funcall(mrb, "inspect", ()).expect("inspect renders");
-    String::from_utf8(Vec::<u8>::from_value(rendered).expect("inspect answers a String"))
-        .expect("inspect renders UTF-8")
+    String::from_utf8(
+        RString::from_value(rendered)
+            .expect("inspect answers a String")
+            .owned_bytes(mrb),
+    )
+    .expect("inspect renders UTF-8")
 }
 
 fn assert_fiber_error(mrb: &Mrb, err: &Error, wording: &str) {

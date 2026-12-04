@@ -1,6 +1,6 @@
 use crate::support::open_mrb;
 use beni::prelude::*;
-use beni::{FromValue, Module, Mrb, Value};
+use beni::{Module, Mrb, TryConvert, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -115,5 +115,5 @@ fn a_registered_method_reads_what_the_owner_installed() {
         .eval::<beni::Value>("realm_name")
         .expect("the method must not raise");
 
-    assert_eq!(String::from_value(got).as_deref(), Some("game"));
+    assert_eq!(String::try_convert(got, &mrb).ok().as_deref(), Some("game"));
 }

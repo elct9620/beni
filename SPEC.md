@@ -497,21 +497,9 @@ compile.
 |---|---|---|
 | `Value` | identity — the value itself | total, never rejects |
 | a typed handle | what the Type discrimination table names for the handle | rejects |
-| `bool` | Ruby truthiness — `nil` and `false` to `false`, every other value to `true` | total, never rejects |
-| `Option<T>` | `nil` to `None`; any other value by `T`'s rule to `Some` | rejects what `T` rejects |
-| `i8` / `i16` / `i32` / `i64` / `u8` / `u16` / `u32` / `u64` / `isize` / `usize` | an Integer of the fixed-width tag that lies within the target's own range | rejects |
-| a Rust float | a Float | rejects |
 
-An integer target never takes a Float. `i64` holds every Integer of the
-fixed-width tag, and an unsigned target rejects every negative one. An Integer
-of the arbitrary-width tag rejects whatever its value, as the `Fixnum` downcast
-does; `TryConvert` reads it. Every integer target listed converts under every
-configured integer width.
-
-A float target never takes an Integer. It converts only where it holds every
-value the configured float width does: `f64` under every width, `f32` under a
-32-bit width. An `f32` under a 64-bit width has no conversion and fails to
-compile.
+Only `Value` and the typed handles have a `FromValue`; every other Rust type
+converts through `TryConvert`.
 
 ##### TryConvert contract
 
@@ -527,11 +515,13 @@ Ruby. Each rule names what converts. Every other value surfaces the `TypeError`
 
 ##### TryConvert handles
 
-The handle targets below convert what the `FromValue` downcast converts and nothing more:
+The targets below convert by their own rule, and a handle among them converts what its `FromValue` downcast converts and nothing more:
 
 | Target | Converts | Error for any other value |
 |---|---|---|
-| `Value` / `bool` / `Option<T>` | as the `FromValue` rule for each | `Option<T>` answers `T`'s `Err` where `T` rejects |
+| `Value` | identity — the value itself | never fails |
+| `bool` | Ruby truthiness — `nil` and `false` to `false`, every other value to `true` | never fails |
+| `Option<T>` | `nil` to `None`; any other value by `T`'s rule to `Some` | `T`'s `Err` where `T` rejects |
 | `RString` / `RArray` / `RHash` / `Symbol` | downcast only | default `TypeError`; *target* is the handle's Ruby class |
 | `Range` | downcast only | a Range nothing initialized: the `ArgumentError` "uninitialized range" mruby raises reading one; any other value: default `TypeError`, *target* `Range` |
 | `NumericValue` | any value whose class descends from `Numeric`, as `magnus`'s does | default `TypeError`; *target* is `Numeric` |

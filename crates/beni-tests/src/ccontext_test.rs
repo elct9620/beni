@@ -1,6 +1,6 @@
 use crate::support::{open_mrb, Is};
 use beni::prelude::*;
-use beni::{Ccontext, Error, FromValue, Module, Mrb, Value};
+use beni::{Ccontext, Error, Module, Mrb, TryConvert, Value};
 
 #[test]
 fn load_nstring_evaluates_source_under_the_stamped_filename() {
@@ -12,7 +12,7 @@ fn load_nstring_evaluates_source_under_the_stamped_filename() {
         .load_nstring(b"1 + 1")
         .expect("plain arithmetic must compile and run");
 
-    assert_eq!(i32::from_value(got), Some(2));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(2));
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn one_context_carries_top_level_locals_across_loads() {
         .load_nstring(b"carried * 6")
         .expect("the second load sees the first load's local");
 
-    assert_eq!(i32::from_value(got), Some(42));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(42));
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn a_context_survives_a_parse_failure_and_keeps_loading() {
         .load_nstring(b"1 + 1")
         .expect("the context is still usable after a parse failure");
 
-    assert_eq!(i32::from_value(got), Some(2));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(2));
 }
 
 /// Source both of mruby's compilers warn about and still run: a `-1`
@@ -131,7 +131,7 @@ fn warnings_carry_the_compiler_diagnostics_a_load_produced() {
         .expect("a warning must not change the load's outcome");
 
     assert_eq!(
-        i32::from_value(got),
+        i32::try_convert(got, &mrb).ok(),
         Some(-1),
         "`-1` is read as the argument"
     );
@@ -185,7 +185,7 @@ fn compile_yields_a_program_that_has_not_run_yet() {
     let got = program
         .call(&mrb, ())
         .unwrap_or_else(|_| panic!("the program must run when called"));
-    assert_eq!(i32::from_value(got), Some(7));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(7));
     assert!(
         mrb.gv_get::<_, Value>(ran)
             .expect("the global reads")
@@ -224,7 +224,7 @@ fn compile_inside_a_method_of_another_class_runs_at_the_top_level() {
         let answer = mrb
             .eval::<beni::Value>(name)
             .expect("the constant and the method must be defined at the top level");
-        assert_eq!(i64::from_value(answer), Some(42));
+        assert_eq!(i64::try_convert(answer, &mrb).ok(), Some(42));
     }
 }
 
@@ -258,9 +258,13 @@ fn compile_leaves_the_context_running_its_next_load() {
         .load_nstring(b"$after = 3")
         .expect("the next load must run rather than compile");
 
-    assert_eq!(i32::from_value(got), Some(3));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(3));
     assert_eq!(
-        i32::from_value(mrb.gv_get::<_, Value>(c"$after").expect("the global reads")),
+        i32::try_convert(
+            mrb.gv_get::<_, Value>(c"$after").expect("the global reads"),
+            &mrb
+        )
+        .ok(),
         Some(3),
         "stopping before the run is settled per call, never kept on the context"
     );
@@ -296,7 +300,7 @@ fn a_compiled_program_starts_without_the_contexts_top_level_locals() {
         .call::<_, beni::Value>(&mrb, ())
         .unwrap_or_else(|_| panic!("the program must run when called"));
 
-    assert_eq!(i32::from_value(seen_by_a_load), Some(5));
+    assert_eq!(i32::try_convert(seen_by_a_load, &mrb).ok(), Some(5));
     assert!(
         seen_by_the_program.is_nil(),
         "the context's locals reach a program it runs, not one the caller runs"
@@ -395,7 +399,7 @@ fn a_filename_one_byte_short_of_the_limit_loads() {
         .load_nstring(b"1 + 1")
         .expect("the longest filename a symbol holds must load");
 
-    assert_eq!(i32::from_value(got), Some(2));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(2));
 }
 
 /// The backtrace of the exception a load under `cxt` raises.

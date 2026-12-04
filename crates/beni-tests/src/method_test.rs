@@ -1,5 +1,5 @@
 use beni::prelude::*;
-use beni::{Error, FromValue, IntoValue, Mrb, RArray, RString, TryConvert, Value};
+use beni::{Error, IntoValue, Mrb, RArray, RString, TryConvert, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::support::{open_mrb, Is};
@@ -76,7 +76,7 @@ fn typed_method_roundtrips_scalars() {
     let got = receiver
         .funcall(&mrb, c"add", args)
         .expect("the call must not raise");
-    assert_eq!(i32::from_value(got), Some(3));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(3));
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn fixed_arity_raises_argument_error_on_wrong_count() {
     let got = receiver
         .funcall(&mrb, c"add", [1i32.into_value(&mrb), 2i32.into_value(&mrb)])
         .expect("the VM survives the count error and the next call runs");
-    assert_eq!(i32::from_value(got), Some(3));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(3));
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn fixed_arity_reads_a_splatted_call_by_its_spread_count() {
     let got = mrb
         .eval::<beni::Value>("BeniSplatAdder.new.add(*[1, 2])")
         .expect("a splat spreading two values fills both parameters");
-    assert_eq!(i32::from_value(got), Some(3));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(3));
 
     let err = mrb
         .eval::<beni::Value>("BeniSplatAdder.new.add(*[1, 2, 3])")
@@ -155,7 +155,7 @@ fn fixed_arity_takes_keywords_as_one_trailing_hash() {
     let got = mrb
         .eval::<beni::Value>("BeniKeywordPass.new.pass(a: 1) == { a: 1 }")
         .expect("keywords alone fill the one parameter");
-    assert_eq!(bool::from_value(got), Some(true));
+    assert_eq!(bool::try_convert(got, &mrb).ok(), Some(true));
 
     let err = mrb
         .eval::<beni::Value>("BeniKeywordPass.new.add(1, a: 2)")
@@ -216,13 +216,13 @@ fn optional_argument_defaults_to_none_when_omitted() {
     let omitted = receiver
         .funcall(&mrb, c"add", [7i32.into_value(&mrb)])
         .expect("the call with the optional omitted must not raise");
-    assert_eq!(i32::from_value(omitted), Some(7));
+    assert_eq!(i32::try_convert(omitted, &mrb).ok(), Some(7));
 
     // Supplying it binds `Some`.
     let supplied = receiver
         .funcall(&mrb, c"add", [7i32.into_value(&mrb), 5i32.into_value(&mrb)])
         .expect("the call with the optional supplied must not raise");
-    assert_eq!(i32::from_value(supplied), Some(12));
+    assert_eq!(i32::try_convert(supplied, &mrb).ok(), Some(12));
 }
 
 #[test]
@@ -240,12 +240,12 @@ fn all_optional_method_reads_its_lone_slot() {
     let omitted = receiver
         .funcall(&mrb, c"v", ())
         .expect("the call with no arguments must not raise");
-    assert_eq!(i32::from_value(omitted), Some(-1));
+    assert_eq!(i32::try_convert(omitted, &mrb).ok(), Some(-1));
 
     let supplied = receiver
         .funcall(&mrb, c"v", [42i32.into_value(&mrb)])
         .expect("the call with the optional supplied must not raise");
-    assert_eq!(i32::from_value(supplied), Some(42));
+    assert_eq!(i32::try_convert(supplied, &mrb).ok(), Some(42));
 }
 
 #[test]
@@ -266,7 +266,7 @@ fn a_float_argument_truncates_into_an_integer_parameter() {
             [1.5f32.into_value(&mrb), 2.75f32.into_value(&mrb)],
         )
         .expect("a Float argument converts into an i32 parameter");
-    assert_eq!(i32::from_value(got), Some(3));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(3));
 }
 
 #[test]
@@ -313,7 +313,7 @@ fn block_accepting_method_yields_to_a_passed_block() {
         "the block-yielding call must not raise: {}",
         mrb.pending_exc().to_string(&mrb)
     );
-    assert_eq!(i32::from_value(got), Some(42));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(42));
 }
 
 #[test]
@@ -332,7 +332,7 @@ fn block_accepting_method_binds_none_without_a_block() {
     let got = receiver
         .funcall(&mrb, c"apply", [7i32.into_value(&mrb)])
         .expect("the call without a block must not raise");
-    assert_eq!(i32::from_value(got), Some(7));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(7));
 }
 
 #[test]
@@ -504,7 +504,8 @@ fn nilable_optional(_mrb: &Mrb, _self: Value, given: Option<Option<i64>>) -> i32
 }
 
 fn rendered(mrb: &Mrb, value: Value) -> String {
-    String::from_value(value)
+    String::try_convert(value, mrb)
+        .ok()
         .unwrap_or_else(|| panic!("expected a String, got {}", value.classname(mrb)))
 }
 
@@ -606,11 +607,13 @@ fn a_nilable_optional_tells_omission_from_an_explicit_nil() {
         .new_instance(&mrb, ())
         .expect("the receiver constructs");
     let call = |args: &[Value]| {
-        i32::from_value(
+        i32::try_convert(
             receiver
                 .funcall(&mrb, c"given", args)
                 .expect("the call must not raise"),
+            &mrb,
         )
+        .ok()
     };
 
     assert_eq!(call(&[]), Some(0), "omitted binds None");
@@ -708,7 +711,7 @@ fn block_accepting_arity_reads_a_splat_and_keywords_with_its_block() {
     let got = mrb
         .eval::<beni::Value>("BeniBlockSpread.new.apply(*[4]) { |a| a * 10 }")
         .expect("a splat spreading one value fills the parameter beside the block");
-    assert_eq!(i32::from_value(got), Some(40));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(40));
 
     let err = mrb
         .eval::<beni::Value>("BeniBlockSpread.new.apply(a: 2) { |a| a }")
@@ -759,7 +762,7 @@ fn a_typed_receiver_converts_before_the_body_runs() {
         .as_value()
         .funcall(&mrb, c"typed_len", [10i32.into_value(&mrb)])
         .expect("a String receiver converts");
-    assert_eq!(i32::from_value(got), Some(13));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(13));
 
     STRING_RECEIVER_BODY_RAN.store(false, Ordering::SeqCst);
     let err = 1i32
@@ -804,7 +807,7 @@ fn an_any_arity_method_converts_its_receiver() {
         .as_value()
         .funcall(&mrb, c"any_len", ())
         .expect("a String receiver converts");
-    assert_eq!(i32::from_value(got), Some(4));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(4));
 
     let err = beni::value::qnil()
         .as_value()

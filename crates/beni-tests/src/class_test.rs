@@ -1,5 +1,6 @@
 use crate::support::{open_mrb, same_object, Is};
 use beni::prelude::*;
+use beni::TryConvert;
 use beni::{
     Error, ExceptionClass, FromValue, IntoId, IntoValue, Module, Mrb, Object, RClass, Value,
 };
@@ -56,12 +57,12 @@ fn symbol_key_reaches_the_same_definition_as_the_name() {
     let got = receiver
         .funcall(&mrb, c"answer", ())
         .expect("the Symbol-keyed method must be callable by name");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 
     let const_val: Value = fetched
         .const_get(&mrb, mrb.intern(b"ANSWER").expect("the name interns"))
         .expect("the Symbol-keyed constant must read by name");
-    assert_eq!(i64::from_value(const_val).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(const_val, &mrb).expect("an Integer"), 7);
 }
 
 #[test]
@@ -113,12 +114,12 @@ fn symbol_key_registers_private_singleton_and_module_function() {
     let private = receiver
         .funcall(&mrb, c"secret", ())
         .expect("the Symbol-keyed private method must be reachable via funcall");
-    assert_eq!(i64::from_value(private).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(private, &mrb).expect("an Integer"), 7);
     let singleton = class
         .as_value()
         .funcall(&mrb, c"klass_answer", ())
         .expect("the Symbol-keyed singleton method must be callable");
-    assert_eq!(i64::from_value(singleton).expect("an Integer"), 9);
+    assert_eq!(i64::try_convert(singleton, &mrb).expect("an Integer"), 9);
 
     let module = mrb
         .define_module(c"BeniSymModFn")
@@ -144,7 +145,7 @@ fn symbol_key_registers_private_singleton_and_module_function() {
         "calling the Symbol-keyed module function must not raise: {}",
         mrb.pending_exc().to_string(&mrb)
     );
-    assert_eq!(i64::from_value(got).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 }
 
 #[test]
@@ -384,7 +385,7 @@ fn private_method_rejects_public_dispatch_but_is_attached() {
     let got = receiver
         .funcall(&mrb, c"secret", ())
         .expect("funcall dispatch must reach the private body");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 }
 
 #[test]
@@ -425,9 +426,9 @@ fn define_alias_keys_both_names_as_symbol_or_name() {
     let by_name = receiver
         .funcall(&mrb, c"by_name", ())
         .expect("the name-keyed alias must be callable");
-    assert_eq!(i64::from_value(original).expect("an Integer"), 7);
-    assert_eq!(i64::from_value(by_sym).expect("an Integer"), 7);
-    assert_eq!(i64::from_value(by_name).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(original, &mrb).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(by_sym, &mrb).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(by_name, &mrb).expect("an Integer"), 7);
 }
 
 #[test]
@@ -454,7 +455,7 @@ fn module_and_object_traits_register_methods() {
     let got = receiver
         .funcall(&mrb, c"answer", ())
         .expect("the registered method must not raise");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 
     // Object trait: singleton registration on the class handle,
     // invoked through the reified class value.
@@ -465,7 +466,7 @@ fn module_and_object_traits_register_methods() {
     let got = class_value
         .funcall(&mrb, c"class_answer", ())
         .expect("the registered class method must not raise");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 9);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 9);
 
     // Lookup round-trip through the trait.
     let fetched = outer
@@ -497,7 +498,7 @@ fn define_module_function_attaches_to_module_and_includers() {
         "calling the module function must not raise: {}",
         mrb.pending_exc().to_string(&mrb)
     );
-    assert_eq!(i64::from_value(direct).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(direct, &mrb).expect("an Integer"), 7);
 
     // Callable as a bare private helper inside a class that mixes the
     // module in — the private-instance form.
@@ -511,7 +512,7 @@ fn define_module_function_attaches_to_module_and_includers() {
         "calling the mixed-in private form must not raise: {}",
         mrb.pending_exc().to_string(&mrb)
     );
-    assert_eq!(i64::from_value(included).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(included, &mrb).expect("an Integer"), 7);
 }
 
 #[test]
@@ -576,7 +577,7 @@ fn const_set_binds_a_constant_readable_from_ruby() {
         got.is::<beni::Integer>(),
         "the bound constant reads back as Integer"
     );
-    assert_eq!(i64::from_value(got).expect("an Integer"), 42);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 42);
 }
 
 #[test]
@@ -603,7 +604,7 @@ fn define_alias_binds_a_second_name_for_an_existing_method() {
     let got = receiver
         .funcall(&mrb, c"original_answer", ())
         .expect("the aliased method must not raise");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 }
 
 #[test]
@@ -632,7 +633,7 @@ fn include_module_mixes_in_and_rejects_a_cyclic_include() {
     let got = receiver
         .funcall(&mrb, c"helped", ())
         .expect("the mixed-in method must not raise");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 
     // Including a module into itself is a cyclic include — rejected.
     assert!(helper.include_module(&mrb, helper).is_err());
@@ -673,13 +674,13 @@ fn prepend_module_overrides_the_receiver_and_rejects_a_cyclic_prepend() {
     let overridden = receiver
         .funcall(&mrb, c"answer", ())
         .expect("the overriding method must not raise");
-    assert_eq!(i64::from_value(overridden).expect("an Integer"), 9);
+    assert_eq!(i64::try_convert(overridden, &mrb).expect("an Integer"), 9);
 
     // A method only the prepended module defines is callable.
     let only = receiver
         .funcall(&mrb, c"helped", ())
         .expect("the module-only method must not raise");
-    assert_eq!(i64::from_value(only).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(only, &mrb).expect("an Integer"), 7);
 
     // Prepending a module into itself is a cyclic prepend — rejected.
     assert!(helper.prepend_module(&mrb, helper).is_err());
@@ -727,7 +728,7 @@ fn undef_method_marks_a_method_undefined_on_the_handle() {
     let got = receiver
         .funcall(&mrb, c"answer", ())
         .expect("the defined method must be callable before undefinition");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 
     class
         .undef_method(&mrb, c"answer")
@@ -844,7 +845,7 @@ fn undef_singleton_method_marks_a_class_method_undefined() {
     let got = class_value
         .funcall(&mrb, c"class_answer", ())
         .expect("the class method must be callable before undefinition");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 9);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 9);
 
     class
         .undef_singleton_method(&mrb, c"class_answer")
@@ -1072,7 +1073,7 @@ fn exception_class_registers_methods_through_the_module_trait() {
         .as_value()
         .funcall(&mrb, c"beni_code", ())
         .expect("the registered method must be callable on the exception");
-    assert_eq!(i64::from_value(got).expect("an Integer"), 7);
+    assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 }
 
 /// `result` is a refused bare allocation carrying `message`.
@@ -1152,7 +1153,11 @@ fn new_instance_runs_initialize_without_dispatching_the_class_new() {
             [mrb.str_new(b"@v").unwrap().as_value()],
         )
         .expect("reading the ivar must succeed");
-    assert_eq!(i32::from_value(v), Some(7), "initialize must have run");
+    assert_eq!(
+        i32::try_convert(v, &mrb).ok(),
+        Some(7),
+        "initialize must have run"
+    );
 }
 
 #[test]
@@ -1241,7 +1246,10 @@ fn exception_class_reaches_the_class_trait() {
     let message = exception
         .funcall(&mrb, c"message", ())
         .expect("an exception answers its message");
-    assert_eq!(String::from_value(message).as_deref(), Some("boom"));
+    assert_eq!(
+        String::try_convert(message, &mrb).ok().as_deref(),
+        Some("boom")
+    );
 }
 
 #[test]
@@ -1329,7 +1337,7 @@ fn a_rust_string_key_reaches_the_same_definition_as_the_c_string_name() {
     let answered = instance
         .funcall(&mrb, c"answer", ())
         .expect("the method registered under a String key is callable");
-    assert_eq!(i32::from_value(answered), Some(7));
+    assert_eq!(i32::try_convert(answered, &mrb).ok(), Some(7));
 }
 
 #[test]
@@ -1346,7 +1354,11 @@ fn a_rust_string_key_names_its_bytes_past_an_embedded_nul() {
     let whole = mrb.intern(b"$beni\0tail").expect("the whole name interns");
     let prefix = mrb.intern(b"$beni").expect("the prefix interns");
     assert_eq!(
-        i32::from_value(mrb.gv_get::<_, Value>(whole).expect("the global reads")),
+        i32::try_convert(
+            mrb.gv_get::<_, Value>(whole).expect("the global reads"),
+            &mrb
+        )
+        .ok(),
         Some(1)
     );
     assert!(mrb

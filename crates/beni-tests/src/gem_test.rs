@@ -1,6 +1,6 @@
 use crate::support::open_mrb;
 use beni::prelude::*;
-use beni::{Error, FromValue, Gem, Module, Mrb, Value};
+use beni::{Error, Gem, Module, Mrb, TryConvert, Value};
 
 fn answer(_mrb: &Mrb, _self: Value) -> i32 {
     42
@@ -61,7 +61,7 @@ fn init_gem_installs_the_gem_surface() {
         "evaluating the gem surface must not raise: {}",
         mrb.pending_exc().to_string(&mrb)
     );
-    assert_eq!(i32::from_value(got), Some(42));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(42));
 }
 
 #[test]

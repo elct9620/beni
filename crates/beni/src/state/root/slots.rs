@@ -60,8 +60,8 @@ pub(super) fn release(mrb: &Mrb, slot: usize) {
 /// answer one means the table is unusable — reported as "no free
 /// slot", which grows the table instead of reusing a wrong one.
 fn free_head(mrb: &Mrb, table: RArray) -> usize {
-    i64::from_value(table.entry_value(mrb, 0))
-        .and_then(|head| usize::try_from(head).ok())
+    crate::Fixnum::from_value(table.entry_value(mrb, 0))
+        .and_then(|head| usize::try_from(head.to_i64()).ok())
         .unwrap_or(0)
 }
 

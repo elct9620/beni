@@ -1,6 +1,7 @@
 use crate::support::{hashes_on_the_heap, open_mrb, Is};
 use beni::prelude::*;
 use beni::scan_args::scan_args;
+use beni::TryConvert;
 use beni::{Error, FromValue, IntoValue, Mrb, RArray, Value};
 
 /// Registered through `beni::method!(rest_count, -1)`: reads the splat
@@ -41,7 +42,7 @@ fn a_splat_reads_the_argc_mruby_writes() {
         .expect("the bridge must not raise");
 
     assert!(count.is::<beni::Integer>(), "bridge must return an Integer");
-    assert_eq!(i64::from_value(count).expect("an Integer"), 3);
+    assert_eq!(i64::try_convert(count, &mrb).expect("an Integer"), 3);
 }
 
 /// Registered through `beni::method!(arg1_echo, -1)`: reads the single
@@ -69,17 +70,17 @@ fn args_len(mrb: &Mrb, _self: Value, args: &[Value]) -> Value {
 /// the first — fails the assertion if the slice length or any element
 /// is wrong, and the no-argument call exercises the empty slice (sum 0).
 fn args_sum(mrb: &Mrb, _self: Value, args: &[Value]) -> Value {
-    use beni::FromValue;
+    use beni::TryConvert;
     let sum: beni::sys::mrb_int = args
         .iter()
-        .map(|v| beni::sys::mrb_int::from(i32::from_value(*v).unwrap_or(0)))
+        .map(|v| beni::sys::mrb_int::from(i32::try_convert(*v, mrb).ok().unwrap_or(0)))
         .sum();
     sum.into_value(mrb)
 }
 
 #[test]
 fn arg1_reads_the_single_argument() {
-    use beni::{FromValue, Module};
+    use beni::{Module, TryConvert};
 
     let mrb = open_mrb();
     let class = mrb.class_object();
@@ -93,7 +94,7 @@ fn arg1_reads_the_single_argument() {
     let got = receiver
         .funcall(&mrb, c"arg1_echo", [42i32.into_value(&mrb)])
         .expect("the single-argument read must not raise");
-    assert_eq!(i32::from_value(got), Some(42));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(42));
 }
 
 #[test]
@@ -123,7 +124,7 @@ fn arg1_raises_argument_error_on_wrong_count() {
 
 #[test]
 fn an_any_arity_method_receives_every_argument() {
-    use beni::{FromValue, Module};
+    use beni::{Module, TryConvert};
 
     let mrb = open_mrb();
     let class = mrb.class_object();
@@ -145,19 +146,19 @@ fn an_any_arity_method_receives_every_argument() {
     let got = receiver
         .funcall(&mrb, c"args_sum", args)
         .expect("the call must not raise");
-    assert_eq!(i32::from_value(got), Some(60));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(60));
 
     // No arguments: the slice is empty, summed to 0, without forming a
     // slice from the call frame pointer.
     let empty = receiver
         .funcall(&mrb, c"args_sum", ())
         .expect("the empty call must not raise");
-    assert_eq!(i32::from_value(empty), Some(0));
+    assert_eq!(i32::try_convert(empty, &mrb).ok(), Some(0));
 }
 
 #[test]
 fn block_given_reports_whether_a_block_was_passed() {
-    use beni::{Ccontext, FromValue, Module};
+    use beni::{Ccontext, Module, TryConvert};
 
     let mrb = open_mrb();
     let class = mrb.class_object();
@@ -186,13 +187,13 @@ fn block_given_reports_whether_a_block_was_passed() {
         "the predicate must not raise: {}",
         mrb.pending_exc().to_string(&mrb)
     );
-    assert_eq!(bool::from_value(without), Some(false));
+    assert_eq!(bool::try_convert(without, &mrb).ok(), Some(false));
 
     // A block is given: the predicate reports true.
     let with = cxt
         .load_nstring(b"$beni_block_recv.block_report { }")
         .expect("the test source must compile and run");
-    assert_eq!(bool::from_value(with), Some(true));
+    assert_eq!(bool::try_convert(with, &mrb).ok(), Some(true));
 }
 
 thread_local! {
@@ -286,13 +287,13 @@ fn eval(mrb: &Mrb, source: &str) -> Value {
 
 #[test]
 fn the_slice_holds_a_non_empty_keyword_hash_as_one_trailing_value() {
-    use beni::{FromValue, Module};
+    use beni::{Module, TryConvert};
 
     let mrb = open_mrb();
     mrb.class_object()
         .define_method(&mrb, c"args_len", beni::method!(args_len, -1))
         .expect("registering the bridge must succeed");
-    let len = |source: &str| i32::from_value(eval(&mrb, source));
+    let len = |source: &str| i32::try_convert(eval(&mrb, source), &mrb).ok();
 
     assert_eq!(len("args_len(1, a: 2)"), Some(2));
     assert_eq!(len("args_len(1, {a: 2})"), Some(2));
@@ -358,7 +359,7 @@ fn clear_then_scan(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<Value, Err
 
 #[test]
 fn the_slice_carries_the_calls_own_keyword_hash() {
-    use beni::{FromValue, Module};
+    use beni::{Module, TryConvert};
 
     let mrb = open_mrb();
     mrb.class_object()
@@ -367,7 +368,7 @@ fn the_slice_carries_the_calls_own_keyword_hash() {
 
     let found = eval(&mrb, "clear_then_scan(a: 1, b: 2)");
 
-    assert_eq!(i32::from_value(found), Some(0));
+    assert_eq!(i32::try_convert(found, &mrb).ok(), Some(0));
 }
 
 // [slice length, keyword bucket size] — the scan read runs after the
@@ -452,7 +453,7 @@ fn a_method_reads_the_name_its_call_reached_it_by() {
         )
         .expect("each call reads its own name");
 
-    assert_eq!(bool::from_value(got), Some(true));
+    assert_eq!(bool::try_convert(got, &mrb).ok(), Some(true));
 }
 
 #[test]

@@ -1,5 +1,6 @@
 use crate::support::{open_mrb, Is};
 use beni::prelude::*;
+use beni::TryConvert;
 use beni::{FromValue, IntoValue, RObject, TypedData};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -235,14 +236,17 @@ fn marking_refuses_every_built_in_layout_so_its_instances_keep_it() {
     // and floats box, and the subclass's instances are strings its
     // inherited methods read.
     assert_eq!(
-        String::from_value(mrb.str_new(b"box").unwrap().as_value()),
+        String::try_convert(mrb.str_new(b"box").unwrap().as_value(), &mrb).ok(),
         Some("box".to_string())
     );
     assert!(1.5f32.into_value(&mrb).is::<beni::Float>());
     let joined = mrb
         .eval::<beni::Value>("BeniDataRefusedString.new('abc') + 'def'")
         .expect("the subclass still builds strings");
-    assert_eq!(String::from_value(joined), Some("abcdef".to_string()));
+    assert_eq!(
+        String::try_convert(joined, &mrb).ok(),
+        Some("abcdef".to_string())
+    );
 }
 
 #[test]

@@ -1,5 +1,6 @@
 use crate::support::{open_mrb, sweep_lock, SWEEPING_INTERNS};
 use beni::prelude::*;
+use beni::TryConvert;
 use beni::{Ccontext, Error, FromValue, IntoValue, Mrb, Proc, RArray, RString, Value};
 
 /// Run `source` under a file name, so its code carries line numbers.
@@ -28,8 +29,12 @@ fn the_current_depth_counts_every_frame_of_the_running_fiber() {
     )
     .expect("the source runs");
 
-    assert_eq!(i32::from_value(top), Some(2), "the top level and `depth`");
-    assert_eq!(i32::from_value(nested), Some(5));
+    assert_eq!(
+        i32::try_convert(top, &mrb).ok(),
+        Some(2),
+        "the top level and `depth`"
+    );
+    assert_eq!(i32::try_convert(nested, &mrb).ok(), Some(5));
 }
 
 /// The line and method of the frame that called this method, read once
@@ -118,7 +123,7 @@ fn a_local_read_from_rust_stays_reachable_after_its_frame_lets_it_go() {
     )
     .expect("the source runs");
 
-    assert_eq!(bool::from_value(survived), Some(true));
+    assert_eq!(bool::try_convert(survived, &mrb).ok(), Some(true));
 }
 
 /// The file names of the two frames beneath this method's, the first
@@ -286,5 +291,5 @@ fn no_frames_are_found_with_no_ruby_call_running() {
                 })
         })
         .expect("the closure answers");
-    assert_eq!(bool::from_value(read), Some(true));
+    assert_eq!(bool::try_convert(read, &mrb).ok(), Some(true));
 }

@@ -53,7 +53,7 @@ fn keep_restores_the_arena_and_protects_the_survivor() {
     unsafe { beni::sys::mrb_full_gc(mrb.as_ptr()) };
     // The survivor's bytes are still readable after the GC.
     let survived = RString::from_value(survivor).expect("the survivor is String-tagged");
-    assert_eq!(survived.owned_bytes(), b"survivor");
+    assert_eq!(survived.owned_bytes(&mrb), b"survivor");
 }
 
 #[test]
@@ -114,5 +114,5 @@ fn keep_after_an_earlier_scope_ended_protects_only_its_survivor() {
     // SAFETY: `mrb` is alive.
     unsafe { beni::sys::mrb_full_gc(mrb.as_ptr()) };
     let survived = RString::from_value(survivor).expect("the survivor is String-tagged");
-    assert_eq!(survived.owned_bytes(), b"survivor");
+    assert_eq!(survived.owned_bytes(&mrb), b"survivor");
 }

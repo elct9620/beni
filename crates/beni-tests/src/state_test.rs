@@ -37,7 +37,7 @@ fn a_handle_crosses_threads_inside_an_opaque_with_its_interpreter() {
 
 #[test]
 fn an_interpreter_is_carried_between_threads() {
-    use beni::FromValue;
+    use beni::TryConvert;
 
     // One interpreter, reached from two threads in turn: it opens
     // here, evaluates on the thread it is handed to, comes back,
@@ -46,13 +46,13 @@ fn an_interpreter_is_carried_between_threads() {
     let here = mrb
         .eval::<beni::Value>("1 + 2")
         .expect("evaluates on this thread");
-    assert_eq!(i32::from_value(here), Some(3));
+    assert_eq!(i32::try_convert(here, &mrb).ok(), Some(3));
 
     let mrb = std::thread::spawn(move || {
         let there = mrb
             .eval::<beni::Value>("$carried = 40 + 2")
             .expect("evaluates on the thread it was handed to");
-        assert_eq!(i32::from_value(there), Some(42));
+        assert_eq!(i32::try_convert(there, &mrb).ok(), Some(42));
         mrb
     })
     .join()
@@ -62,7 +62,7 @@ fn an_interpreter_is_carried_between_threads() {
         .eval::<beni::Value>("$carried")
         .expect("evaluates here again");
     assert_eq!(
-        i32::from_value(back),
+        i32::try_convert(back, &mrb).ok(),
         Some(42),
         "the interpreter carried its own heap across both handovers"
     );
@@ -91,7 +91,7 @@ fn gc_triggers_keep_a_reachable_value_valid() {
         .gv_get::<_, beni::Value>(c"$survivor")
         .expect("the global reads");
     let kept = RString::from_value(kept).expect("the survivor is String-tagged");
-    assert_eq!(kept.owned_bytes(), b"survivor");
+    assert_eq!(kept.owned_bytes(&mrb), b"survivor");
 }
 
 /// Counts the probes the collector reclaimed, apart from every other
@@ -181,7 +181,7 @@ fn a_region_too_small_for_one_page_yields_none() {
 
     // Adding nothing leaves the interpreter allocating as before.
     let kept = mrb.str_new(b"still allocating").unwrap();
-    assert_eq!(kept.owned_bytes(), b"still allocating");
+    assert_eq!(kept.owned_bytes(&mrb), b"still allocating");
 }
 
 #[test]

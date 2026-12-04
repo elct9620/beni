@@ -1,6 +1,7 @@
 use crate::support::{open_mrb, OwnedBytes};
 use beni::prelude::*;
 use beni::value::BoxValue;
+use beni::TryConvert;
 use beni::{
     ConstId, CvarId, Error, FromValue, GvarId, Id, IntoValue, IvarId, Mrb, RObject, Symbol, Value,
 };
@@ -134,12 +135,14 @@ fn a_global_without_dollar_is_the_dollar_global() {
         .eval::<beni::Value>("$beni_named")
         .expect("reading a global runs");
 
-    assert_eq!(i32::from_value(read), Some(7));
+    assert_eq!(i32::try_convert(read, &mrb).ok(), Some(7));
     assert_eq!(
-        i32::from_value(
+        i32::try_convert(
             mrb.gv_get::<_, Value>(id(&mrb, "beni_named"))
-                .expect("the global reads")
-        ),
+                .expect("the global reads"),
+            &mrb
+        )
+        .ok(),
         Some(7)
     );
 }
@@ -161,7 +164,7 @@ fn the_lazy_record_survives_its_name_given_to_a_global_operation() {
     assert_eq!(
         beni::RString::from_value(*root)
             .expect("the rooted value is still a String")
-            .owned_bytes(),
+            .owned_bytes(&mrb),
         b"rooted"
     );
 }
@@ -177,7 +180,7 @@ fn a_checked_key_keys_its_namespace_and_converts_into_its_id() {
         .ivar_set(&mrb, ivar, 2)
         .expect("the checked key assigns");
     assert_eq!(
-        i32::from_value(holder.ivar_get(&mrb, ivar).expect("it reads back")),
+        i32::try_convert(holder.ivar_get(&mrb, ivar).expect("it reads back"), &mrb).ok(),
         Some(2)
     );
     assert!(IvarId::new(&mrb, c"checked").is_err());
@@ -187,7 +190,11 @@ fn a_checked_key_keys_its_namespace_and_converts_into_its_id() {
         .expect("the checked key assigns");
 
     assert_eq!(
-        i32::from_value(class.const_get(&mrb, constant).expect("it reads back")),
+        i32::try_convert(
+            class.const_get(&mrb, constant).expect("it reads back"),
+            &mrb
+        )
+        .ok(),
         Some(1)
     );
     assert_eq!(Id::from(constant), id(&mrb, "BeniChecked"));

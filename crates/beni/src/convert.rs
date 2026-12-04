@@ -4,18 +4,18 @@
 //! This is beni's small slice of the magnus conversion contract:
 //! `IntoValue` mirrors magnus's `IntoValue` (Rust → value, infallible
 //! boxing), `TryIntoValue` carries the conversions mruby's length limits
-//! can refuse, `FromValue` mirrors magnus's `from_value` (value → Rust,
-//! exact-tag downcast); the argument conversion, magnus's `TryConvert`,
-//! lives in `try_convert`. Both are the safe seam over the tag checks and
-//! unchecked unboxing a conversion runs behind.
+//! can refuse, `FromValue` mirrors a magnus handle's `from_value` (value
+//! → handle, exact-tag downcast); the conversion into a Rust type,
+//! magnus's `TryConvert`, lives in `try_convert`. Both are the safe seam
+//! over the tag checks and unchecked unboxing a conversion runs behind.
 //!
-//! The traits and the conversions of `Value` itself, the Rust scalars,
-//! text, byte vectors, paths, `Option`, which reads `nil` as `None`, and
-//! the Rust collections, which convert native elements only. A
-//! typed handle's conversions sit beside the handle, and every conversion
-//! copies rather than borrowing VM storage.
+//! The traits and the conversions out of Rust: `Value` itself, the Rust
+//! scalars, text, byte vectors, paths, `Option`, and the Rust
+//! collections, which convert native elements only. A typed handle's
+//! conversions sit beside the handle, and every conversion copies rather
+//! than borrowing VM storage.
 
-use crate::{sys, sys::AsRawValue, Error, Mrb, RString, ReprValue, Value};
+use crate::{sys, sys::AsRawValue, Error, Mrb, ReprValue, Value};
 
 /// Box a Rust value into an mruby `Value`. Infallible — every
 /// implementor has a total mapping into the value domain. Mirrors
@@ -127,32 +127,16 @@ impl<T: IntoValue> TryIntoValue for T {
     }
 }
 
-/// Downcast an mruby `Value` to a Rust type, returning `None` when
-/// the value is not tagged as the target type or, for a Rust integer,
-/// carries an Integer outside the target's own range. Safe: the tag check is
+/// Downcast an mruby `Value` to a typed handle, returning `None` when
+/// the value is not tagged as the handle's type. Safe: the tag check is
 /// folded in, so callers no longer pair a predicate with an `unsafe`
-/// unbox. Mirrors magnus's `from_value`, gathered into one trait for the
-/// `T::from_value(v)` call shape; `TryConvert` is the fallible conversion
-/// that surfaces mruby's exception instead.
-///
-/// A float target converts only where it holds every value the
-/// configured float width does: `f64` under every width, `f32` under a
-/// 32-bit width. Rendered documentation shows the 64-bit set.
-///
-/// ```
-/// fn converts<T: beni::FromValue>() {}
-/// converts::<f64>();
-/// #[cfg(mrb_float32)]
-/// converts::<f32>();
-/// ```
-///
-/// An `f32` does not hold every value a 64-bit width carries:
+/// unbox. Mirrors magnus's handle `from_value`, gathered into one trait
+/// for the `T::from_value(v)` call shape; a Rust type converts through
+/// `TryConvert`, which surfaces mruby's exception instead.
 ///
 /// ```compile_fail
-/// fn converts<T: beni::FromValue>() {}
-/// #[cfg(mrb_float32)]
-/// compile_error!("a 32-bit float width fits an f32");
-/// converts::<f32>();
+/// fn downcasts<T: beni::FromValue>() {}
+/// downcasts::<i32>();
 /// ```
 pub trait FromValue: Sized {
     fn from_value(value: Value) -> Option<Self>;
@@ -617,98 +601,5 @@ impl FromValue for Value {
     #[inline]
     fn from_value(value: Value) -> Option<Self> {
         Some(value)
-    }
-}
-
-impl<T: FromValue> FromValue for Option<T> {
-    // `nil` reads as absent, mruby's `!` nilable read; any other value
-    // converts by `T`'s rule, so what `T` rejects stays rejected.
-    #[inline]
-    fn from_value(value: Value) -> Option<Self> {
-        if value.is_nil() {
-            Some(None)
-        } else {
-            T::from_value(value).map(Some)
-        }
-    }
-}
-
-/// The integer an Integer-tagged `value` carries, or `None` for any
-/// other tag.
-#[inline]
-fn integer(value: Value) -> Option<i64> {
-    // SAFETY: the unbox precondition (MRB_TT_INTEGER tagging) is
-    // established by the tag check it runs behind.
-    (value.tag() == sys::MRB_TT_INTEGER).then(|| unsafe { value.unbox_integer() })
-}
-
-macro_rules! from_value_in_range {
-    ($($int:ty),* $(,)?) => {$(
-        impl FromValue for $int {
-            #[inline]
-            fn from_value(value: Value) -> Option<Self> {
-                integer(value).and_then(|n| <$int>::try_from(n).ok())
-            }
-        }
-    )*};
-}
-
-from_value_in_range!(i8, i16, i32, u8, u16, u32, u64, isize, usize);
-
-impl FromValue for i64 {
-    #[inline]
-    fn from_value(value: Value) -> Option<Self> {
-        integer(value)
-    }
-}
-
-impl FromValue for f64 {
-    #[inline]
-    fn from_value(value: Value) -> Option<Self> {
-        // SAFETY: the unbox precondition (MRB_TT_FLOAT tagging) is
-        // established by the tag check immediately before it.
-        (value.tag() == sys::MRB_TT_FLOAT).then(|| unsafe { value.unbox_float() })
-    }
-}
-
-#[cfg(mrb_float32)]
-impl FromValue for f32 {
-    #[inline]
-    fn from_value(value: Value) -> Option<Self> {
-        // The cfg admits only a configured width an `f32` holds every
-        // value of, so narrowing the widened read loses nothing.
-        <f64 as FromValue>::from_value(value).map(|f| f as f32)
-    }
-}
-
-impl FromValue for bool {
-    // Ruby truthiness, not a tag check: `nil` and `false` read as
-    // `false`, every other value as `true`. Total — always `Some` —
-    // mirroring magnus's `TryConvert for bool` (`Ok(val.to_bool())`).
-    #[inline]
-    fn from_value(value: Value) -> Option<Self> {
-        Some(value.to_bool())
-    }
-}
-
-impl FromValue for String {
-    // A String-tagged value whose bytes are valid UTF-8 converts; a
-    // non-string tag and a non-UTF-8 string both reject — a Rust
-    // `String` is UTF-8 by invariant, so non-UTF-8 bytes genuinely
-    // cannot become one.
-    #[inline]
-    fn from_value(value: Value) -> Option<Self> {
-        Self::from_utf8(RString::from_value(value)?.copy_bytes()).ok()
-    }
-}
-
-impl FromValue for Vec<u8> {
-    // A String-tagged value yields its bytes verbatim — arbitrary, not
-    // required to be UTF-8 — the binary counterpart to the owned
-    // `String` conversion for callers that handle raw byte strings. A
-    // non-string tag rejects.
-    #[inline]
-    fn from_value(value: Value) -> Option<Self> {
-        Some(RString::from_value(value)?.copy_bytes())
     }
 }

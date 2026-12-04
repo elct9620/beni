@@ -71,12 +71,13 @@ pub fn hashes_on_the_heap(mrb: &Mrb) -> usize {
 /// A string's bytes as an owned `Vec<u8>`, the way a consumer without
 /// the `bytes` feature reads them — through the `FromValue` conversion.
 pub trait OwnedBytes {
-    fn owned_bytes(self) -> Vec<u8>;
+    fn owned_bytes(self, mrb: &Mrb) -> Vec<u8>;
 }
 
 impl OwnedBytes for RString {
-    fn owned_bytes(self) -> Vec<u8> {
-        Vec::<u8>::from_value(self.as_value()).expect("a string handle is String-tagged")
+    fn owned_bytes(self, mrb: &Mrb) -> Vec<u8> {
+        // SAFETY: the bytes are copied before any further mruby call.
+        unsafe { self.as_slice(mrb) }.to_vec()
     }
 }
 

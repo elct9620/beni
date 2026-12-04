@@ -1,7 +1,7 @@
 use crate::support::open_mrb;
 use crate::support::OwnedBytes;
 use beni::prelude::*;
-use beni::{Ccontext, DumpOptions, Error, FromValue, Module, Mrb, RString, Value};
+use beni::{Ccontext, DumpOptions, Error, Module, Mrb, RString, TryConvert, Value};
 
 const HEADER_LEN: usize = core::mem::size_of::<beni::sys::rite_binary_header>();
 
@@ -13,7 +13,7 @@ fn eval_evaluates_a_valid_expression_to_its_value() {
         .eval::<beni::Value>("1 + 2")
         .expect("a valid expression must come back Ok");
 
-    assert_eq!(i32::from_value(got), Some(3));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(3));
     assert!(
         mrb.pending_exc().is_nil(),
         "a successful eval must leave no pending exception"
@@ -91,7 +91,7 @@ fn eval_still_runs_source_the_compiler_warns_about() {
         .eval::<beni::Value>("def m(x)\n  x\nend\nm -1\n")
         .expect("a warning must not change the load's outcome");
 
-    assert_eq!(i32::from_value(got), Some(-1));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(-1));
 }
 
 /// The `ScriptError` a blob mruby cannot read as a program comes back
@@ -161,7 +161,7 @@ fn load_irep_leaves_the_vm_usable_after_a_structural_failure() {
     let alive = mrb
         .eval::<beni::Value>("1 + 1")
         .expect("the VM survives a load that never became a program");
-    assert_eq!(i32::from_value(alive), Some(2));
+    assert_eq!(i32::try_convert(alive, &mrb).ok(), Some(2));
 }
 
 #[test]
@@ -216,9 +216,13 @@ fn read_irep_yields_a_program_that_runs_only_when_called() {
     let got = program
         .call(&mrb, ())
         .unwrap_or_else(|_| panic!("the program must run when called"));
-    assert_eq!(i64::from_value(got), Some(42));
+    assert_eq!(i64::try_convert(got, &mrb).ok(), Some(42));
     assert_eq!(
-        i64::from_value(mrb.gv_get::<_, Value>(runs).expect("the global reads")),
+        i64::try_convert(
+            mrb.gv_get::<_, Value>(runs).expect("the global reads"),
+            &mrb
+        )
+        .ok(),
         Some(1)
     );
 }
@@ -236,8 +240,8 @@ fn read_irep_and_load_irep_answer_the_same_value_for_a_top_level_return() {
     // SAFETY: as above.
     let loaded = unsafe { mrb.load_irep(&bytes) }.expect("the dump must load");
 
-    assert_eq!(i64::from_value(called), Some(5));
-    assert_eq!(i64::from_value(loaded), Some(5));
+    assert_eq!(i64::try_convert(called, &mrb).ok(), Some(5));
+    assert_eq!(i64::try_convert(loaded, &mrb).ok(), Some(5));
 }
 
 #[test]
@@ -294,7 +298,7 @@ fn eval_inside(mrb: &Mrb, _self: Value) -> Value {
 
 fn load_irep_inside(mrb: &Mrb, _self: Value, blob: RString) -> Value {
     // SAFETY: the blob is this interpreter's own dump.
-    caught(unsafe { mrb.load_irep(&blob.owned_bytes()) })
+    caught(unsafe { mrb.load_irep(&blob.owned_bytes(mrb)) })
 }
 
 // A program defining a constant and a method, so where each landed
@@ -304,7 +308,7 @@ const TOP_LEVEL_PROGRAM: &[u8] =
 
 fn load_irep_in_loader(mrb: &Mrb, _self: Value, blob: RString) -> Value {
     // SAFETY: the blob is this interpreter's own dump.
-    unsafe { mrb.load_irep(&blob.owned_bytes()) }.expect("the program must run")
+    unsafe { mrb.load_irep(&blob.owned_bytes(mrb)) }.expect("the program must run")
 }
 
 #[test]
@@ -328,7 +332,7 @@ fn load_irep_inside_a_method_of_another_class_runs_at_the_top_level() {
         let answer = mrb
             .eval::<beni::Value>(name)
             .expect("the constant and the method must be defined at the top level");
-        assert_eq!(i64::from_value(answer), Some(42));
+        assert_eq!(i64::try_convert(answer, &mrb).ok(), Some(42));
     }
 }
 

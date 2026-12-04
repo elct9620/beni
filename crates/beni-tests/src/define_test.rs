@@ -1,6 +1,6 @@
 use crate::support::{open_mrb, same_object, Is};
 use beni::prelude::*;
-use beni::{FromValue, IntoValue, Module, Mrb, RClass, Value};
+use beni::{IntoValue, Module, Mrb, RClass, TryConvert, Value};
 
 fn answer_seven(_mrb: &Mrb, _self: Value) -> i32 {
     7
@@ -32,7 +32,7 @@ fn new_creates_an_unnamed_usable_class() {
         .expect("the anonymous class instantiates")
         .funcall(&mrb, c"answer", ())
         .expect("the method on the anonymous class must be callable");
-    assert_eq!(i32::from_value(got), Some(7));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(7));
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn module_new_creates_an_unnamed_mixable_module() {
         .expect("the host class instantiates")
         .funcall(&mrb, c"answer", ())
         .expect("the mixed-in method must be reachable");
-    assert_eq!(i32::from_value(got), Some(7));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(7));
 }
 
 #[test]
@@ -332,7 +332,7 @@ fn define_class_fetches_a_prepended_class_as_itself() {
         .eval::<beni::Value>("BeniPrependNs::Inner.equal?($beni_inner_before)")
         .expect("reading the constant back must succeed");
     assert_eq!(
-        bool::from_value(unchanged),
+        bool::try_convert(unchanged, &mrb).ok(),
         Some(true),
         "the fetch must leave the binding untouched"
     );
@@ -428,20 +428,24 @@ fn gv_get_observes_reassignment() {
     mrb.gv_set(c"$beni_gv", 1i32.into_value(&mrb))
         .expect("the name interns");
     assert_eq!(
-        i32::from_value(
+        i32::try_convert(
             mrb.gv_get::<_, Value>(c"$beni_gv")
-                .expect("the global reads")
-        ),
+                .expect("the global reads"),
+            &mrb
+        )
+        .ok(),
         Some(1)
     );
 
     mrb.gv_set(c"$beni_gv", 2i32.into_value(&mrb))
         .expect("the name interns");
     assert_eq!(
-        i32::from_value(
+        i32::try_convert(
             mrb.gv_get::<_, Value>(c"$beni_gv")
-                .expect("the global reads")
-        ),
+                .expect("the global reads"),
+            &mrb
+        )
+        .ok(),
         Some(2)
     );
 }
@@ -455,10 +459,12 @@ fn gv_remove_clears_a_global_back_to_nil() {
     mrb.gv_set(c"$beni_gv_removed", 7i32.into_value(&mrb))
         .expect("the name interns");
     assert_eq!(
-        i32::from_value(
+        i32::try_convert(
             mrb.gv_get::<_, Value>(c"$beni_gv_removed")
-                .expect("the global reads")
-        ),
+                .expect("the global reads"),
+            &mrb
+        )
+        .ok(),
         Some(7)
     );
 
@@ -486,7 +492,7 @@ fn define_global_const_binds_a_top_level_constant() {
     let got = mrb
         .eval::<beni::Value>("BENI_GLOBAL_ANSWER")
         .expect("the constant reads back from Ruby");
-    assert_eq!(i64::from_value(got), Some(42));
+    assert_eq!(i64::try_convert(got, &mrb).ok(), Some(42));
 }
 
 #[test]

@@ -1,6 +1,7 @@
 use crate::support::open_mrb;
 use crate::support::OwnedBytes;
 use beni::prelude::*;
+use beni::TryConvert;
 use beni::{Error, FromValue, IntoValue, RArray};
 
 #[test]
@@ -499,14 +500,14 @@ fn join_renders_elements_with_a_separator() {
     let joined = ary
         .join(&mrb, mrb.str_new(b",").unwrap())
         .expect("join with a separator succeeds");
-    assert_eq!(joined.owned_bytes(), b"1,2,3".to_vec());
+    assert_eq!(joined.owned_bytes(&mrb), b"1,2,3".to_vec());
 
     // A Rust string separator converts into a String; an empty one
     // concatenates the renderings with nothing between.
     let glued = ary
         .join(&mrb, "")
         .expect("join with an empty separator succeeds");
-    assert_eq!(glued.owned_bytes(), b"123".to_vec());
+    assert_eq!(glued.owned_bytes(&mrb), b"123".to_vec());
 }
 
 #[test]
@@ -743,7 +744,7 @@ fn a_borrowed_slice_views_the_elements_in_place() {
     assert_eq!(
         large_view
             .iter()
-            .filter_map(|v| i32::from_value(*v))
+            .filter_map(|v| i32::try_convert(*v, &mrb).ok())
             .sum::<i32>(),
         210
     );
@@ -786,7 +787,7 @@ fn join_takes_any_string_separator() {
         ary.join(&mrb, std::path::Path::new("-")),
     ] {
         assert_eq!(
-            joined.expect("join succeeds").owned_bytes(),
+            joined.expect("join succeeds").owned_bytes(&mrb),
             b"1-2".to_vec()
         );
     }

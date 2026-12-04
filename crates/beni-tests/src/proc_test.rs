@@ -1,5 +1,6 @@
 use crate::support::{hashes_on_the_heap, open_mrb};
 use beni::prelude::*;
+use beni::TryConvert;
 use beni::{Ccontext, DumpOptions, Error, FromValue, IntoValue, Mrb, Proc, RArray, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -26,7 +27,7 @@ fn call_yields_to_the_block_and_returns_its_value() {
         .call(&mrb, [41i32.into_value(&mrb)])
         .expect("yielding a non-raising block must come back Ok");
 
-    assert_eq!(i32::from_value(got), Some(42));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(42));
 }
 
 #[test]
@@ -47,7 +48,7 @@ fn call_surfaces_a_raised_exception_as_err() {
     let got = again
         .call(&mrb, ())
         .expect("the VM must survive the protected raise");
-    assert_eq!(i32::from_value(got), Some(7));
+    assert_eq!(i32::try_convert(got, &mrb).ok(), Some(7));
 }
 
 #[test]
@@ -93,15 +94,17 @@ fn a_dumped_program_loads_back_as_bytecode() {
     // reclaim it.
     mrb.gc_start();
     assert_eq!(
-        String::from_value(got).as_deref(),
+        String::try_convert(got, &mrb).ok().as_deref(),
         Some("answer"),
         "the load yields the program's result, live after a collection"
     );
     assert_eq!(
-        i32::from_value(
+        i32::try_convert(
             mrb.gv_get::<_, Value>(c"$dumped")
-                .expect("the global reads")
-        ),
+                .expect("the global reads"),
+            &mrb
+        )
+        .ok(),
         Some(42),
         "the loaded bytecode runs the program that was compiled"
     );
@@ -175,8 +178,10 @@ fn run_with(mrb: &Mrb, block: Proc, src: &str) -> String {
     value.inspect(mrb)
 }
 
-fn add(_mrb: &Mrb, args: &[Value], _block: Option<Proc>) -> i32 {
-    args.iter().filter_map(|arg| i32::from_value(*arg)).sum()
+fn add(mrb: &Mrb, args: &[Value], _block: Option<Proc>) -> i32 {
+    args.iter()
+        .filter_map(|arg| i32::try_convert(*arg, mrb).ok())
+        .sum()
 }
 
 #[test]
@@ -331,12 +336,12 @@ fn a_closure_called_while_it_runs_raises_runtime_error_to_the_second_caller() {
 }
 
 fn countdown(mrb: &Mrb, args: &[Value], _block: Option<Proc>) -> Result<Value, Error> {
-    let n = i32::from_value(args[0]).unwrap();
+    let n = i32::try_convert(args[0], mrb).ok().unwrap();
     if n == 0 {
         return Ok(0.into_value(mrb));
     }
     let below = mrb.eval::<beni::Value>(&format!("P.call({})", n - 1))?;
-    Ok((i32::from_value(below).unwrap() + n).into_value(mrb))
+    Ok((i32::try_convert(below, mrb).ok().unwrap() + n).into_value(mrb))
 }
 
 #[test]

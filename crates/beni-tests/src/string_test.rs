@@ -1,6 +1,7 @@
 use crate::support::OwnedBytes;
 use crate::support::{open_mrb, same_object};
 use beni::prelude::*;
+use beni::TryConvert;
 use beni::{Ccontext, Error, FromValue, IntoValue, RString, TryIntoValue};
 
 #[test]
@@ -12,11 +13,11 @@ fn cat_appends_bytes_in_place() {
         .expect("appending to a mutable string succeeds");
     // The same handle now names the grown string — append mutated it
     // in place rather than producing a new object.
-    assert_eq!(s.owned_bytes(), b"foobar".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"foobar".to_vec());
 
     // Appending empty bytes leaves the receiver unchanged.
     s.cat(&mrb, b"").expect("appending nothing succeeds");
-    assert_eq!(s.owned_bytes(), b"foobar".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"foobar".to_vec());
 }
 
 #[test]
@@ -27,7 +28,7 @@ fn cat_appends_a_static_literal_in_place() {
     // C's `mrb_str_cat_lit(mrb, str, lit)` does — the literal-append path.
     let s = mrb.str_new(b"foo").unwrap();
     s.cat(&mrb, b"bar").expect("appending a literal succeeds");
-    assert_eq!(s.owned_bytes(), b"foobar".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"foobar".to_vec());
 }
 
 #[test]
@@ -39,13 +40,13 @@ fn buf_append_appends_another_string_in_place() {
     s.buf_append(&mrb, tail)
         .expect("appending a string to a mutable string succeeds");
     // The receiver grew in place; the source is untouched.
-    assert_eq!(s.owned_bytes(), b"foobar".to_vec());
-    assert_eq!(tail.owned_bytes(), b"bar".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"foobar".to_vec());
+    assert_eq!(tail.owned_bytes(&mrb), b"bar".to_vec());
 
     // Self-append doubles the receiver — the source snapshot is taken
     // before the buffer grows.
     s.buf_append(&mrb, s).expect("self-append succeeds");
-    assert_eq!(s.owned_bytes(), b"foobarfoobar".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"foobarfoobar".to_vec());
 }
 
 #[test]
@@ -118,8 +119,8 @@ fn dup_copies_into_an_independent_string() {
     // dup is an independent object: appending to the original leaves
     // the copy untouched.
     s.cat(&mrb, b"+more").expect("append succeeds");
-    assert_eq!(copy.owned_bytes(), b"orig".to_vec());
-    assert_eq!(s.owned_bytes(), b"orig+more".to_vec());
+    assert_eq!(copy.owned_bytes(&mrb), b"orig".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"orig+more".to_vec());
 }
 
 #[test]
@@ -130,26 +131,26 @@ fn plus_concatenates_into_a_new_string_leaving_operands_unchanged() {
     let b = mrb.str_new(b"bar").unwrap();
     // Capture both operands' bytes before the call to prove
     // non-mutation against the post-call reads.
-    let a_before = a.owned_bytes();
-    let b_before = b.owned_bytes();
+    let a_before = a.owned_bytes(&mrb);
+    let b_before = b.owned_bytes(&mrb);
 
     let joined = a.plus(&mrb, b).unwrap();
 
     // The result is the concatenation of both operands.
-    assert_eq!(joined.owned_bytes(), b"foobar".to_vec());
+    assert_eq!(joined.owned_bytes(&mrb), b"foobar".to_vec());
 
     // Neither operand was mutated — plus builds a new string rather
     // than growing the receiver the way buf_append does.
-    assert_eq!(a.owned_bytes(), a_before);
-    assert_eq!(b.owned_bytes(), b_before);
+    assert_eq!(a.owned_bytes(&mrb), a_before);
+    assert_eq!(b.owned_bytes(&mrb), b_before);
 
     // The result is an independent object: growing it in place leaves
     // the receiver untouched.
     joined
         .cat(&mrb, b"!")
         .expect("appending to the result succeeds");
-    assert_eq!(joined.owned_bytes(), b"foobar!".to_vec());
-    assert_eq!(a.owned_bytes(), b"foo".to_vec());
+    assert_eq!(joined.owned_bytes(&mrb), b"foobar!".to_vec());
+    assert_eq!(a.owned_bytes(&mrb), b"foo".to_vec());
 }
 
 #[test]
@@ -233,7 +234,7 @@ fn an_owned_byte_read_copies_arbitrary_bytes() {
     // Binary bytes survive the owned copy — the `Vec<u8>` read does
     // not require valid UTF-8.
     let s = mrb.str_new(&[0xff, 0x00, 0xfe]).unwrap();
-    assert_eq!(s.owned_bytes(), vec![0xff, 0x00, 0xfe]);
+    assert_eq!(s.owned_bytes(&mrb), vec![0xff, 0x00, 0xfe]);
 }
 
 #[test]
@@ -244,13 +245,13 @@ fn concat_coerces_a_non_string_argument_in_place() {
     let s = mrb.str_new(b"foo").unwrap();
     s.concat(&mrb, mrb.str_new(b"bar").unwrap().as_value())
         .expect("appending a string succeeds");
-    assert_eq!(s.owned_bytes(), b"foobar".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"foobar".to_vec());
 
     // A non-string argument is coerced before appending: an Integer
     // renders to its decimal text.
     s.concat(&mrb, 42i32.into_value(&mrb))
         .expect("appending a coerced integer succeeds");
-    assert_eq!(s.owned_bytes(), b"foobar42".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"foobar42".to_vec());
 }
 
 #[test]
@@ -275,14 +276,14 @@ fn resize_truncates_and_extends_in_place() {
     // Shrinking drops the tail; the same handle names the result.
     let s = mrb.str_new(b"Hello, world!").unwrap();
     s.resize(&mrb, 5).expect("shrinking succeeds");
-    assert_eq!(s.owned_bytes(), b"Hello".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"Hello".to_vec());
 
     // Growing extends the length; the original prefix is preserved,
     // the new tail's contents are unspecified, so only the length is
     // asserted.
     s.resize(&mrb, 8).expect("growing succeeds");
     assert_eq!(s.len(), 8);
-    assert_eq!(&s.owned_bytes()[..5], b"Hello");
+    assert_eq!(&s.owned_bytes(&mrb)[..5], b"Hello");
 }
 
 #[test]
@@ -334,7 +335,7 @@ fn a_c_string_converts_into_a_string_of_its_bytes_before_the_nul() {
 
     let s = RString::from_value(c"from cstr".try_into_value(&mrb).unwrap())
         .expect("a C string boxes as a String");
-    assert_eq!(s.owned_bytes(), b"from cstr".to_vec());
+    assert_eq!(s.owned_bytes(&mrb), b"from cstr".to_vec());
 }
 
 #[test]
@@ -355,22 +356,22 @@ fn substr_reads_a_range_and_clamps_out_of_range() {
 
     // An in-range slice yields the substring.
     let he = s.substr(&mrb, 0, 2).expect("an in-range slice is Some");
-    assert_eq!(he.owned_bytes(), b"He".to_vec());
+    assert_eq!(he.owned_bytes(&mrb), b"He".to_vec());
 
     // A negative beg counts from the end.
     let bang = s.substr(&mrb, -1, 1).expect("a tail slice is Some");
-    assert_eq!(bang.owned_bytes(), b"!".to_vec());
+    assert_eq!(bang.owned_bytes(&mrb), b"!".to_vec());
 
     // An over-long len clamps to the string's end.
     let tail = s.substr(&mrb, 7, 100).expect("an over-long len clamps");
-    assert_eq!(tail.owned_bytes(), b"world!".to_vec());
+    assert_eq!(tail.owned_bytes(&mrb), b"world!".to_vec());
 
     // A len beyond every configured width clamps the same way instead
     // of wrapping to a negative length mruby answers with nil.
     let rest = s
         .substr(&mrb, 7, usize::MAX)
         .expect("an out-of-width len clamps");
-    assert_eq!(rest.owned_bytes(), b"world!".to_vec());
+    assert_eq!(rest.owned_bytes(&mrb), b"world!".to_vec());
 
     // A beg past the end yields None, the way mruby returns nil.
     assert!(s.substr(&mrb, 100, 1).is_none());
@@ -705,8 +706,8 @@ fn a_frozen_copy_of_an_unfrozen_string_leaves_the_original_mutable() {
 
     assert!(frozen.check_frozen(&mrb).is_err(), "the copy is frozen");
     assert!(!same_object(&mrb, frozen, original));
-    assert_eq!(frozen.owned_bytes(), b"example");
-    assert_eq!(original.owned_bytes(), b"example!");
+    assert_eq!(frozen.owned_bytes(&mrb), b"example");
+    assert_eq!(original.owned_bytes(&mrb), b"example!");
 }
 
 #[test]
@@ -729,6 +730,5 @@ fn a_string_allocated_without_content_reads_as_no_bytes() {
 
     let s = RString::from_value(bare).expect("an allocated String downcasts");
     assert_eq!(unsafe { s.as_slice(&mrb) }, b"");
-    assert_eq!(String::from_value(bare).as_deref(), Some(""));
-    assert_eq!(Vec::<u8>::from_value(bare), Some(Vec::new()));
+    assert_eq!(String::try_convert(bare, &mrb).ok().as_deref(), Some(""));
 }

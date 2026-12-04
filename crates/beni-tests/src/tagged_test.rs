@@ -305,7 +305,7 @@ fn an_integer_argument_coerces_a_float_as_mruby_does() {
     let int = |source: &str| {
         let handle = Integer::try_convert(eval(&mrb, source), &mrb)
             .unwrap_or_else(|err| panic!("{source} must convert: {}", err.message(&mrb)));
-        i64::from_value(handle.as_value())
+        i64::try_convert(handle.as_value(), &mrb).ok()
     };
 
     assert_eq!(int("42"), Some(42));
@@ -329,7 +329,7 @@ fn a_float_argument_widens_an_integer_as_mruby_does() {
     let float = |source: &str| {
         let handle = Float::try_convert(eval(&mrb, source), &mrb)
             .unwrap_or_else(|err| panic!("{source} must convert: {}", err.message(&mrb)));
-        f64::from_value(handle.as_value())
+        f64::try_convert(handle.as_value(), &mrb).ok()
     };
 
     assert_eq!(float("1.5"), Some(1.5));
@@ -361,7 +361,7 @@ fn an_integer_renders_renders_in_base_ten_and_other_radixes() {
     assert_eq!(
         n.to_r_string_radix(&mrb, 10)
             .expect("base 10 renders")
-            .owned_bytes(),
+            .owned_bytes(&mrb),
         b"12345".to_vec()
     );
     // A non-decimal radix renders in that base, like Ruby's
@@ -369,7 +369,7 @@ fn an_integer_renders_renders_in_base_ten_and_other_radixes() {
     assert_eq!(
         n.to_r_string_radix(&mrb, 16)
             .expect("base 16 renders")
-            .owned_bytes(),
+            .owned_bytes(&mrb),
         b"3039".to_vec()
     );
 }
@@ -388,7 +388,7 @@ fn an_integer_renders_surfaces_an_invalid_radix_as_err() {
         integer(&mrb, 42i32)
             .to_r_string_radix(&mrb, 10)
             .expect("the VM survives the protected raise")
-            .owned_bytes(),
+            .owned_bytes(&mrb),
         b"42".to_vec()
     );
 }
@@ -399,12 +399,12 @@ fn a_float_truncates_toward_zero() {
 
     // A positive float truncates down, like Ruby's 3.9.to_i == 3.
     let three = float(&mrb, 3.9f32).to_integer(&mrb).expect("3.9 converts");
-    assert_eq!(i32::from_value(three.as_value()), Some(3));
+    assert_eq!(i32::try_convert(three.as_value(), &mrb).ok(), Some(3));
     // A negative float truncates toward zero, like Ruby's -3.9.to_i == -3.
     let neg_three = float(&mrb, -3.9f32)
         .to_integer(&mrb)
         .expect("-3.9 converts");
-    assert_eq!(i32::from_value(neg_three.as_value()), Some(-3));
+    assert_eq!(i32::try_convert(neg_three.as_value(), &mrb).ok(), Some(-3));
 }
 
 #[test]
@@ -422,12 +422,14 @@ fn a_float_surfaces_infinity_and_nan_as_err() {
         Err(beni::Error::Exception(_))
     ));
     assert_eq!(
-        i32::from_value(
+        i32::try_convert(
             float(&mrb, 2.5f32)
                 .to_integer(&mrb)
                 .expect("the VM survives the protected raise")
-                .as_value()
-        ),
+                .as_value(),
+            &mrb
+        )
+        .ok(),
         Some(2)
     );
 }

@@ -1,7 +1,7 @@
 use crate::support::open_mrb;
 use beni::prelude::*;
 use beni::scan_args::{get_kwargs, scan_args};
-use beni::{Error, FromValue, IntoValue, Mrb, Proc, RArray, RHash, Value};
+use beni::{Error, IntoValue, Mrb, Proc, RArray, RHash, TryConvert, Value};
 
 /// Define `name` on `Object` as a `-1` method running `body`.
 fn define(mrb: &Mrb, name: &core::ffi::CStr, def: beni::MethodDef) {
@@ -11,11 +11,12 @@ fn define(mrb: &Mrb, name: &core::ffi::CStr, def: beni::MethodDef) {
 }
 
 /// Run `source` and read its result as `T`, failing on any raise.
-fn eval<T: FromValue>(mrb: &Mrb, source: &str) -> T {
+fn eval<T: TryConvert>(mrb: &Mrb, source: &str) -> T {
     let value = mrb
         .eval::<beni::Value>(source)
         .unwrap_or_else(|err| panic!("{source} raised: {}", err.message(mrb)));
-    T::from_value(value).unwrap_or_else(|| panic!("{source} answered {}", value.inspect(mrb)))
+    T::try_convert(value, mrb)
+        .unwrap_or_else(|_| panic!("{source} answered {}", value.inspect(mrb)))
 }
 
 /// Run `source`, which must raise, and answer the exception's class name

@@ -88,7 +88,7 @@ fn a_method_takes_its_receiver_and_returns_a_payload_as_typed_data() {
     let x = point
         .funcall(&mrb, c"x", ())
         .expect("x reads the receiver's payload");
-    assert_eq!(i32::from_value(x), Some(2));
+    assert_eq!(i32::try_convert(x, &mrb).ok(), Some(2));
 
     let moved = point
         .funcall::<_, _, beni::Value>(&mrb, c"moved", [3i32.into_value(&mrb)])
@@ -97,7 +97,7 @@ fn a_method_takes_its_receiver_and_returns_a_payload_as_typed_data() {
     let x = moved
         .funcall(&mrb, c"x", ())
         .expect("the new instance carries its payload");
-    assert_eq!(i32::from_value(x), Some(5));
+    assert_eq!(i32::try_convert(x, &mrb).ok(), Some(5));
 
     let same = point
         .funcall::<_, _, beni::Value>(&mrb, c"same?", [point])
@@ -306,7 +306,7 @@ fn define_counter(mrb: &Mrb) {
 
 fn read_n(mrb: &Mrb, obj: Value) -> i32 {
     let n = obj.funcall(mrb, c"n", ()).expect("n reads the payload");
-    i32::from_value(n).expect("n is an Integer")
+    i32::try_convert(n, mrb).expect("n is an Integer")
 }
 
 #[test]
@@ -363,7 +363,7 @@ fn clone_keeps_singleton_and_frozen_state_with_a_copied_payload() {
     let mine = copy
         .funcall(&mrb, c"only_mine", ())
         .expect("clone keeps the singleton class");
-    assert_eq!(i32::from_value(mine), Some(5));
+    assert_eq!(i32::try_convert(mine, &mrb).ok(), Some(5));
 
     copy.funcall::<_, _, beni::Value>(&mrb, c"bump", ())
         .expect("bump the copy");
@@ -520,7 +520,7 @@ fn initialize_installs_the_payload_into_the_carrier_new_makes() {
         .eval::<beni::Value>("BeniSeed.new(5).n")
         .expect("initialize completes the carrier new made");
 
-    assert_eq!(i32::from_value(n), Some(5));
+    assert_eq!(i32::try_convert(n, &mrb).ok(), Some(5));
 }
 
 #[test]
@@ -543,7 +543,7 @@ fn mrubys_own_copies_keep_subclass_and_frozen_state_through_initialize_copy() {
         )
         .expect("initialize_copy completes each copy");
 
-    assert_eq!(bool::from_value(got), Some(true));
+    assert_eq!(bool::try_convert(got, &mrb).ok(), Some(true));
 }
 
 #[test]
@@ -624,5 +624,5 @@ fn dup_clone_keeps_the_payload_initialize_copy_installed() {
 
 fn read_ledger(mrb: &Mrb, obj: Value) -> i32 {
     let n = obj.funcall(mrb, c"n", ()).expect("n reads the payload");
-    i32::from_value(n).expect("n is an Integer")
+    i32::try_convert(n, mrb).expect("n is an Integer")
 }

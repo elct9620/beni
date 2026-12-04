@@ -221,8 +221,8 @@ impl RString {
     ///
     /// The returned slice points at storage owned by the mruby VM; the
     /// `&Mrb` borrow keeps the state alive for the slice's lifetime,
-    /// but does not block GC or string mutation. Convert to `Vec<u8>`
-    /// through `FromValue` for an owned copy that outlives later calls.
+    /// but does not block GC or string mutation. Copy the slice out, or
+    /// read `to_bytes`, for bytes that outlive later calls.
     ///
     /// # Safety
     ///
@@ -260,8 +260,7 @@ impl RString {
     /// This string's bytes as an owned `bytes::Bytes`. The bytes are
     /// copied out before returning, so — unlike `as_slice` — the result
     /// needs no `&Mrb` lifetime anchor and outlives later mruby calls.
-    /// Mirrors magnus's `RString::to_bytes`; an owned `Vec<u8>` comes from
-    /// the `FromValue` conversion.
+    /// Mirrors magnus's `RString::to_bytes`.
     #[cfg(feature = "bytes")]
     #[inline]
     pub fn to_bytes(self) -> bytes::Bytes {

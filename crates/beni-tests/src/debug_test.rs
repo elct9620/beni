@@ -1,7 +1,7 @@
 use crate::support::open_mrb;
 use beni::debug::TraceArg;
 use beni::prelude::*;
-use beni::{Ccontext, DumpOptions, Error, FromValue, Id, Mrb, Proc, Value};
+use beni::{Ccontext, DumpOptions, Error, Id, Mrb, Proc, TryConvert, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -171,7 +171,10 @@ fn frames_at(mrb: &mut Mrb, source: &str, line: usize) -> Frames {
                 .frame_local_variables(0)
                 .expect("the running frame exists")
                 .into_iter()
-                .map(|(name, value)| (name, i32::from_value(value)))
+                .map(|(name, value)| {
+                    let small = beni::Fixnum::from_value(value).map(|n| n.to_i64());
+                    (name, small.and_then(|n| i32::try_from(n).ok()))
+                })
                 .collect(),
         });
     });
@@ -308,7 +311,7 @@ fn an_err_at_the_first_instruction_of_a_rescued_range_is_rescued() {
         .expect("the running code rescues the raise");
 
     assert_eq!(
-        String::from_value(rescued).as_deref(),
+        String::try_convert(rescued, &mrb).ok().as_deref(),
         Some("stopped by the hook")
     );
 }
@@ -327,7 +330,7 @@ fn a_panic_in_the_hook_is_raised_in_place_of_the_instruction() {
     let rescued = run(&mrb, "r = begin\n  1\nrescue => e\n  e.message\nend\nr\n")
         .expect("the running code rescues the raise");
 
-    let message = String::from_value(rescued).expect("the rescue answers the message");
+    let message = String::try_convert(rescued, &mrb).expect("the rescue answers the message");
     assert!(message.contains("the hook panicked"), "{message}");
 }
 
