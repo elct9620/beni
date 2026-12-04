@@ -1536,7 +1536,7 @@ read from the frame under `-1` or `-2`.
 ##### Block arguments
 
 A registered method asks whether it was called with a block through a total
-predicate on the `Mrb` handle, mirroring magnus's `Ruby::block_given_p`. It
+predicate on the `Mrb` handle, mirroring magnus's `Ruby::block_given`. It
 reads the current call and never raises. A second read on the handle answers
 the block itself as a typed `Proc`, mirroring magnus's `Ruby::block_proc`;
 receiving a block needs no `beni::sys`.
