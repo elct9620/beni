@@ -138,10 +138,10 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_intern_check` | fn | ✅ | ✅ | `Mrb::check_id` — the non-creating presence test over name bytes, `Some` `Id` when already interned and `None` otherwise; the byte-taking primitive the cstr/str check variants forward to |
 | `mrb_intern_check_cstr` | fn | ✅ | ✅ | `Mrb::check_id` — a NUL-terminated name is bytes passed to the check primitive this convenience wrapper forwards to |
 | `mrb_intern_check_str` | fn | ✅ | ✅ | `Mrb::check_id` — an mruby String value's bytes pass to the check primitive this convenience wrapper forwards to |
-| `mrb_intern_cstr` | fn | ✅ | ✅ | `Mrb::intern_cstr` |
+| `mrb_intern_cstr` | fn | ✅ | ✅ | subsumed: `IntoId` for `&CStr` — interns the bytes before the NUL through `Mrb::intern`, the length the `CStr` carries standing in for the C form's `strlen` |
 | `mrb_intern_lit` | macro | ❌ | ✅ | `Mrb::intern_static` — the literal macro `mrb_intern_lit(mrb, lit)` is `mrb_intern_static` over a string literal; in Rust a `b"..."` static byte literal IS a `&'static [u8]`, so no separate item is needed |
 | `mrb_intern_static` | fn | ✅ | ✅ | `Mrb::intern_static` |
-| `mrb_intern_str` | fn | ✅ | ✅ | `Mrb::intern_str` |
+| `mrb_intern_str` | fn | ✅ | ✅ | `RString::intern` — the bytes of an mruby String value, the receiver itself |
 | `mrb_locale_free` | macro | ❌ | 🚫 | conditional: `_WIN32` — see `mrb_locale_from_utf8` |
 | `mrb_locale_from_utf8` | fn | ❌ | 🚫 | conditional: `_WIN32` — the header (`mrb_locale_from_utf8`, `vendor/mruby/include/mruby.h`) makes it an identity macro off Windows, where there is no encoding to convert |
 | `mrb_malloc` | fn | ✅ | 🚫 | declined: VM allocator — the graduation rule: a Rust consumer owns memory through Rust's allocator, and `TypedData`'s wraps are the graduated seam between the two |
@@ -476,7 +476,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_str_equal` | fn | ✅ | ✅ | `RString::eq` — total byte equality of two strings (length check then memcmp); dispatches nothing and never raises |
 | `mrb_str_index` | fn | ✅ | ✅ | `RString::index` — byte index of the first substring match at or after an offset, or None when absent; never raises |
 | `mrb_str_index_lit` | macro | ❌ | ✅ | `RString::index` — the literal macro `mrb_str_index_lit(mrb, str, lit, off)` is `mrb_str_index` over a string literal; in Rust a `b"..."` static byte literal IS a `&'static [u8]`, so no separate item is needed |
-| `mrb_str_intern` | fn | ✅ | ✅ | `RString::intern` — the typed Symbol naming the receiver's own bytes (Ruby's String#intern); interns them as `Mrb::intern_str` does, surfacing an `Err` for bytes too long to be a symbol. Distinct from `mrb_obj_to_sym` → `ReprValue::to_sym`, which coerces an arbitrary value, and from `Symbol::new`, which interns Rust bytes |
+| `mrb_str_intern` | fn | ✅ | ✅ | `RString::intern` — the typed Symbol naming the receiver's own bytes (Ruby's String#intern); interns them through `mrb_intern_str`, surfacing an `Err` for bytes too long to be a symbol. Distinct from `mrb_obj_to_sym` → `ReprValue::to_sym`, which coerces an arbitrary value, and from `Symbol::new`, which interns Rust bytes |
 | `mrb_str_modify` | fn | ✅ | ❌ |  |
 | `mrb_str_new_capa` | fn | ✅ | ✅ | `Mrb::str_buf_new` |
 | `mrb_str_plus` | fn | ✅ | ✅ | `RString::plus` |

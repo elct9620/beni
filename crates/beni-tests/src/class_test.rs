@@ -59,7 +59,7 @@ fn symbol_key_reaches_the_same_definition_as_the_name() {
     assert_eq!(i64::from_value(got).expect("an Integer"), 7);
 
     let const_val: Value = fetched
-        .const_get(&mrb, mrb.intern_cstr(c"ANSWER").expect("the name interns"))
+        .const_get(&mrb, mrb.intern(b"ANSWER").expect("the name interns"))
         .expect("the Symbol-keyed constant must read by name");
     assert_eq!(i64::from_value(const_val).expect("an Integer"), 7);
 }

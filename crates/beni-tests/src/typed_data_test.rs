@@ -412,7 +412,7 @@ fn a_data_carrier_converts_into_rtypeddata_and_any_other_value_does_not() {
 fn a_data_carrier_keeps_an_instance_variable_through_either_handle() {
     let mrb = open_mrb();
     define_point(&mrb);
-    let name = mrb.intern_cstr(c"@tag").expect("the name interns");
+    let name = mrb.intern(b"@tag").expect("the name interns");
 
     let typed = mrb.obj_wrap(Point { x: 1 });
     typed

@@ -104,8 +104,7 @@ fn module_new_takes_its_name_from_the_constant_it_is_assigned_to() {
     mrb.class_object()
         .const_set(
             &mrb,
-            mrb.intern_cstr(c"BeniBoundModule")
-                .expect("the name interns"),
+            mrb.intern(b"BeniBoundModule").expect("the name interns"),
             module.as_value(),
         )
         .expect("assigning the module to a constant must succeed");

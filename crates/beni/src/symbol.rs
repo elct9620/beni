@@ -275,7 +275,7 @@ impl IntoId for &core::ffi::CStr {
     /// a symbol surfaces as `Err`.
     #[inline]
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error> {
-        mrb.intern_cstr(self)
+        mrb.intern(self.to_bytes())
     }
 
     #[inline]

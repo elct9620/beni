@@ -56,8 +56,6 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::ary_new;
     let _ = Mrb::hash_new;
     let _ = Mrb::range_new::<Value, Value>;
-    let _ = Mrb::intern_cstr;
-    let _ = Mrb::intern_str;
     let _ = beni::Id::name;
     let _ = Mrb::read_irep;
     let _ = Mrb::load_irep;

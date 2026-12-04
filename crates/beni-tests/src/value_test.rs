@@ -761,7 +761,7 @@ fn dup_copies_state_into_an_independent_object() {
     let orig = RObject::from_value(orig).expect("the source answers a plain object");
     let dup = RObject::from_value(orig.dup(&mrb).expect("dup does not raise"))
         .expect("a plain object dups to a plain object");
-    let x = mrb.intern_cstr(c"@x").expect("the name interns");
+    let x = mrb.intern(b"@x").expect("the name interns");
     // The dup carries the copied ivar...
     assert_eq!(dup.ivar_get::<_, i32>(&mrb, x).ok(), Some(1));
     // ...and is a distinct object: mutating it leaves the original.
@@ -776,7 +776,7 @@ fn ivar_set_surfaces_a_frozen_receiver_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"ivar_set_test.rb");
-    let x = mrb.intern_cstr(c"@x").expect("the name interns");
+    let x = mrb.intern(b"@x").expect("the name interns");
     let one = 1i32.into_value(&mrb);
 
     // A frozen receiver rejects the assignment — surfaced as Err
@@ -805,7 +805,7 @@ fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
     let module = RModule::from_value(module).expect("the source answers a module");
 
     // A defined constant reads back its value.
-    let foo = mrb.intern_cstr(c"FOO").expect("the name interns");
+    let foo = mrb.intern(b"FOO").expect("the name interns");
     assert_eq!(
         module
             .const_get::<_, i32>(&mrb, foo)
@@ -815,7 +815,7 @@ fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
 
     // An absent constant raises NameError — surfaced as Err instead
     // of unwinding across the call.
-    let missing = mrb.intern_cstr(c"BENI_MISSING").expect("the name interns");
+    let missing = mrb.intern(b"BENI_MISSING").expect("the name interns");
     assert!(matches!(
         module.const_get::<_, Value>(&mrb, missing),
         Err(Error::Exception(_))
@@ -835,7 +835,7 @@ fn cvar_get_reads_a_class_variable_and_surfaces_an_absent_one_as_err() {
     let class = RClass::from_value(class).expect("the source answers a class");
 
     // A defined class variable reads back its value.
-    let count = mrb.intern_cstr(c"@@count").expect("the name interns");
+    let count = mrb.intern(b"@@count").expect("the name interns");
     assert_eq!(
         class
             .cvar_get::<_, i32>(&mrb, count)
@@ -845,9 +845,7 @@ fn cvar_get_reads_a_class_variable_and_surfaces_an_absent_one_as_err() {
 
     // An absent class variable raises NameError — surfaced as Err
     // instead of unwinding across the call.
-    let missing = mrb
-        .intern_cstr(c"@@beni_missing")
-        .expect("the name interns");
+    let missing = mrb.intern(b"@@beni_missing").expect("the name interns");
     assert!(matches!(
         class.cvar_get::<_, Value>(&mrb, missing),
         Err(Error::Exception(_))
@@ -867,7 +865,7 @@ fn const_set_assigns_a_constant() {
     let module = RModule::from_value(module).expect("the source answers a module");
 
     // A fresh constant assigned on a module reads back its value.
-    let bar = mrb.intern_cstr(c"BAR").expect("the name interns");
+    let bar = mrb.intern(b"BAR").expect("the name interns");
     module
         .const_set(&mrb, bar, 9i32)
         .expect("assigning a constant on a module must succeed");
@@ -892,7 +890,7 @@ fn const_remove_removes_a_constant_and_treats_an_absent_one_as_a_no_op() {
     let module = RModule::from_value(module).expect("the source answers a module");
 
     // Removing a defined constant succeeds and clears its presence.
-    let gone = mrb.intern_cstr(c"GONE").expect("the name interns");
+    let gone = mrb.intern(b"GONE").expect("the name interns");
     assert!(module.const_defined(&mrb, gone), "GONE is defined");
     module
         .const_remove(&mrb, gone)
@@ -923,8 +921,8 @@ fn const_defined_at_answers_only_for_the_receivers_own_constant() {
     assert!(mrb.pending_exc().is_nil(), "setup must not raise");
     let child = RClass::from_value(child).expect("the source answers a class");
 
-    let owned = mrb.intern_cstr(c"OWNED").expect("the name interns");
-    let absent = mrb.intern_cstr(c"ABSENT").expect("the name interns");
+    let owned = mrb.intern(b"OWNED").expect("the name interns");
+    let absent = mrb.intern(b"ABSENT").expect("the name interns");
 
     // A constant living only on the parent walks into reach for the
     // ancestry-walking test but stays invisible to the direct test.
@@ -964,7 +962,7 @@ fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
     let class = RClass::from_value(class).expect("the source answers a class");
 
     // A class variable assigned on a class reads back its value.
-    let total = mrb.intern_cstr(c"@@total").expect("the name interns");
+    let total = mrb.intern(b"@@total").expect("the name interns");
     class
         .cvar_set(&mrb, total, 5i32)
         .expect("assigning a class variable on a class must succeed");
@@ -1006,8 +1004,8 @@ fn cvar_defined_tests_class_variable_presence_walking_the_ancestry() {
     // A class variable defined on an ancestor is present on the
     // child; an absent one is not — the predicate is total, raising
     // for neither.
-    let inherited = mrb.intern_cstr(c"@@inherited").expect("the name interns");
-    let missing = mrb.intern_cstr(c"@@missing").expect("the name interns");
+    let inherited = mrb.intern(b"@@inherited").expect("the name interns");
+    let missing = mrb.intern(b"@@missing").expect("the name interns");
     assert!(child.cvar_defined(&mrb, inherited));
     assert!(!child.cvar_defined(&mrb, missing));
 }
@@ -1026,9 +1024,7 @@ fn cvar_accessors_accept_a_singleton_class_receiver() {
     assert!(mrb.pending_exc().is_nil(), "setup must not raise");
     let sclass = RClass::from_value(sclass).expect("a singleton class is a class handle");
 
-    let sym = mrb
-        .intern_cstr(c"@@through_sclass")
-        .expect("the name interns");
+    let sym = mrb.intern(b"@@through_sclass").expect("the name interns");
     sclass
         .cvar_set(&mrb, sym, 7i32)
         .expect("a singleton-class receiver must accept the write");
@@ -1052,8 +1048,8 @@ fn ivar_defined_tests_instance_variable_presence() {
 
     // A set instance variable is present; an unset one is not — the
     // predicate is total, raising for neither.
-    let x = mrb.intern_cstr(c"@x").expect("the name interns");
-    let y = mrb.intern_cstr(c"@y").expect("the name interns");
+    let x = mrb.intern(b"@x").expect("the name interns");
+    let y = mrb.intern(b"@y").expect("the name interns");
     assert!(obj.ivar_defined(&mrb, x));
     assert!(!obj.ivar_defined(&mrb, y));
 }
@@ -1072,7 +1068,7 @@ fn ivar_remove_yields_the_former_value_and_clears_presence() {
 
     // Removing a set variable hands back its former value and leaves
     // the variable undefined.
-    let x = mrb.intern_cstr(c"@x").expect("the name interns");
+    let x = mrb.intern(b"@x").expect("the name interns");
     let removed = obj.ivar_remove(&mrb, x).expect("removal does not raise");
     assert_eq!(removed.and_then(i32::from_value), Some(1));
     assert!(!obj.ivar_defined(&mrb, x));
@@ -1092,13 +1088,13 @@ fn ivar_remove_distinguishes_absent_from_a_removed_nil() {
 
     // An absent variable yields None — distinct from a variable that
     // held nil, which yields Some(nil).
-    let y = mrb.intern_cstr(c"@y").expect("the name interns");
+    let y = mrb.intern(b"@y").expect("the name interns");
     assert!(obj
         .ivar_remove(&mrb, y)
         .expect("absent removal does not raise")
         .is_none());
 
-    let x = mrb.intern_cstr(c"@x").expect("the name interns");
+    let x = mrb.intern(b"@x").expect("the name interns");
     let removed = obj.ivar_remove(&mrb, x).expect("removal does not raise");
     assert!(removed.is_some_and(Value::is_nil));
 }
@@ -1116,7 +1112,7 @@ fn ivar_remove_surfaces_a_frozen_holder_as_err() {
         .expect("the test source must compile and run");
     assert!(mrb.pending_exc().is_nil(), "setup must not raise");
     let frozen = RObject::from_value(frozen).expect("the source answers a plain object");
-    let x = mrb.intern_cstr(c"@x").expect("the name interns");
+    let x = mrb.intern(b"@x").expect("the name interns");
     assert!(matches!(
         frozen.ivar_remove(&mrb, x),
         Err(Error::Exception(_))
@@ -1398,19 +1394,19 @@ fn ivar_foreach_visits_every_set_instance_variable() {
     let obj = RObject::from_value(obj).expect("the source answers a plain object");
     obj.ivar_set(
         &mrb,
-        mrb.intern_cstr(c"@a").expect("the name interns"),
+        mrb.intern(b"@a").expect("the name interns"),
         1i32.into_value(&mrb),
     )
     .expect("ivar_set on a fresh object does not raise");
     obj.ivar_set(
         &mrb,
-        mrb.intern_cstr(c"@b").expect("the name interns"),
+        mrb.intern(b"@b").expect("the name interns"),
         2i32.into_value(&mrb),
     )
     .expect("ivar_set on a fresh object does not raise");
     obj.ivar_set(
         &mrb,
-        mrb.intern_cstr(c"@c").expect("the name interns"),
+        mrb.intern(b"@c").expect("the name interns"),
         3i32.into_value(&mrb),
     )
     .expect("ivar_set on a fresh object does not raise");
@@ -1470,19 +1466,19 @@ fn ivar_foreach_stops_early_on_stop() {
     let obj = RObject::from_value(obj).expect("the source answers a plain object");
     obj.ivar_set(
         &mrb,
-        mrb.intern_cstr(c"@a").expect("the name interns"),
+        mrb.intern(b"@a").expect("the name interns"),
         1i32.into_value(&mrb),
     )
     .expect("ivar_set on a fresh object does not raise");
     obj.ivar_set(
         &mrb,
-        mrb.intern_cstr(c"@b").expect("the name interns"),
+        mrb.intern(b"@b").expect("the name interns"),
         2i32.into_value(&mrb),
     )
     .expect("ivar_set on a fresh object does not raise");
     obj.ivar_set(
         &mrb,
-        mrb.intern_cstr(c"@c").expect("the name interns"),
+        mrb.intern(b"@c").expect("the name interns"),
         3i32.into_value(&mrb),
     )
     .expect("ivar_set on a fresh object does not raise");
@@ -1508,9 +1504,9 @@ fn ivar_foreach_visits_the_snapshot_when_the_closure_mutates_the_receiver() {
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
     let obj = RObject::from_value(obj).expect("the source answers a plain object");
-    let a = mrb.intern_cstr(c"@a").expect("the name interns");
-    let b = mrb.intern_cstr(c"@b").expect("the name interns");
-    let added = mrb.intern_cstr(c"@added").expect("the name interns");
+    let a = mrb.intern(b"@a").expect("the name interns");
+    let b = mrb.intern(b"@b").expect("the name interns");
+    let added = mrb.intern(b"@added").expect("the name interns");
     obj.ivar_set(&mrb, a, 1i32.into_value(&mrb))
         .expect("ivar_set on a fresh object does not raise");
     obj.ivar_set(&mrb, b, 2i32.into_value(&mrb))
@@ -1550,8 +1546,8 @@ fn ivar_foreach_keeps_snapshot_values_alive_across_removal_and_gc() {
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
     let obj = RObject::from_value(obj).expect("the source answers a plain object");
-    let a = mrb.intern_cstr(c"@a").expect("the name interns");
-    let b = mrb.intern_cstr(c"@b").expect("the name interns");
+    let a = mrb.intern(b"@a").expect("the name interns");
+    let b = mrb.intern(b"@b").expect("the name interns");
 
     // Release the strings' creation-time arena slots so the
     // receiver's iv table is their only reference going into the
@@ -1597,13 +1593,13 @@ fn ivar_foreach_resurfaces_a_closure_panic_on_the_rust_side() {
     let obj = RObject::from_value(obj).expect("the source answers a plain object");
     obj.ivar_set(
         &mrb,
-        mrb.intern_cstr(c"@a").expect("the name interns"),
+        mrb.intern(b"@a").expect("the name interns"),
         1i32.into_value(&mrb),
     )
     .expect("ivar_set on a fresh object does not raise");
     obj.ivar_set(
         &mrb,
-        mrb.intern_cstr(c"@b").expect("the name interns"),
+        mrb.intern(b"@b").expect("the name interns"),
         2i32.into_value(&mrb),
     )
     .expect("ivar_set on a fresh object does not raise");
@@ -1631,7 +1627,7 @@ fn ivar_foreach_resurfaces_a_closure_panic_on_the_rust_side() {
 
     // The VM survives the caught panic.
     assert_eq!(
-        obj.ivar_get::<_, i32>(&mrb, mrb.intern_cstr(c"@b").expect("the name interns"))
+        obj.ivar_get::<_, i32>(&mrb, mrb.intern(b"@b").expect("the name interns"))
             .ok(),
         Some(2)
     );
@@ -1669,7 +1665,7 @@ fn a_boxed_c_pointer_converts_into_rcptr_alone() {
 
 /// Assign and read back one instance variable through `holder`.
 fn keeps_an_instance_variable<T: beni::Object>(mrb: &Mrb, holder: T) -> Option<i32> {
-    let name = mrb.intern_cstr(c"@kept").expect("the name interns");
+    let name = mrb.intern(b"@kept").expect("the name interns");
     holder
         .ivar_set(mrb, name, 5i32)
         .expect("assigning on an unfrozen holder does not raise");

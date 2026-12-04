@@ -175,7 +175,7 @@ fn compile_yields_a_program_that_has_not_run_yet() {
         .compile(b"$ran = true; 7")
         .expect("plain source must compile");
 
-    let ran = mrb.intern_cstr(c"$ran").expect("the name interns");
+    let ran = mrb.intern(b"$ran").expect("the name interns");
     assert!(
         mrb.gv_get::<_, Value>(ran)
             .expect("the global reads")

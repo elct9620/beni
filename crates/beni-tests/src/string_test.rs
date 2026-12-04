@@ -218,7 +218,7 @@ fn intern_names_the_symbol_for_the_receiver_bytes() {
 
     // It equals interning the same name directly — a wrong tag or
     // boxing in the unchecked wrap would diverge here.
-    assert_eq!(sym, mrb.intern_cstr(c"flags").expect("the name interns"));
+    assert_eq!(sym, mrb.intern(b"flags").expect("the name interns"));
 }
 
 #[test]

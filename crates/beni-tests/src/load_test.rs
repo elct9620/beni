@@ -202,7 +202,7 @@ fn dumped(mrb: &Mrb, source: &[u8]) -> Vec<u8> {
 fn read_irep_yields_a_program_that_runs_only_when_called() {
     let mrb = open_mrb();
     let bytes = dumped(&mrb, b"$runs = ($runs || 0) + 1; 6 * 7");
-    let runs = mrb.intern_cstr(c"$runs").expect("the name interns");
+    let runs = mrb.intern(b"$runs").expect("the name interns");
 
     // SAFETY: the blob is this interpreter's own dump.
     let program = unsafe { mrb.read_irep(&bytes) }.expect("the dump must read back");

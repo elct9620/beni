@@ -404,12 +404,18 @@ impl RString {
     /// `mrb_str_intern(mrb, self)` — the typed `Symbol` naming this
     /// string's own bytes, Ruby's `String#intern`, creating the symbol
     /// when it does not yet exist. It interns the receiver's bytes
-    /// directly, as `Mrb::intern_str` does, dispatching nothing; bytes
-    /// too long to be a symbol surface as `Err`. Distinct from
-    /// `ReprValue::to_sym`, which coerces an arbitrary value.
+    /// directly, dispatching nothing; bytes too long to be a symbol
+    /// surface as `Err`. Distinct from `ReprValue::to_sym`, which coerces
+    /// an arbitrary value.
     #[inline]
     pub fn intern(self, mrb: &Mrb) -> Result<crate::Symbol, crate::Error> {
-        mrb.intern_str(self.0).map(crate::Symbol::from)
+        mrb.protect(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame; `self` is
+            // String-tagged by the newtype contract and shares the VM.
+            crate::Symbol::from(crate::Id::from_raw_unchecked(unsafe {
+                sys::mrb_intern_str(mrb.as_ptr(), self.0.as_raw())
+            }))
+        })
     }
 
     /// `mrb_string_cstr(mrb, self)` — the bytes as an owned, NUL-terminated
