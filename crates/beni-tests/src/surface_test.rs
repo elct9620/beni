@@ -392,8 +392,8 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RString::resize;
     let _ = RString::substr;
     let _ = RString::to_c_string;
-    let _ = RString::to_f;
-    let _ = RString::to_i;
+    let _ = RString::to_dbl;
+    let _ = RString::to_integer;
     let _ = RString::to_inum;
     let _ = Symbol::dump;
     let _ = Symbol::name_bytes;

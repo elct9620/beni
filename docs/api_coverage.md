@@ -485,8 +485,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_str_strlen` | macro | ❌ | ❌ |  |
 | `mrb_str_substr` | fn | ✅ | ✅ | `RString::substr` |
 | `mrb_str_to_cstr` | fn | ✅ | ✅ | `RString::to_c_string` — raises on an embedded NUL as `mrb_string_cstr` does; the owned `CString` hides which buffer the C pointer addressed, the one difference between the two |
-| `mrb_str_to_dbl` | fn | ✅ | ✅ | `RString::to_f` — strict float parse (badcheck on); raises ArgumentError on non-float input |
-| `mrb_str_to_integer` | fn | ✅ | ✅ | `RString::to_i` — strict radix parse (badcheck on); raises ArgumentError on non-integer input |
+| `mrb_str_to_dbl` | fn | ✅ | ✅ | `RString::to_dbl` — strict float parse (badcheck on); raises ArgumentError on non-float input |
+| `mrb_str_to_integer` | fn | ✅ | ✅ | `RString::to_integer` — strict radix parse (badcheck on); raises ArgumentError on non-integer input |
 | `mrb_str_to_inum` | macro | ❌ | ✅ | `RString::to_inum` — lenient radix parse (badcheck off); the macro `mrb_str_to_inum(mrb, str, base, badcheck)` is a `#define` alias of `mrb_str_to_integer`, reached here with badcheck off so malformed content reads the leading integer or 0 without raising; only an illegal radix raises ArgumentError |
 | `mrb_string_cstr` | fn | ✅ | ✅ | `RString::to_c_string` |
 | `mrb_string_value_cstr` | fn | ✅ | ❌ |  |
