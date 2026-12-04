@@ -18,6 +18,11 @@ impl Mrb {
     /// 4.1 a new name is a dynamic symbol the symbol sweep frees once Ruby
     /// no longer references it, leaving the `Id` naming nothing; a name a
     /// Rust holder keeps belongs to `intern_static`.
+    ///
+    /// Takes bytes where magnus's `Ruby::intern` takes `&str`: CRuby keys
+    /// a symbol on its bytes and encoding, so magnus fixes UTF-8, while
+    /// mruby keys it on the bytes alone (`find_symbol`,
+    /// `vendor/mruby/src/symbol.c`).
     #[inline]
     pub fn intern(&self, name: &[u8]) -> Result<Id, Error> {
         self.protect(|mrb| {
@@ -66,7 +71,8 @@ impl Mrb {
     /// untouched. mruby reserves id 0 for "not interned", so a zero result
     /// maps to `None`. This is the byte-taking primitive mruby's
     /// `mrb_intern_check_cstr` (NUL-terminated) and `mrb_intern_check_str`
-    /// (an mruby String value) both forward to.
+    /// (an mruby String value) both forward to. Takes bytes where magnus
+    /// takes `&str`, for the reason `Mrb::intern` gives.
     #[inline]
     pub fn check_id(&self, name: &[u8]) -> Option<Id> {
         // mruby raises for a name of `UINT16_MAX` bytes or more
@@ -90,7 +96,8 @@ impl Mrb {
     /// mruby's `mrb_check_intern` boxes `mrb_intern_check`'s: `Some` when
     /// `name`'s bytes are already interned, `None` otherwise. Like
     /// `check_id`, it never creates a symbol, dispatches nothing, and
-    /// never raises.
+    /// never raises. Takes bytes where magnus takes `&str`, for the reason
+    /// `Mrb::intern` gives.
     #[inline]
     pub fn check_symbol(&self, name: &[u8]) -> Option<Symbol> {
         self.check_id(name).map(Symbol::from)

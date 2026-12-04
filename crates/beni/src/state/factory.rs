@@ -22,6 +22,13 @@ impl Mrb {
     ///
     /// `bytes.len()` saturates to `sys::mrb_int::MAX` (the archive's
     /// configured integer width). Real callers stay far below that.
+    ///
+    /// Takes bytes where magnus's `Ruby::str_new` takes `&str`: CRuby fixes
+    /// a string's encoding when it is made, so magnus makes UTF-8 from
+    /// `&str` and binary from bytes, while mruby's embedder API makes
+    /// every string in the build's default encoding and offers no other
+    /// (`mrb_str_new`, `vendor/mruby/src/string.c`), so one byte-taking
+    /// constructor covers both.
     #[inline]
     pub fn str_new(&self, bytes: &[u8]) -> RString {
         let len = crate::value::narrow_len(bytes.len());
