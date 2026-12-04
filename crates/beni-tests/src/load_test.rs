@@ -101,8 +101,8 @@ fn eval_still_runs_source_the_compiler_warns_about() {
 fn structural_failure(mrb: &Mrb, blob: &[u8]) -> String {
     // SAFETY: each blob here fails structural validation, which the
     // read rejects before anything runs.
-    let err =
-        unsafe { mrb.load_irep(blob) }.expect_err("a blob that is not a program must not load");
+    let err = unsafe { mrb.load_irep::<beni::Value>(blob) }
+        .expect_err("a blob that is not a program must not load");
     let Error::Exception(exc) = &err else {
         panic!("a structural failure carries an exception, got {err:?}");
     };
@@ -170,8 +170,8 @@ fn load_irep_hands_back_an_exception_the_program_raised() {
     let bytes = dumped(&mrb, b"raise ArgumentError, 'from the loaded program'");
 
     // SAFETY: the blob is this interpreter's own dump.
-    let err =
-        unsafe { mrb.load_irep(&bytes) }.expect_err("a program that raises must not come back Ok");
+    let err = unsafe { mrb.load_irep::<beni::Value>(&bytes) }
+        .expect_err("a program that raises must not come back Ok");
 
     let Error::Exception(exc) = &err else {
         panic!("a raise carries an exception, got {err:?}");

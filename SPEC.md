@@ -973,47 +973,27 @@ A Range constructs and reads its parts as follows:
 
 ##### Slice Computation
 
-Given a collection length, a Range computes the normalized slice it covers of a
-collection that long. This is the primitive behind slicing a collection by a
-Range, the way Ruby's `Array#[range]` / `String#[range]` resolve a Range index.
-The caller distinguishes three outcomes:
-
-| Outcome | When | Carries |
-|---|---|---|
-| in-range | — | a begin offset and a selected length, both non-negative |
-| out-of-range | the begin offset falls before the collection start | no offsets |
-| mismatch | the receiver is not a Range | no offsets |
-
-The begin offset and selected length are meaningful only on the in-range
-outcome. Bounds resolve as follows:
+Given a collection length, a Range computes the begin offset and selected
+length it covers of a collection that long, mirroring `magnus`'s
+`Range::beg_len`. This is the primitive behind slicing a collection by a Range,
+the way Ruby's `Array#[range]` resolves a Range index. Both numbers are
+non-negative, and bounds resolve as follows:
 
 | Bound | Treatment |
 |---|---|
 | negative begin or end | counts back from the collection length |
 | missing begin or end | stands in for the collection's first or last index |
 | end before the begin | selects a length of zero |
-
-A truncation flag governs the over-long range:
-
-| Flag | Over-long range |
-|---|---|
-| set | a begin offset past the collection length is also out-of-range; an end past the length is clamped to it |
-| clear | the end is taken as given; a slice running past the collection length is reported in-range with whatever length the bounds yield |
+| begin or end past the collection length | taken as given |
 
 ##### Slice Errors
 
-The computation runs no user Ruby and does not dispatch. The three outcomes are
-returns, not errors:
+The computation does not dispatch until it fails. Every failure is an `Err`:
 
-| Case | Result |
+| Case | `Err` carries |
 |---|---|
-| a present (non-missing) bound neither an integer nor integer-convertible | an `Err` carrying a `TypeError` — the same `TypeError` mruby's implicit integer coercion raises |
-| any other input | one of the three outcomes |
-
-magnus exposes the same primitive as its `Range::beg_len`, which collapses
-out-of-range and mismatch into one `Err` because CRuby's own primitive raises on
-both. mruby returns the three-way outcome instead, and the typed surface
-preserves all three.
+| a present (non-missing) bound neither an integer nor integer-convertible | the `TypeError` mruby's implicit integer coercion raises |
+| the begin offset falls before the collection start | a `RangeError` reading `<range> out of range`, the Range rendered through its `to_s`, as mruby's `Array#[]=` words it |
 
 #### Errors and the raise/return contract
 
@@ -1062,7 +1042,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Reads a named variable that raises on absence: a class-variable read, walking the ancestry | the name resolves to no class variable | `Result` |
 | Converts or computes without dispatching: a `TryConvert` conversion; an instance-variable read, a Range begin / end read, an array element or hash value read or removed, a global-variable read, or the result of a method call, block call, or fiber resume, converted to a requested type; an Integer read out as a Rust integer, a `Fixnum` read into `i64` or `i128` aside; a Float to the Integer it truncates; an arithmetic (add / subtract / multiply) of two numeric values | a `TryConvert` mismatch, as its rule names; an Integer read out beyond its Rust target's range (`RangeError`); either arithmetic operand is non-numeric (`TypeError`); an infinite / NaN float converts to integer (`RangeError`); an integer arithmetic exceeds the configured integer width against an archive other than a bigint archive (`RangeError`) | `Result` |
 | Interns a name, creating its symbol: a C-string, byte-slice, String-value, or static-buffer intern; a string interning its own bytes | the name is `UINT16_MAX` bytes or longer (`ArgumentError`); from mruby 4.1, a new dynamic symbol a sweep leaves no room for (`RuntimeError`) | `Result` |
-| Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a strict parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's normalized slice of a collection length; reading an instance-variable holder's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the bytes are not a valid integer in the radix; a parsed integer is beyond the configured integer width of an archive without bigint; the bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice that does not raise returns its three-way outcome: in-range with begin offset and length, out-of-range, or a non-Range mismatch |
+| Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a strict parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's slice of a collection length; reading an instance-variable holder's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the bytes are not a valid integer in the radix; a parsed integer is beyond the configured integer width of an archive without bigint; the bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`), or its begin falls before the collection start (`RangeError`, whose message renders the Range through its `to_s`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice answers its begin offset and selected length |
 | Builds to a caller's length: a string copy, C-string, capacity, or concatenation; an array or hash capacity; an array from a slice; keys / values; a `TryIntoValue` conversion, and each operation taking one | a length past its limit, or a hash capacity past mruby's table (`ArgumentError`) | `Result` |
 | Allocates an instance without dispatching: a class's bare allocation | the class is a singleton class, its default allocator is undefined, or its instances are of an immediate or C-pointer type (`TypeError`) | `Result` |
 | Marks a class so its instances carry Rust data; prepares a `TypedData` type's carrier classes in an interpreter | the class's instances are neither plain objects nor data carriers: a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number (`TypeError`); preparing also when a class path resolves to no class, or to a value that is not a class | `Result` |
@@ -1228,7 +1208,7 @@ These operations call, render, copy, or freeze a value:
 
 Dispatch can also pass an explicit block — a typed `Proc` the method yields to — alongside the argument list. The plain dispatch is the no-block call; a caller wanting no block uses it rather than passing a nil block.
 
-A raise inside `inspect` yields an empty string, and a render answered as a Rust string replaces each byte sequence that is not UTF-8 with U+FFFD. Default render gives `#<ClassName>` for an immediate and `#<ClassName:0x...>` for a heap object. It builds from the class name without dispatching the value's own `to_s`.
+A raise inside `inspect` yields the default render instead, as `magnus`'s `inspect` falls back to it, and a render answered as a Rust string replaces each byte sequence that is not UTF-8 with U+FFFD. Default render gives `#<ClassName>` for an immediate and `#<ClassName:0x...>` for a heap object. It builds from the class name without dispatching the value's own `to_s`.
 
 A `dup` copy is unfrozen and carries no singleton class; an immediate returns itself. The frozen check is a precondition guard, and an immediate counts as frozen.
 
@@ -2173,13 +2153,13 @@ A precompiled bytecode blob is a byte slice carrying its own length, in the form
 | Operation | Answer |
 |---|---|
 | read | the program as a typed `Proc`, not yet run |
-| load | the program's result value, after running it at the interpreter's top level |
+| load | the program's result, after running it at the interpreter's top level, converted through `TryConvert` into the type the caller names |
 
 A program read from a blob is invoked through `Proc::call`, and invoking it runs it at the interpreter's top level, as a compiled program does.
 
 ##### Bytecode failures
 
-Both operations fail the same way on a blob they cannot read, and only a load runs a program that can raise.
+Both operations fail the same way on a blob they cannot read, and only a load runs a program that can raise. A load's result the target rejects surfaces that conversion's `Err`.
 
 | Outcome | Answer |
 |---|---|
@@ -2215,7 +2195,7 @@ The `compiler` capability feature carries everything in this section. Both opera
 
 | Operation | Success |
 |---|---|
-| compile and run | `Ok` with the program's result value |
+| compile and run | `Ok` with the program's result, converted through `TryConvert` into the type the caller names |
 | compile without running | the compiled program as a typed `Proc` |
 
 ##### Compile contexts
@@ -2241,6 +2221,7 @@ The source is a byte slice carrying its own length, so it needs no terminating N
 | from mruby 4.1, no dynamic symbol slot for a name the program carries | the exception |
 | codegen failure | the exception |
 | raise while the program runs | the exception |
+| a load's result the target type rejects | that conversion's error |
 
 Every failure that carries the exception clears the pending exception from the handle as it crosses out. Only the exception carries a backtrace. The two operations differ in what they produce and in nothing else, the warnings the context answers included. Whether an operation stops before running is settled per operation and is never a state the context keeps. No load's meaning depends on what an earlier call left behind.
 

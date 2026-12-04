@@ -77,7 +77,7 @@ fn bytecode_dumped_without_its_lines_has_no_place_and_no_locals() {
     });
 
     // SAFETY: the bytes are the dump this interpreter just produced.
-    unsafe { mrb.load_irep(&bytes) }.expect("the bytecode runs");
+    unsafe { mrb.load_irep::<beni::Value>(&bytes) }.expect("the bytecode runs");
 
     let seen = seen.lock().unwrap();
     assert!(!seen.is_empty(), "the hook runs");

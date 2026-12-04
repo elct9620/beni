@@ -134,7 +134,7 @@ pub use numeric::NumericValue;
 pub use object::Object;
 pub use parse::ParseMessage;
 pub use proc::{DumpOptions, Proc};
-pub use range::{Range, RangeBegLen};
+pub use range::Range;
 pub use string::RString;
 pub use symbol::{ConstId, CvarId, GvarId, Id, IntoId, IvarId, Symbol};
 #[cfg(mrb_bigint)]

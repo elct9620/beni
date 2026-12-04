@@ -87,7 +87,9 @@ fn backtrace_reads_the_frames_a_raise_under_a_context_carries() {
     cxt.filename(c"backtrace_test.rb");
 
     let err = cxt
-        .load_nstring(b"def outer\n  inner\nend\ndef inner\n  raise 'deep'\nend\nouter\n")
+        .load_nstring::<beni::Value>(
+            b"def outer\n  inner\nend\ndef inner\n  raise 'deep'\nend\nouter\n",
+        )
         .expect_err("the raise must surface as Err");
 
     let frames = err.backtrace(&mrb);
@@ -111,7 +113,7 @@ fn backtrace_answers_empty_for_an_error_carrying_no_exception() {
     cxt.filename(c"backtrace_test.rb");
 
     let syntax = cxt
-        .load_nstring(b"end")
+        .load_nstring::<beni::Value>(b"end")
         .expect_err("source that does not parse must surface as Err");
     assert!(
         syntax.backtrace(&mrb).is_empty(),
@@ -168,7 +170,7 @@ fn a_context_load_error_keeps_its_frames_through_a_collection() {
     cxt.filename(c"collected.rb");
 
     let err = cxt
-        .load_nstring(b"raise 'boom'")
+        .load_nstring::<beni::Value>(b"raise 'boom'")
         .expect_err("a raising script must come back Err");
 
     assert_exception_survives_a_collection(&mrb, &err);
@@ -196,8 +198,8 @@ fn a_bytecode_load_error_keeps_its_exception_through_a_collection() {
         .expect("a Proc compiled from source must dump");
 
     // SAFETY: the blob is this interpreter's own dump.
-    let err =
-        unsafe { mrb.load_irep(&bytes) }.expect_err("a program that raises must not come back Ok");
+    let err = unsafe { mrb.load_irep::<beni::Value>(&bytes) }
+        .expect_err("a program that raises must not come back Ok");
 
     assert_exception_survives_a_collection(&mrb, &err);
     assert!(err.message(&mrb).contains("boom"));

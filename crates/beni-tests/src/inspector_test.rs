@@ -147,7 +147,7 @@ fn a_file_name_read_stays_as_read_after_the_next() {
     Ccontext::new(&mrb)
         .expect("allocating the compile context must succeed")
         .filename(c"ab")
-        .load_nstring(b"def first_file\n  caller_paths\nend\n")
+        .load_nstring::<beni::Value>(b"def first_file\n  caller_paths\nend\n")
         .expect("the definition runs");
     let read = Ccontext::new(&mrb)
         .expect("allocating the compile context must succeed")
@@ -251,7 +251,9 @@ fn blocks_compiled_from_different_files_answer_different_code_identities() {
         Ccontext::new(&mrb)
             .expect("allocating the compile context must succeed")
             .filename(file)
-            .load_nstring(format!("{global} = proc {{ record_code_keys }}\n").as_bytes())
+            .load_nstring::<beni::Value>(
+                format!("{global} = proc {{ record_code_keys }}\n").as_bytes(),
+            )
             .expect("the block is made");
     }
 

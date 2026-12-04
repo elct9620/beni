@@ -311,57 +311,36 @@ pub trait ReprValue: private::ReprValue {
         unsafe { crate::sys::owned_str(ptr) }.unwrap_or_default()
     }
 
-    /// Coerce to a Rust `String` by calling `Object#to_s` and copying
-    /// the bytes by length. `String#to_s` is idempotent on mruby
-    /// Strings, so the redundant call is cheap and keeps a single
-    /// conversion entry point.
+    /// The value rendered through `to_r_string` — its `to_s` — and
+    /// copied out as an owned Rust `String`, as magnus's `Display`
+    /// renders a value. Where that coercion raises, the `any_to_s` render
+    /// stands in, so the render never fails.
     ///
     /// Bytes are read by length, so an embedded NUL survives. Each byte
-    /// sequence that is not UTF-8 reads as U+FFFD, as magnus's `Display`
-    /// renders it.
-    ///
-    /// ## Exception handling
-    ///
-    /// If `.to_s` raises (a user object overrides it with `raise`) or
-    /// returns a non-String, the failure is **swallowed**: an empty
-    /// `String` is returned. The dispatch runs through `funcall`, whose
-    /// `protect` frame catches the raise into `Err` and leaves no pending
-    /// `mrb->exc` to corrupt subsequent mruby calls in the same C bridge.
+    /// sequence that is not UTF-8 reads as U+FFFD.
     #[inline]
     fn to_string(self, mrb: &Mrb) -> String {
-        let Ok(s_val) = self.funcall::<_, _, Value>(mrb, c"to_s", ()) else {
-            return String::new();
-        };
-        s_val.string_lossy(mrb)
+        self.to_r_string(mrb)
+            .unwrap_or_else(|_| self.any_to_s(mrb))
+            .as_value()
+            .string_lossy(mrb)
     }
 
     /// `mrb_inspect(mrb, self)` — the value's debug string, Ruby's
-    /// `inspect`, copied out as an owned Rust `String`. The inspect
-    /// counterpart to `to_string`'s `to_s` render path, and infallible
-    /// the same way.
-    ///
-    /// ## Exception handling
-    ///
-    /// `mrb_inspect` dispatches the receiver's `inspect` (falling back to
-    /// `to_s` when that does not return a String), so a user-defined
-    /// `inspect` that raises is **swallowed**: an empty `String` is
-    /// returned. The dispatch runs under exception protection, whose frame
-    /// catches the raise into `Err` and leaves no pending `mrb->exc` to
-    /// corrupt later mruby calls in the same C bridge. Each byte sequence
+    /// `inspect`, copied out as an owned Rust `String`. Mirrors magnus's
+    /// `inspect`: where the value's `inspect` raises, the `any_to_s`
+    /// render stands in, so the render never fails. Each byte sequence
     /// that is not UTF-8 reads as U+FFFD.
     #[inline]
     fn inspect(self, mrb: &Mrb) -> String {
-        let Ok(s_val) = mrb.protect(|mrb| {
+        mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // originates from the same VM. `mrb_inspect` dispatches
             // `inspect` and may raise — caught by `protect` into `Err`.
             Value::from_raw_unchecked(unsafe { sys::mrb_inspect(mrb.as_ptr(), self.as_value().0) })
-        }) else {
-            return String::new();
-        };
-        // `mrb_inspect` returns a String on success; read it by tag the
-        // same way `to_string` does.
-        s_val.string_lossy(mrb)
+        })
+        .unwrap_or_else(|_| self.any_to_s(mrb).as_value())
+        .string_lossy(mrb)
     }
 
     /// `mrb_any_to_s(mrb, self)` — the value's default `to_s` render as a

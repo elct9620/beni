@@ -89,7 +89,7 @@ fn keyed_operations_surface_a_raising_key_as_err() {
     // that raises in both drives every keyed operation through the
     // dispatch protect must catch rather than long-jump. A seeded
     // entry forces the comparison to run even on a small hash.
-    let key = cxt.load_nstring(
+    let key = cxt.load_nstring::<beni::Value>(
         b"class BeniBoomKey; def hash; raise 'no'; end; def eql?(o); raise 'no'; end; end; BeniBoomKey.new",
     ).expect("the test source must compile and run");
     assert!(
@@ -500,7 +500,7 @@ impl beni::TryConvert for DeletingOnConvert {
         let mut cxt =
             beni::Ccontext::new(mrb).expect("allocating the compile context must succeed");
         cxt.filename(c"deleting_on_convert.rb");
-        cxt.load_nstring(b"$beni_walked.delete('c')")
+        cxt.load_nstring::<beni::Value>(b"$beni_walked.delete('c')")
             .expect("the delete runs");
         i32::try_convert(val, mrb)?;
         Ok(Self)

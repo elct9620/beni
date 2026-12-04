@@ -89,8 +89,9 @@ impl<'mrb> Ccontext<'mrb> {
         self
     }
 
-    /// Compile and evaluate `source` under this context, yielding the
-    /// program's result value. `source` is raw bytes (ptr + len), not
+    /// Compile and evaluate `source` under this context, converting the
+    /// program's result through `TryConvert` into the type the caller
+    /// names, as `Mrb::eval` does. `source` is raw bytes (ptr + len), not
     /// NUL-terminated.
     ///
     /// Source that does not parse comes back `Err(Error::Syntax)`
@@ -98,8 +99,9 @@ impl<'mrb> Ccontext<'mrb> {
     /// long to be a symbol, a codegen failure, or a raise while the
     /// program runs comes back `Err(Error::Exception)` with the pending
     /// exception cleared from the handle. Only the exception answers a
-    /// backtrace — a program that never compiled never ran.
-    pub fn load_nstring(&self, source: &[u8]) -> Result<Value, Error> {
+    /// backtrace — a program that never compiled never ran. A result `T`
+    /// rejects comes back as that conversion's `Err`.
+    pub fn load_nstring<T: crate::TryConvert>(&self, source: &[u8]) -> Result<T, Error> {
         let parser = self.parse(source)?;
         let raw = self.raw;
         // Inside a running VM the program's raise long-jumps to the
@@ -114,6 +116,7 @@ impl<'mrb> Ccontext<'mrb> {
                 Value::from_raw_unchecked(unsafe { sys::mrb_load_exec(mrb.as_ptr(), parser, raw) })
             })
             .and_then(|value| self.mrb.outcome(value))
+            .and_then(|value| T::try_convert(value, self.mrb))
     }
 
     /// Compile `source` under this context without running it, yielding

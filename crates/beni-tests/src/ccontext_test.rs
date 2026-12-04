@@ -22,7 +22,7 @@ fn load_nstring_surfaces_a_raise_as_an_exception_error() {
     cxt.filename(c"ccontext_test.rb");
 
     let err = cxt
-        .load_nstring(b"raise 'kaboom'")
+        .load_nstring::<beni::Value>(b"raise 'kaboom'")
         .expect_err("a raise must surface as Err");
 
     match err {
@@ -46,7 +46,7 @@ fn load_nstring_surfaces_a_parse_failure_with_its_location() {
 
     // The `end` on line 3 closes nothing.
     let err = cxt
-        .load_nstring(b"a = 1\nb = 2\nend\n")
+        .load_nstring::<beni::Value>(b"a = 1\nb = 2\nend\n")
         .expect_err("source that does not parse must surface as Err");
 
     match err {
@@ -72,10 +72,10 @@ fn a_parse_failure_and_a_raise_are_distinguishable_without_reading_a_message() {
     cxt.filename(c"ccontext_test.rb");
 
     let unparsable = cxt
-        .load_nstring(b"def")
+        .load_nstring::<beni::Value>(b"def")
         .expect_err("source that does not parse must surface as Err");
     let raised = cxt
-        .load_nstring(b"raise 'kaboom'")
+        .load_nstring::<beni::Value>(b"raise 'kaboom'")
         .expect_err("a raise must surface as Err");
 
     assert!(matches!(unparsable, Error::Syntax(_)));
@@ -92,7 +92,7 @@ fn one_context_carries_top_level_locals_across_loads() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
-    cxt.load_nstring(b"carried = 7")
+    cxt.load_nstring::<beni::Value>(b"carried = 7")
         .expect("the assignment must compile and run");
     let got = cxt
         .load_nstring(b"carried * 6")
@@ -107,7 +107,7 @@ fn a_context_survives_a_parse_failure_and_keeps_loading() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
-    cxt.load_nstring(b"end")
+    cxt.load_nstring::<beni::Value>(b"end")
         .expect_err("source that does not parse must surface as Err");
     let got = cxt
         .load_nstring(b"1 + 1")
@@ -153,11 +153,11 @@ fn warnings_answer_empty_before_a_load_and_after_a_clean_one() {
 
     assert!(cxt.warnings().is_empty(), "a context that has run no load");
 
-    cxt.load_nstring(AMBIGUOUS_ARGUMENT)
+    cxt.load_nstring::<beni::Value>(AMBIGUOUS_ARGUMENT)
         .expect("the warning source must still run");
     assert_eq!(cxt.warnings().len(), 1);
 
-    cxt.load_nstring(b"Object.new")
+    cxt.load_nstring::<beni::Value>(b"Object.new")
         .expect("clean source must run");
     assert!(
         cxt.warnings().is_empty(),
@@ -286,7 +286,8 @@ fn a_compiled_program_starts_without_the_contexts_top_level_locals() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
-    cxt.load_nstring(b"x = 5").expect("the local must be set");
+    cxt.load_nstring::<beni::Value>(b"x = 5")
+        .expect("the local must be set");
     let seen_by_a_load = cxt
         .load_nstring(b"x")
         .expect("a load through the same context sees the local");
@@ -307,7 +308,7 @@ fn a_compiled_program_starts_without_the_contexts_top_level_locals() {
 fn load_nstring_inside(mrb: &Mrb, _self: Value) -> Value {
     let mut cxt = Ccontext::new(mrb).expect("allocating the context must succeed");
     cxt.filename(c"nested.rb");
-    match cxt.load_nstring(b"raise 'from the nested context'") {
+    match cxt.load_nstring::<beni::Value>(b"raise 'from the nested context'") {
         Err(Error::Exception(exc)) => exc,
         _ => beni::value::qnil().as_value(),
     }
@@ -346,10 +347,10 @@ fn a_filename_too_long_to_be_a_symbol_fails_each_load_with_argument_error() {
     cxt.filename(&name);
 
     let attempts: [(&str, Option<Error>); 3] = [
-        ("a load", cxt.load_nstring(b"1 + 1").err()),
+        ("a load", cxt.load_nstring::<beni::Value>(b"1 + 1").err()),
         (
             "a load of source that does not parse",
-            cxt.load_nstring(b"1 +").err(),
+            cxt.load_nstring::<beni::Value>(b"1 +").err(),
         ),
         ("a compile", cxt.compile(b"1 + 1").err()),
     ];
@@ -368,12 +369,12 @@ fn a_filename_too_long_to_be_a_symbol_fails_each_load_with_argument_error() {
 fn a_load_failing_on_a_raise_answers_no_warnings_of_the_load_before() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
-    cxt.load_nstring(AMBIGUOUS_ARGUMENT)
+    cxt.load_nstring::<beni::Value>(AMBIGUOUS_ARGUMENT)
         .expect("the warning source must still run");
     assert_eq!(cxt.warnings().len(), 1);
 
     cxt.filename(&filename_of(u16::MAX as usize));
-    cxt.load_nstring(AMBIGUOUS_ARGUMENT)
+    cxt.load_nstring::<beni::Value>(AMBIGUOUS_ARGUMENT)
         .expect_err("a filename too long to be a symbol fails the load");
 
     assert!(
@@ -400,7 +401,7 @@ fn a_filename_one_byte_short_of_the_limit_loads() {
 /// The backtrace of the exception a load under `cxt` raises.
 fn raised_backtrace(mrb: &Mrb, cxt: &Ccontext<'_>) -> Vec<String> {
     match cxt
-        .load_nstring(b"raise 'stop'")
+        .load_nstring::<beni::Value>(b"raise 'stop'")
         .expect_err("the raise surfaces")
     {
         Error::Exception(exc) => Error::Exception(exc).backtrace(mrb),
@@ -413,7 +414,7 @@ fn a_context_with_no_filename_stamps_the_releases_default_and_keeps_its_warnings
     let mrb = open_mrb();
     let cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
 
-    cxt.load_nstring(AMBIGUOUS_ARGUMENT)
+    cxt.load_nstring::<beni::Value>(AMBIGUOUS_ARGUMENT)
         .expect("a warning must not change the load's outcome");
     assert_eq!(cxt.warnings().len(), 1, "the context answers the warning");
 

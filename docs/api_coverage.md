@@ -431,7 +431,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 |--------|------|:---:|:-----:|------|
 | `mrb_gc_free_range` | macro | ❌ | 🚫 | conditional: `MRB_RANGE_EMBED` — beni's ABI names no boxing mode, and mruby then defaults to `MRB_WORD_BOXING` (`MRB_WORD_BOXING`, `vendor/mruby/include/mrbconf.h`), which embeds a Range's bounds and expands the macro to `((void)0)` (`mrb_gc_free_range`, `vendor/mruby/include/mruby/range.h`) |
 | `mrb_range_beg` | macro | ✅ | ✅ | `Range::beg` |
-| `mrb_range_beg_len` | fn | ✅ | ✅ | `Range::beg_len` — the normalized slice a Range covers of a collection of a given length (Ruby's `Array#[range]` / `String#[range]`); returns the three-way `RangeBegLen` outcome (in-range, out-of-range, non-Range mismatch), raising TypeError on a non-integer bound, caught by exception protection into `Err` |
+| `mrb_range_beg_len` | fn | ✅ | ✅ | `Range::beg_len` — the begin offset and length a Range covers of a collection; a begin before the start is a `RangeError` |
 | `mrb_range_end` | macro | ✅ | ✅ | `Range::end` |
 | `mrb_range_excl_p` | macro | ✅ | ✅ | `Range::excl` |
 | `mrb_range_new` | fn | ✅ | ✅ | `Mrb::range_new` |

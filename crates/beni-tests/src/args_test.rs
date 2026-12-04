@@ -242,7 +242,7 @@ fn a_call_the_single_argument_read_does_not_fit_leaves_the_body_through_its_own_
 fn args_survive_reentry(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<Value, Error> {
     let mut cxt = beni::Ccontext::new(mrb).expect("compile context");
     cxt.filename(c"reentry_probe.rb");
-    cxt.load_nstring(
+    cxt.load_nstring::<beni::Value>(
         b"def __probe_deep(n); return 0 if n <= 0; Array.new(16){ 'y' * 40 }; __probe_deep(n - 1); end; __probe_deep(400)",
     )
     .expect("the test source must compile and run");

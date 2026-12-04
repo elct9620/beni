@@ -58,7 +58,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::range_new::<Value, Value>;
     let _ = beni::Id::name;
     let _ = Mrb::read_irep;
-    let _ = Mrb::load_irep;
+    let _ = Mrb::load_irep::<Value>;
     let _ = scan_args::scan_args::<(), (), (), (), (), ()>;
     let _ = scan_args::get_kwargs::<&str, (), (), ()>;
     let _ = beni::value::qnil;
@@ -486,7 +486,7 @@ fn raw_layer_helpers_are_reachable_from_outside() {
 fn compiler_surface_is_reachable_from_outside() {
     let _ = Ccontext::new;
     let _ = Ccontext::filename;
-    let _ = Ccontext::load_nstring;
+    let _ = Ccontext::load_nstring::<Value>;
     let _ = Ccontext::compile;
     let _ = Ccontext::warnings;
     let _ = Mrb::eval::<Value>;

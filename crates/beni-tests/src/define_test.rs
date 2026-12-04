@@ -229,7 +229,7 @@ fn define_error_yields_an_exception_class_ruby_code_rescues() {
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"define_error_test.rb");
     let got = cxt
-        .load_nstring(
+        .load_nstring::<beni::Value>(
             b"begin; beni_raise; rescue StandardError => e; \"#{e.class}:#{e.message}\"; end",
         )
         .expect("the test source must compile and run");

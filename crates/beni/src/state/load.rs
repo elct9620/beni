@@ -37,7 +37,7 @@ impl Mrb {
             // diagnostic.
             return Err(crate::Error::Syntax(crate::ParseMessage::unrecorded()));
         };
-        T::try_convert(cxt.load_nstring(source.as_bytes())?, self)
+        cxt.load_nstring(source.as_bytes())
     }
 
     /// Read a precompiled bytecode blob as a program without running
@@ -98,12 +98,14 @@ impl Mrb {
     }
 
     /// Read a precompiled bytecode blob and run it at the interpreter's
-    /// top level, yielding the program's result value.
+    /// top level, converting the program's result through `TryConvert`
+    /// into the type the caller names, as `Mrb::eval` does.
     ///
     /// A blob mruby cannot read fails as `read_irep` reports it, and
     /// nothing runs; an exception the program raises while it runs comes
     /// back `Err(Error::Exception)` carrying that exception with the
-    /// pending exception cleared from the handle.
+    /// pending exception cleared from the handle. A result `T` rejects
+    /// comes back as that conversion's `Err`.
     ///
     /// The result is a value like any other, so carrying it past the
     /// arena scope that produced it needs a `BoxValue`.
@@ -111,7 +113,7 @@ impl Mrb {
     /// # Safety
     ///
     /// The blob carries the same obligation `read_irep` states.
-    pub unsafe fn load_irep(&self, bytes: &[u8]) -> Result<Value, Error> {
+    pub unsafe fn load_irep<T: crate::TryConvert>(&self, bytes: &[u8]) -> Result<T, Error> {
         // SAFETY: the caller upholds the blob's obligation.
         let program = unsafe { self.read_irep(bytes)? };
         // SAFETY: `program` is a Proc, whose object header
@@ -126,6 +128,7 @@ impl Mrb {
             Value::from_raw_unchecked(unsafe { sys::mrb_top_run(mrb.as_ptr(), proc_, top_self, 0) })
         })
         .and_then(|value| self.outcome(value))
+        .and_then(|value| T::try_convert(value, self))
     }
 
     /// Point a program's Proc at `Object`, as mruby's source loader

@@ -12,29 +12,6 @@
 use crate::{sys::AsRawValue, Error, Mrb, TryConvert, Value};
 use beni_sys as sys;
 
-/// The three-way outcome of `Range::beg_len` — the normalized slice a
-/// `Range` covers of a collection of a given length, mruby's
-/// `mrb_range_beg_len`. `Out` and `TypeMismatch` are kept distinct (not
-/// collapsed into one absence) so a caller can tell an out-of-range
-/// Range from a non-Range receiver.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum RangeBegLen {
-    /// The Range maps onto the collection: `beg` is the normalized
-    /// begin offset (negative bounds counted back from the length) and
-    /// `len` is the selected length.
-    Ok {
-        /// Normalized begin offset into the collection.
-        beg: usize,
-        /// Selected length from `beg`.
-        len: usize,
-    },
-    /// The begin offset falls outside the collection (before its start,
-    /// or — when truncating — past its end). Carries no offsets.
-    Out,
-    /// The receiver is not a Range. Carries no offsets.
-    TypeMismatch,
-}
-
 /// Typed handle on an mruby `Range`. `#[repr(transparent)]` over
 /// `Value` so the C ABI is preserved.
 ///
@@ -104,44 +81,46 @@ impl Range {
         unsafe { sys::mrb_range_excl_p_func(mrb.as_ptr(), self.0.as_raw()) }
     }
 
-    /// `mrb_range_beg_len(mrb, self, &beg, &len, len, trunc)` — the
-    /// normalized slice this Range covers of a collection `len` long, the
-    /// primitive behind slicing a collection by a Range (Ruby's
-    /// `Array#[range]` / `String#[range]`). Negative or missing bounds are
-    /// resolved against `len`; `trunc` treats a begin past the length as
-    /// out-of-range and clamps an over-long end to the length.
+    /// `mrb_range_beg_len(mrb, self, &beg, &len, length, FALSE)` — the
+    /// begin offset and selected length this Range covers of a collection
+    /// `length` long, as Ruby's `Array#[range]` resolves a Range index.
+    /// Negative bounds count back from `length`, a missing begin or end
+    /// stands in for the first or last index, and an end past `length`
+    /// is taken as given. Mirrors magnus's `Range::beg_len`.
     ///
-    /// Returns the three-way `RangeBegLen` outcome — in-range, out-of-range,
-    /// or non-Range mismatch — kept distinct so the caller can tell them
-    /// apart. It dispatches nothing, but coercing a non-integer bound raises
-    /// `TypeError`; the call runs under exception protection, so that surfaces as
-    /// `Err` rather than long-jumping. Mirrors magnus's `Range::beg_len`,
-    /// which collapses the two non-`Ok` outcomes into one `Err`.
+    /// A begin before the collection start answers the `RangeError`
+    /// "`<range>` out of range" mruby raises for it (`mrb_ary_aset`,
+    /// `vendor/mruby/src/array.c`), and a bound neither an integer nor
+    /// integer-convertible answers the `TypeError` its coercion raises.
+    ///
+    /// ```
+    /// # let mrb = beni::Mrb::open().unwrap();
+    /// let range: beni::Range = mrb.eval("-3..-1").unwrap();
+    /// assert_eq!(range.beg_len(&mrb, 10).unwrap(), (7, 3));
+    /// ```
     #[inline]
-    pub fn beg_len(self, mrb: &Mrb, len: usize, trunc: bool) -> Result<RangeBegLen, Error> {
+    pub fn beg_len(self, mrb: &Mrb, length: usize) -> Result<(usize, usize), Error> {
         use core::cell::Cell;
 
         // The outcome and out-params live on this frame so the protected
         // closure only borrows them (all `Copy`); the raise long-jump,
         // which does not run Rust drops, leaves them owned here.
-        let outcome: Cell<sys::mrb_range_beg_len> = Cell::new(sys::MRB_RANGE_TYPE_MISMATCH);
+        let outcome: Cell<sys::mrb_range_beg_len> = Cell::new(sys::MRB_RANGE_OUT);
         let begp: Cell<sys::mrb_int> = Cell::new(0);
         let lenp: Cell<sys::mrb_int> = Cell::new(0);
 
         // A length wider than the configured integer width names no
-        // reachable extent; saturate it up so the clamp sees "as large
-        // as representable" rather than a wrapped value landing on a
-        // wrong span.
-        let len = crate::value::narrow_len(len);
+        // reachable extent; saturate it up so the bounds resolve against
+        // "as large as representable" rather than a wrapped value.
+        let len = crate::value::narrow_len(length);
 
         mrb.protect_unit(|mrb| {
             let mut beg: sys::mrb_int = 0;
             let mut sel: sys::mrb_int = 0;
-            // SAFETY: `self` is Range-tagged by the newtype contract (a
-            // non-Range receiver returns `MRB_RANGE_TYPE_MISMATCH` without
-            // a field read); `mrb` is alive inside the protect frame.
+            // SAFETY: `self` is an initialized Range by the newtype
+            // contract; `mrb` is alive inside the protect frame.
             // `mrb_range_beg_len` writes `beg`/`sel` only on
-            // `MRB_RANGE_OK`. A non-integer bound raises `TypeError`,
+            // `MRB_RANGE_OK`, and a non-integer bound raises `TypeError`,
             // caught by `protect` into `Err`.
             outcome.set(unsafe {
                 sys::mrb_range_beg_len(
@@ -150,23 +129,34 @@ impl Range {
                     &mut beg,
                     &mut sel,
                     len,
-                    trunc,
+                    false,
                 )
             });
             begp.set(beg);
             lenp.set(sel);
         })?;
 
-        Ok(match outcome.get() {
+        if outcome.get() == sys::MRB_RANGE_OK {
             // mruby normalizes an in-range slice to a non-negative begin
             // and length.
-            sys::MRB_RANGE_OK => RangeBegLen::Ok {
-                beg: begp.get() as usize,
-                len: lenp.get() as usize,
-            },
-            sys::MRB_RANGE_OUT => RangeBegLen::Out,
-            _ => RangeBegLen::TypeMismatch,
-        })
+            return Ok((begp.get() as usize, lenp.get() as usize));
+        }
+        let class = mrb.exc_get(c"RangeError")?;
+        Err(mrb
+            .protect_unit(|mrb| {
+                // SAFETY: `mrb` is alive inside the protect frame and
+                // `%v` reads one `mrb_value`; the raise, and any raise of
+                // the Range's `to_s` it renders, is caught by `protect`.
+                unsafe {
+                    sys::mrb_raisef(
+                        mrb.as_ptr(),
+                        crate::class::private::ClassLike::raw(class),
+                        c"%v out of range".as_ptr(),
+                        self.0.as_raw(),
+                    )
+                }
+            })
+            .expect_err("mrb_raisef always raises"))
     }
 }
 

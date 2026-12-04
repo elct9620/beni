@@ -109,7 +109,7 @@ fn funcall_with_block_yields_to_the_passed_block() {
     // proves the block reached the dispatched method and ran.
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"funcall_block.rb");
-    cxt.load_nstring(b"$seen = []")
+    cxt.load_nstring::<beni::Value>(b"$seen = []")
         .expect("the test source must compile and run");
     let block = Proc::from_value(
         cxt.load_nstring(b"proc { |x| $seen << x * 2 }")
@@ -118,14 +118,14 @@ fn funcall_with_block_yields_to_the_passed_block() {
     .expect("a proc literal carries MRB_TT_PROC");
 
     let receiver = cxt
-        .load_nstring(b"[1, 2, 3]")
+        .load_nstring::<beni::Value>(b"[1, 2, 3]")
         .expect("the test source must compile and run");
     receiver
         .funcall_with_block::<_, _, Value>(&mrb, c"each", (), block)
         .expect("yielding through each must come back Ok");
 
     assert_eq!(
-        cxt.load_nstring(b"$seen")
+        cxt.load_nstring::<beni::Value>(b"$seen")
             .expect("the test source must compile and run")
             .to_string(&mrb),
         "[2, 4, 6]"
@@ -147,7 +147,7 @@ fn funcall_with_block_surfaces_a_raised_exception_as_err() {
     // The block raises while `each` yields to it; the protect frame
     // catches the raise into `Err` rather than long-jumping across FFI.
     let receiver = cxt
-        .load_nstring(b"[1]")
+        .load_nstring::<beni::Value>(b"[1]")
         .expect("the test source must compile and run");
     let err = receiver
         .funcall_with_block::<_, _, Value>(&mrb, c"each", (), block)
@@ -182,13 +182,13 @@ fn handle_downcasts_discriminate_module_range_and_exception() {
     cxt.filename(c"tag_pred_test.rb");
 
     let module = cxt
-        .load_nstring(b"Enumerable")
+        .load_nstring::<beni::Value>(b"Enumerable")
         .expect("the test source must compile and run");
     let range = cxt
-        .load_nstring(b"(1..3)")
+        .load_nstring::<beni::Value>(b"(1..3)")
         .expect("the test source must compile and run");
     let exception = cxt
-        .load_nstring(b"RuntimeError.new('boom')")
+        .load_nstring::<beni::Value>(b"RuntimeError.new('boom')")
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -204,7 +204,7 @@ fn handle_downcasts_discriminate_module_range_and_exception() {
     // A class is not a module: the class and module handles split the
     // class-family tags, and neither claims the other's value.
     let class = cxt
-        .load_nstring(b"String")
+        .load_nstring::<beni::Value>(b"String")
         .expect("the test source must compile and run");
     assert!(class.is::<beni::RClass>());
     assert!(!class.is::<beni::RModule>());
@@ -212,7 +212,7 @@ fn handle_downcasts_discriminate_module_range_and_exception() {
 
     // A singleton class converts into a class handle, never a module's.
     let singleton = cxt
-        .load_nstring(b"'beni'.singleton_class")
+        .load_nstring::<beni::Value>(b"'beni'.singleton_class")
         .expect("the test source must compile and run");
     assert!(singleton.is::<beni::RClass>());
     assert!(!singleton.is::<beni::RModule>());
@@ -234,7 +234,7 @@ fn to_string_reads_a_string_subclass_result() {
     // reads the same way as a plain String. The tag, not the classname,
     // decides — the subclass result converts rather than collapsing to
     // an empty string.
-    let obj = cxt.load_nstring(
+    let obj = cxt.load_nstring::<beni::Value>(
         b"class BeniSubStr < String; end; class BeniHasSubToS; def to_s; BeniSubStr.new('sub'); end; end; BeniHasSubToS.new",
     ).expect("the test source must compile and run");
     assert!(
@@ -261,13 +261,15 @@ fn inspect_renders_the_ruby_debug_string() {
 }
 
 #[test]
-fn inspect_swallows_a_raising_inspect_as_empty() {
+fn inspect_falls_back_to_the_default_render_on_a_raising_inspect() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"inspect_test.rb");
 
     let obj = cxt
-        .load_nstring(b"class BoomInspect; def inspect; raise 'no'; end; end; BoomInspect.new")
+        .load_nstring::<beni::Value>(
+            b"class BoomInspect; def inspect; raise 'no'; end; end; BoomInspect.new",
+        )
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -275,9 +277,9 @@ fn inspect_swallows_a_raising_inspect_as_empty() {
         mrb.pending_exc().to_string(&mrb)
     );
 
-    // A raising user inspect is swallowed into an empty string, and the
+    // A raising user inspect renders the default form instead, and the
     // protect frame leaves no pending exception behind.
-    assert_eq!(obj.inspect(&mrb), String::new());
+    assert!(obj.inspect(&mrb).starts_with("#<BoomInspect:0x"));
     assert!(
         mrb.pending_exc().is_nil(),
         "the swallowed raise must not leave a pending exception"
@@ -294,7 +296,7 @@ fn any_to_s_renders_the_default_object_form() {
     // `#<ClassName:0x...>` form, built from the class name without
     // dispatching the receiver's own to_s.
     let obj = cxt
-        .load_nstring(b"class Plain; end; Plain.new")
+        .load_nstring::<beni::Value>(b"class Plain; end; Plain.new")
         .expect("the test source must compile and run");
     let rendered = obj.any_to_s(&mrb).owned_bytes();
     assert!(
@@ -349,7 +351,7 @@ fn equal_surfaces_a_raising_user_method_as_err() {
     cxt.filename(c"eq_test.rb");
 
     let obj = cxt
-        .load_nstring(b"class Boom; def ==(o); raise 'no'; end; end; Boom.new")
+        .load_nstring::<beni::Value>(b"class Boom; def ==(o); raise 'no'; end; end; Boom.new")
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -370,7 +372,9 @@ fn eql_surfaces_a_raising_user_method_as_err() {
     cxt.filename(c"eql_test.rb");
 
     let obj = cxt
-        .load_nstring(b"class BoomEql; def eql?(o); raise 'no'; end; end; BoomEql.new")
+        .load_nstring::<beni::Value>(
+            b"class BoomEql; def eql?(o); raise 'no'; end; end; BoomEql.new",
+        )
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -421,10 +425,10 @@ fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
     // a custom one can answer with any magnitude. `Wide#<=>` reports
     // "greater" as 2 and "less" as -3 to prove ranking keys on sign.
     let greater = cxt
-        .load_nstring(b"class Wide; def <=>(o); 2; end; end; Wide.new")
+        .load_nstring::<beni::Value>(b"class Wide; def <=>(o); 2; end; end; Wide.new")
         .expect("the test source must compile and run");
     let less = cxt
-        .load_nstring(b"class Narrow; def <=>(o); -3; end; end; Narrow.new")
+        .load_nstring::<beni::Value>(b"class Narrow; def <=>(o); -3; end; end; Narrow.new")
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -447,7 +451,9 @@ fn cmp_surfaces_a_raising_user_method_as_err() {
     cxt.filename(c"cmp_test.rb");
 
     let obj = cxt
-        .load_nstring(b"class BoomCmp; def <=>(o); raise 'no'; end; end; BoomCmp.new")
+        .load_nstring::<beni::Value>(
+            b"class BoomCmp; def <=>(o); raise 'no'; end; end; BoomCmp.new",
+        )
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -468,7 +474,9 @@ fn dup_and_clone_surface_a_raising_initialize_copy_as_err() {
     cxt.filename(c"copy_test.rb");
 
     let obj = cxt
-        .load_nstring(b"class BoomCopy; def initialize_copy(o); raise 'no'; end; end; BoomCopy.new")
+        .load_nstring::<beni::Value>(
+            b"class BoomCopy; def initialize_copy(o); raise 'no'; end; end; BoomCopy.new",
+        )
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -547,7 +555,7 @@ fn to_r_string_renders_an_integer_without_its_to_s() {
     // An Integer renders its decimal digits directly, so an override of
     // `Integer#to_s` never runs.
     let n = cxt
-        .load_nstring(b"class Integer; def to_s; 'overridden'; end; end; 42")
+        .load_nstring::<beni::Value>(b"class Integer; def to_s; 'overridden'; end; end; 42")
         .expect("the test source must compile and run");
     let rendered = n
         .to_r_string(&mrb)
@@ -565,7 +573,7 @@ fn to_r_string_renders_the_default_form_for_a_non_string_to_s() {
     // A `to_s` answering a non-string falls back to the default render
     // rather than raising, so the coercion still answers a String.
     let obj = cxt
-        .load_nstring(b"class IntToS; def to_s; 42; end; end; IntToS.new")
+        .load_nstring::<beni::Value>(b"class IntToS; def to_s; 42; end; end; IntToS.new")
         .expect("the test source must compile and run");
     let rendered = obj
         .to_r_string(&mrb)
@@ -585,12 +593,16 @@ fn to_r_string_surfaces_a_raising_to_s_as_err() {
     cxt.filename(c"to_r_string_test.rb");
 
     let raising = cxt
-        .load_nstring(b"class RaiseToS; def to_s; raise 'no'; end; end; RaiseToS.new")
+        .load_nstring::<beni::Value>(
+            b"class RaiseToS; def to_s; raise 'no'; end; end; RaiseToS.new",
+        )
         .expect("the test source must compile and run");
     assert!(matches!(
         raising.to_r_string(&mrb),
         Err(Error::Exception(_))
     ));
+    // The Rust-string render falls back to the default form instead.
+    assert!(raising.to_string(&mrb).starts_with("#<RaiseToS:0x"));
 }
 
 #[test]
@@ -598,7 +610,7 @@ fn to_r_string_renders_a_symbol_and_a_class_without_their_to_s() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"to_r_string_test.rb");
-    cxt.load_nstring(b"class Symbol; def to_s; 'overridden'; end; end")
+    cxt.load_nstring::<beni::Value>(b"class Symbol; def to_s; 'overridden'; end; end")
         .expect("the test source must compile and run");
 
     // A Symbol renders its name and a class its path directly, so
@@ -611,7 +623,7 @@ fn to_r_string_renders_a_symbol_and_a_class_without_their_to_s() {
         ),
     ] {
         let rendered = cxt
-            .load_nstring(source)
+            .load_nstring::<beni::Value>(source)
             .expect("the test source must compile and run")
             .to_r_string(&mrb)
             .expect("a direct render does not raise")
@@ -629,7 +641,9 @@ fn to_r_string_surfaces_a_raising_inspect_of_a_singleton_class_as_err() {
     // A singleton class renders through the `inspect` of the class it is
     // attached to, so that `inspect` raising is the coercion's `Err`.
     let singleton = cxt
-        .load_nstring(b"class Loud; def self.inspect; raise 'no'; end; end; Loud.singleton_class")
+        .load_nstring::<beni::Value>(
+            b"class Loud; def self.inspect; raise 'no'; end; end; Loud.singleton_class",
+        )
         .expect("the test source must compile and run");
     assert!(matches!(
         singleton.to_r_string(&mrb),
@@ -644,7 +658,7 @@ fn to_r_string_refuses_a_value_without_to_s_as_a_type_error() {
     cxt.filename(c"to_r_string_test.rb");
 
     let bare = cxt
-        .load_nstring(b"BasicObject.new")
+        .load_nstring::<beni::Value>(b"BasicObject.new")
         .expect("the test source must compile and run");
     let Err(Error::Exception(exc)) = bare.to_r_string(&mrb) else {
         panic!("a value without to_s must not coerce");
@@ -1131,7 +1145,7 @@ fn clone_carries_frozen_state_where_dup_drops_it() {
     cxt.filename(c"clone_test.rb");
 
     let frozen = cxt
-        .load_nstring(b"Object.new.freeze")
+        .load_nstring::<beni::Value>(b"Object.new.freeze")
         .expect("the test source must compile and run");
     assert!(mrb.pending_exc().is_nil(), "setup must not raise");
 

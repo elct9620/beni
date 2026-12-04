@@ -303,7 +303,7 @@ fn new_instance_surfaces_a_raising_initialize_as_err() {
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"new_instance_test.rb");
 
-    cxt.load_nstring(b"class BeniBoomInit; def initialize; raise 'no'; end; end")
+    cxt.load_nstring::<beni::Value>(b"class BeniBoomInit; def initialize; raise 'no'; end; end")
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -330,7 +330,7 @@ fn registering_onto_a_frozen_class_surfaces_as_err() {
     // The handle still resolves once the class is frozen, but
     // registering onto it raises FrozenError — caught into Err the
     // same way the other definition rejections are.
-    cxt.load_nstring(b"class BeniFrozenReg; end; BeniFrozenReg.freeze")
+    cxt.load_nstring::<beni::Value>(b"class BeniFrozenReg; end; BeniFrozenReg.freeze")
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -527,7 +527,7 @@ fn module_function_instance_form_is_private() {
 
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"modfn_priv_test.rb");
-    cxt.load_nstring(b"class BeniModUserPriv; include BeniModFnPriv; end")
+    cxt.load_nstring::<beni::Value>(b"class BeniModUserPriv; include BeniModFnPriv; end")
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -539,7 +539,7 @@ fn module_function_instance_form_is_private() {
     // explicit receiver raises NoMethodError — the visibility half of
     // `module_function` the bare-helper call alone cannot prove.
     let err = cxt
-        .load_nstring(b"BeniModUserPriv.new.seven")
+        .load_nstring::<beni::Value>(b"BeniModUserPriv.new.seven")
         .expect_err("explicit-receiver dispatch of the private instance form must raise");
     let message = err.message(&mrb);
     assert!(
@@ -565,7 +565,7 @@ fn const_set_binds_a_constant_readable_from_ruby() {
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"const_test.rb");
     let got = cxt
-        .load_nstring(b"BeniConstHost::ANSWER")
+        .load_nstring::<beni::Value>(b"BeniConstHost::ANSWER")
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),
@@ -738,7 +738,7 @@ fn undef_method_marks_a_method_undefined_on_the_handle() {
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"undef_test.rb");
     let err = cxt
-        .load_nstring(b"BeniUndef.new.answer")
+        .load_nstring::<beni::Value>(b"BeniUndef.new.answer")
         .expect_err("dispatching an undefined method must raise");
     let message = err.message(&mrb);
     assert!(
@@ -854,7 +854,7 @@ fn undef_singleton_method_marks_a_class_method_undefined() {
     // NoMethodError — the singleton-method form of the contract.
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"undef_class_test.rb");
-    cxt.load_nstring(b"BeniUndefClassMethod.class_answer")
+    cxt.load_nstring::<beni::Value>(b"BeniUndefClassMethod.class_answer")
         .expect_err("dispatching an undefined class method must raise");
 
     // Undefining an absent class method surfaces as Err.

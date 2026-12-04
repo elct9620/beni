@@ -2,7 +2,7 @@
 //! staged archive, install the gem, and reach it from Ruby source.
 
 use crate::Doubler;
-use beni::{Ccontext, FromValue, Mrb};
+use beni::{Ccontext, Mrb};
 
 #[test]
 fn a_gem_installed_by_a_consumer_answers_from_ruby() {
@@ -11,9 +11,9 @@ fn a_gem_installed_by_a_consumer_answers_from_ruby() {
 
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"consumer.rb");
-    let got = cxt
+    let got: i32 = cxt
         .load_nstring(b"Doubler.new.call(21)")
         .expect("evaluating the gem surface must compile and run");
 
-    assert_eq!(i32::from_value(got), Some(42));
+    assert_eq!(got, 42);
 }

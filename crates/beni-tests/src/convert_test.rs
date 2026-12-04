@@ -120,7 +120,7 @@ fn container_downcast_includes_subclass_instances() {
     cxt.filename(c"convert_test.rb");
 
     let sub = cxt
-        .load_nstring(b"class MyAry < Array; end; MyAry.new")
+        .load_nstring::<beni::Value>(b"class MyAry < Array; end; MyAry.new")
         .expect("the test source must compile and run");
     assert!(
         mrb.pending_exc().is_nil(),

@@ -460,7 +460,7 @@ fn a_returned_handle_reaches_ruby_as_the_object_it_names() {
         "BeniHandleEcho.new.kernel.equal?(Kernel)",
     ] {
         let got = cxt
-            .load_nstring(probe.as_bytes())
+            .load_nstring::<beni::Value>(probe.as_bytes())
             .expect("the probe must compile and run");
         assert!(
             mrb.pending_exc().is_nil(),

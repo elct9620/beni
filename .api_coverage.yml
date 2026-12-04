@@ -302,7 +302,7 @@ typed:
   mrb_protect_error: sys::protect
   mrb_raise: ExceptionClass::raise
   mrb_range_beg: Range::beg
-  mrb_range_beg_len: "`Range::beg_len` — the normalized slice a Range covers of a collection of a given length (Ruby's `Array#[range]` / `String#[range]`); returns the three-way `RangeBegLen` outcome (in-range, out-of-range, non-Range mismatch), raising TypeError on a non-integer bound, caught by exception protection into `Err`"
+  mrb_range_beg_len: "`Range::beg_len` — the begin offset and length a Range covers of a collection; a begin before the start is a `RangeError`"
   mrb_range_end: Range::end
   mrb_range_excl_p: Range::excl
   mrb_range_new: Mrb::range_new
