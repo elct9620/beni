@@ -137,7 +137,6 @@ typed:
   mrb_fiber_resume: "`Fiber::resume` — carried by the `fiber` capability feature"
   mrb_fiber_alive_p: "`Fiber::is_alive` — carried by the `fiber` capability feature"
   mrb_fiber_yield: "`Mrb::fiber_yield`, the `FiberYield` a registered method returns — carried by the `fiber` capability feature"
-  mrb_check_error: Mrb::clear_exc
   mrb_check_frozen_value: "`ReprValue::check_frozen` — the frozen-state precondition guard, the `mrb_value` form a typed caller can reach"
   mrb_class_defined: "`Mrb::class_defined` with a name key — interns and routes through `mrb_class_defined_id`"
   mrb_class_defined_id: "`Mrb::class_defined` with an `Id` key (the symbol-or-name key) — a total bool predicate, never raises"
@@ -213,6 +212,7 @@ typed:
   mrb_full_gc: "`Mrb::gc_start` — run one complete GC cycle; total (returns nothing, never raises, safe whenever the VM is alive)"
   mrb_funcall_argv: "`ReprValue::funcall` — the symbol-or-name key reaches this dispatch whether the caller holds a name or an already-interned `Id` or `Symbol`"
   mrb_funcall_with_block: "`ReprValue::funcall_with_block` — dispatch passing an explicit typed `Proc` block"
+  mrb_clear_error: Mrb::clear_error
   mrb_gc_add_region: "`Mrb::gc_add_region` — hand the collector a caller-owned buffer to carve into heap pages, answering the page count (zero when it holds none); the `&'static mut [u8]` taken by move encodes both invariants the C API leaves to the caller — the buffer outlives the interpreter, and no caller reaches it again"
   mrb_gc_arena_restore: "`ArenaScope::keep`/`drop` (see ArenaScope extension)"
   mrb_gc_arena_save: "`Mrb::arena_scope` (see ArenaScope extension)"
@@ -512,6 +512,7 @@ get_args_formats:
   "!": { status: covered, via: "scan_args + FromValue<Option<T>> — nil reads as None, any other value by T's rule" }
   "+": { status: covered, via: "scan_args + ReprValue::check_frozen" }
 subsumed:
+  mrb_check_error: "`Mrb::clear_error` — clears the pending exception through `mrb_clear_error` when one is set (`mrb_check_error`, `vendor/mruby/src/error.c`); whether one was set, the bool it returns, is what `Mrb::pending_exc` answers before the clear"
   mrb_intern_cstr: "`IntoId` for `&CStr` — interns the bytes before the NUL through `Mrb::intern`, the length the `CStr` carries standing in for the C form's `strlen`"
   mrb_debug_get_position: "`DebugInspector::frame_lineno` with `DebugInspector::frame_path` — both reads in one call"
   mrb_istruct_copy: "`Inline::set` with `Inline::get` — the payload copied between two inline structs of the same type, whose layout the type already carries"
@@ -540,7 +541,6 @@ subsumed:
   mrb_str_new_cstr_frozen: "`Mrb::str_from_c_str`, `ReprValue::freeze` — the cstr form of `mrb_str_new_frozen` (`mrb_str_new_cstr_frozen`, `vendor/mruby/include/mruby.h`), see it"
   mrb_str_new_static_frozen: "`Mrb::str_new_static`, `ReprValue::freeze` — the static form of `mrb_str_new_frozen` (`mrb_str_new_static_frozen`, `vendor/mruby/include/mruby.h`), see it"
   mrb_str_new_lit_frozen: "`Mrb::str_new_static`, `ReprValue::freeze` — the literal form of `mrb_str_new_frozen` over `mrb_str_new_lit` (`mrb_str_new_lit_frozen`, `vendor/mruby/include/mruby.h`), whose static byte literal `mrb_str_new_lit` records as `Mrb::str_new_static`; see `mrb_str_new_frozen`"
-  mrb_clear_error: "`Mrb::clear_exc` — the inner call of `mrb_check_error`, whose body is `if (mrb->exc) { mrb_clear_error(mrb); return TRUE; }` (`mrb_check_error`, `vendor/mruby/src/error.c`); the bool the C form returns is what the Rust shape drops, and clearing the pending exception is the whole of what remains"
   mrb_ensure: "`sys::protect` — `mrb_protect_error`, then the cleanup call, then a rethrow of the caught exception (`mrb_ensure`, `vendor/mruby/mrbgems/mruby-error/src/exception.c`). In Rust the cleanup is the code after the call and the rethrow is the `Err` that call answers, a cleanup's own `Err` replacing it through `?`, so the two `mrb_func_t` + `mrb_value` data pairs are Rust control flow. The C form brackets both calls in one arena save to keep the body's result alive across the cleanup; each `mrb_protect_error` re-protects the value it surfaces before returning (`mrb_protect_error`, `vendor/mruby/src/vm.c`), so the call's result outlives the cleanup's own protected calls"
   mrb_check_array_type: "`FromValue` -> `RArray` — the nil-returning tag check, whose body is `mrb_array_p(ary) ? ary : mrb_nil_value()` (`mrb_check_array_type`, `vendor/mruby/src/object.c`); the `None` the downcast returns carries the `nil` the C form returns. Unlike CRuby's same-named call it dispatches no `to_ary`, so the tag check is the whole of it"
   mrb_check_hash_type: "`FromValue` -> `RHash` — the nil-returning Hash tag check (`mrb_check_hash_type`, `vendor/mruby/src/object.c`), see `mrb_check_array_type`"

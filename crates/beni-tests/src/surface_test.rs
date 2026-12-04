@@ -17,7 +17,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::borrow_raw;
     let _ = Mrb::pending_exc;
     let _ = Mrb::set_pending_exc;
-    let _ = Mrb::clear_exc;
+    let _ = Mrb::clear_error;
     let _ = Mrb::class_object;
     let _ = beni::NumericValue::from_value_unchecked;
     let _ = beni::Time::from_value_unchecked;

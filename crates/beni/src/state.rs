@@ -199,7 +199,7 @@ impl Mrb {
     /// Return the currently pending mruby exception, or `nil` if
     /// none. Reads `mrb->exc`
     /// directly through the bindgen-exposed struct field; does NOT
-    /// clear the field — callers pair this with `Mrb::clear_exc`
+    /// clear the field — callers pair this with `Mrb::clear_error`
     /// after they have captured class/message/backtrace.
     pub fn pending_exc(&self) -> Value {
         // SAFETY: `self.state` is alive by the `&self` borrow. The
@@ -229,7 +229,7 @@ impl Mrb {
         } else {
             // `pending_exc` already holds `exc` in the arena, so clearing
             // the handle leaves it reachable.
-            self.clear_exc();
+            self.clear_error();
             Err(Error::Exception(exc))
         }
     }
@@ -257,15 +257,13 @@ impl Mrb {
         unsafe { (*self.state.as_ptr()).exc = obj_ptr };
     }
 
-    /// Clear `mrb->exc`. Idempotent; safe to call when no exception
-    /// is pending. Used by the consumer crate's panic-recovery paths
-    /// after the pending exception has been extracted, so subsequent
-    /// mruby calls do not observe stale exception state.
-    pub fn clear_exc(&self) {
-        // SAFETY: `self.state` is alive by the `&self` borrow. The
-        // return value (a `mrb_bool` snapshot of the prior
-        // `mrb->exc` state) is intentionally discarded.
-        let _ = unsafe { sys::mrb_check_error(self.as_ptr()) };
+    /// `mrb_clear_error(mrb)` — drop the pending exception, so later
+    /// mruby calls do not observe it. Idempotent; safe to call when no
+    /// exception is pending.
+    pub fn clear_error(&self) {
+        // SAFETY: `self.state` is alive by the `&self` borrow;
+        // `mrb_clear_error` only clears `mrb->exc`.
+        unsafe { sys::mrb_clear_error(self.as_ptr()) };
     }
 
     /// Run one complete GC cycle, reclaiming every object unreachable

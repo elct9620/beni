@@ -133,7 +133,7 @@ fn a_region_too_small_for_one_page_yields_none() {
 }
 
 #[test]
-fn pending_exc_reads_the_slot_and_clear_exc_empties_it() {
+fn pending_exc_reads_the_slot_and_clear_error_empties_it() {
     let mrb = open_mrb();
 
     // A fresh VM has no pending exception.
@@ -154,8 +154,8 @@ fn pending_exc_reads_the_slot_and_clear_exc_empties_it() {
     assert_eq!(mrb.pending_exc().classname(&mrb), "RuntimeError");
 
     // Clearing empties the slot; clearing again is idempotent.
-    mrb.clear_exc();
+    mrb.clear_error();
     assert!(mrb.pending_exc().is_nil());
-    mrb.clear_exc();
+    mrb.clear_error();
     assert!(mrb.pending_exc().is_nil());
 }

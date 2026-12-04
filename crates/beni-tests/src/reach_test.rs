@@ -170,7 +170,7 @@ fn a_pending_exception_outlives_its_clearing() {
     });
 
     let read = mrb.pending_exc();
-    mrb.clear_exc();
+    mrb.clear_error();
     mrb.gc_start();
 
     assert_held(&DROPS, "a pending exception");
