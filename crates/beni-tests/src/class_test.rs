@@ -977,7 +977,7 @@ fn new_str_carries_an_existing_string_value_without_raising() {
 
     // A message the consumer already holds as an RString rides into
     // the exception as-is — the String-valued counterpart of Error::new.
-    let message = mrb.str_new(b"already a string");
+    let message = mrb.str_new(b"already a string").unwrap();
     let exc = runtime_error.new_str(&mrb, message).as_value();
 
     assert!(mrb.pending_exc().is_nil(), "new_str must not raise");
@@ -1068,7 +1068,7 @@ fn exception_class_registers_methods_through_the_module_trait() {
         .expect("registering a method on an exception class must succeed");
 
     let got = runtime_error
-        .new_str(&mrb, mrb.str_new("carrying a code".as_bytes()))
+        .new_str(&mrb, mrb.str_new("carrying a code".as_bytes()).unwrap())
         .as_value()
         .funcall(&mrb, c"beni_code", ())
         .expect("the registered method must be callable on the exception");
@@ -1104,7 +1104,7 @@ fn obj_alloc_allocates_without_running_initialize() {
         .funcall::<_, _, beni::Value>(
             &mrb,
             c"instance_variable_get",
-            [mrb.str_new(b"@ran").as_value()],
+            [mrb.str_new(b"@ran").unwrap().as_value()],
         )
         .expect("reading the ivar must succeed");
     assert!(ran.is_nil(), "initialize must not have run");
@@ -1149,7 +1149,7 @@ fn new_instance_runs_initialize_without_dispatching_the_class_new() {
         .funcall(
             &mrb,
             c"instance_variable_get",
-            [mrb.str_new(b"@v").as_value()],
+            [mrb.str_new(b"@v").unwrap().as_value()],
         )
         .expect("reading the ivar must succeed");
     assert_eq!(i32::from_value(v), Some(7), "initialize must have run");
@@ -1232,7 +1232,7 @@ fn exception_class_reaches_the_class_trait() {
         .superclass(&mrb)
         .expect("an anonymous exception class has a parent");
     let exception = anonymous
-        .new_instance(&mrb, [mrb.str_new(b"boom").as_value()])
+        .new_instance(&mrb, [mrb.str_new(b"boom").unwrap().as_value()])
         .expect("Exception#initialize accepts a message");
 
     assert!(same_object(&mrb, parent, runtime_error));
@@ -1261,7 +1261,7 @@ fn exception_class_undefines_its_default_allocator_through_the_class_trait() {
     assert!(err.message(&mrb).contains("allocator undefined"));
     assert!(
         anonymous
-            .new_str(&mrb, mrb.str_new(b"still built"))
+            .new_str(&mrb, mrb.str_new(b"still built").unwrap())
             .as_value()
             .is_kind_of(&mrb, runtime_error),
         "building an exception does not go through the allocator"

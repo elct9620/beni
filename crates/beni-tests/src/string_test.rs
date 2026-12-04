@@ -1,13 +1,13 @@
 use crate::support::OwnedBytes;
 use crate::support::{open_mrb, same_object};
 use beni::prelude::*;
-use beni::{Ccontext, Error, FromValue, IntoValue, RString};
+use beni::{Ccontext, Error, FromValue, IntoValue, RString, TryIntoValue};
 
 #[test]
 fn cat_appends_bytes_in_place() {
     let mrb = open_mrb();
 
-    let s = mrb.str_new(b"foo");
+    let s = mrb.str_new(b"foo").unwrap();
     s.cat(&mrb, b"bar")
         .expect("appending to a mutable string succeeds");
     // The same handle now names the grown string — append mutated it
@@ -25,7 +25,7 @@ fn cat_appends_a_static_literal_in_place() {
 
     // A `b"..."` literal is a `&'static [u8]`, so `cat` reaches what
     // C's `mrb_str_cat_lit(mrb, str, lit)` does — the literal-append path.
-    let s = mrb.str_new(b"foo");
+    let s = mrb.str_new(b"foo").unwrap();
     s.cat(&mrb, b"bar").expect("appending a literal succeeds");
     assert_eq!(s.owned_bytes(), b"foobar".to_vec());
 }
@@ -34,8 +34,8 @@ fn cat_appends_a_static_literal_in_place() {
 fn buf_append_appends_another_string_in_place() {
     let mrb = open_mrb();
 
-    let s = mrb.str_new(b"foo");
-    let tail = mrb.str_new(b"bar");
+    let s = mrb.str_new(b"foo").unwrap();
+    let tail = mrb.str_new(b"bar").unwrap();
     s.buf_append(&mrb, tail)
         .expect("appending a string to a mutable string succeeds");
     // The receiver grew in place; the source is untouched.
@@ -65,7 +65,7 @@ fn buf_append_surfaces_frozen_receiver_as_err() {
         mrb.pending_exc().to_string(&mrb)
     );
 
-    let result = frozen.buf_append(&mrb, mrb.str_new(b"more"));
+    let result = frozen.buf_append(&mrb, mrb.str_new(b"more").unwrap());
     assert!(matches!(result, Err(Error::Exception(_))));
 }
 
@@ -97,13 +97,13 @@ fn cat_surfaces_frozen_receiver_as_err() {
 fn len_and_is_empty_track_the_byte_count() {
     let mrb = open_mrb();
 
-    let empty = mrb.str_new(b"");
+    let empty = mrb.str_new(b"").unwrap();
     assert_eq!(empty.len(), 0);
     assert!(empty.is_empty());
 
     // The count is bytes, not characters: a 2-byte UTF-8 codepoint
     // contributes its bytes, so "héllo" measures 6, not 5.
-    let s = mrb.str_new("héllo".as_bytes());
+    let s = mrb.str_new("héllo".as_bytes()).unwrap();
     assert_eq!(s.len(), 6);
     assert!(!s.is_empty());
 }
@@ -112,7 +112,7 @@ fn len_and_is_empty_track_the_byte_count() {
 fn dup_copies_into_an_independent_string() {
     let mrb = open_mrb();
 
-    let s = mrb.str_new(b"orig");
+    let s = mrb.str_new(b"orig").unwrap();
     let copy = s.dup(&mrb);
 
     // dup is an independent object: appending to the original leaves
@@ -126,14 +126,14 @@ fn dup_copies_into_an_independent_string() {
 fn plus_concatenates_into_a_new_string_leaving_operands_unchanged() {
     let mrb = open_mrb();
 
-    let a = mrb.str_new(b"foo");
-    let b = mrb.str_new(b"bar");
+    let a = mrb.str_new(b"foo").unwrap();
+    let b = mrb.str_new(b"bar").unwrap();
     // Capture both operands' bytes before the call to prove
     // non-mutation against the post-call reads.
     let a_before = a.owned_bytes();
     let b_before = b.owned_bytes();
 
-    let joined = a.plus(&mrb, b);
+    let joined = a.plus(&mrb, b).unwrap();
 
     // The result is the concatenation of both operands.
     assert_eq!(joined.owned_bytes(), b"foobar".to_vec());
@@ -158,16 +158,16 @@ fn cmp_orders_by_byte_content() {
 
     let mrb = open_mrb();
 
-    let abc = mrb.str_new(b"abc");
-    let abd = mrb.str_new(b"abd");
-    let abc2 = mrb.str_new(b"abc");
+    let abc = mrb.str_new(b"abc").unwrap();
+    let abd = mrb.str_new(b"abd").unwrap();
+    let abc2 = mrb.str_new(b"abc").unwrap();
 
     assert_eq!(abc.cmp(&mrb, abd), Ordering::Less);
     assert_eq!(abd.cmp(&mrb, abc), Ordering::Greater);
     assert_eq!(abc.cmp(&mrb, abc2), Ordering::Equal);
 
     // A prefix orders before the longer string it begins.
-    let ab = mrb.str_new(b"ab");
+    let ab = mrb.str_new(b"ab").unwrap();
     assert_eq!(ab.cmp(&mrb, abc), Ordering::Less);
 }
 
@@ -175,9 +175,9 @@ fn cmp_orders_by_byte_content() {
 fn eq_tests_byte_equality() {
     let mrb = open_mrb();
 
-    let abc = mrb.str_new(b"abc");
-    let abc2 = mrb.str_new(b"abc");
-    let abd = mrb.str_new(b"abd");
+    let abc = mrb.str_new(b"abc").unwrap();
+    let abc2 = mrb.str_new(b"abc").unwrap();
+    let abd = mrb.str_new(b"abd").unwrap();
 
     // Same bytes in distinct objects are equal.
     assert!(abc.eq(&mrb, abc2));
@@ -187,7 +187,7 @@ fn eq_tests_byte_equality() {
 
     // A prefix is unequal to the longer string it begins — the length
     // check rejects it before the byte compare.
-    let ab = mrb.str_new(b"ab");
+    let ab = mrb.str_new(b"ab").unwrap();
     assert!(!ab.eq(&mrb, abc));
 }
 
@@ -198,7 +198,11 @@ fn intern_surfaces_bytes_too_long_to_be_a_symbol_as_argument_error() {
         .exc_get(c"ArgumentError")
         .expect("ArgumentError is built in");
 
-    let Err(err) = mrb.str_new(&vec![b'a'; u16::MAX as usize]).intern(&mrb) else {
+    let Err(err) = mrb
+        .str_new(&vec![b'a'; u16::MAX as usize])
+        .unwrap()
+        .intern(&mrb)
+    else {
         panic!("interning the string must refuse it");
     };
 
@@ -212,6 +216,7 @@ fn intern_names_the_symbol_for_the_receiver_bytes() {
     // The interned symbol names the string's own bytes.
     let sym = mrb
         .str_new(b"flags")
+        .unwrap()
         .intern(&mrb)
         .expect("the name interns");
     assert_eq!(sym.name(&mrb).as_deref().ok(), Some("flags"));
@@ -227,7 +232,7 @@ fn an_owned_byte_read_copies_arbitrary_bytes() {
 
     // Binary bytes survive the owned copy — the `Vec<u8>` read does
     // not require valid UTF-8.
-    let s = mrb.str_new(&[0xff, 0x00, 0xfe]);
+    let s = mrb.str_new(&[0xff, 0x00, 0xfe]).unwrap();
     assert_eq!(s.owned_bytes(), vec![0xff, 0x00, 0xfe]);
 }
 
@@ -236,8 +241,8 @@ fn concat_coerces_a_non_string_argument_in_place() {
     let mrb = open_mrb();
 
     // A plain String argument appends like buf_append.
-    let s = mrb.str_new(b"foo");
-    s.concat(&mrb, mrb.str_new(b"bar").as_value())
+    let s = mrb.str_new(b"foo").unwrap();
+    s.concat(&mrb, mrb.str_new(b"bar").unwrap().as_value())
         .expect("appending a string succeeds");
     assert_eq!(s.owned_bytes(), b"foobar".to_vec());
 
@@ -259,7 +264,7 @@ fn concat_surfaces_frozen_receiver_as_err() {
             .expect("the test source must compile and run"),
     )
     .expect("a frozen String literal is String-tagged");
-    let result = frozen.concat(&mrb, mrb.str_new(b"more").as_value());
+    let result = frozen.concat(&mrb, mrb.str_new(b"more").unwrap().as_value());
     assert!(matches!(result, Err(Error::Exception(_))));
 }
 
@@ -268,7 +273,7 @@ fn resize_truncates_and_extends_in_place() {
     let mrb = open_mrb();
 
     // Shrinking drops the tail; the same handle names the result.
-    let s = mrb.str_new(b"Hello, world!");
+    let s = mrb.str_new(b"Hello, world!").unwrap();
     s.resize(&mrb, 5).expect("shrinking succeeds");
     assert_eq!(s.owned_bytes(), b"Hello".to_vec());
 
@@ -297,7 +302,7 @@ fn resize_surfaces_frozen_receiver_as_err() {
 #[test]
 fn resize_past_the_integer_range_surfaces_mrubys_argument_error() {
     let mrb = open_mrb();
-    let s = mrb.str_new(b"abc");
+    let s = mrb.str_new(b"abc").unwrap();
 
     let Err(err) = s.resize(&mrb, usize::MAX) else {
         panic!("no string holds usize::MAX bytes");
@@ -314,7 +319,7 @@ fn resize_past_the_integer_range_surfaces_mrubys_argument_error() {
 fn to_c_string_yields_a_nul_terminated_view() {
     let mrb = open_mrb();
 
-    let s = mrb.str_new(b"hello");
+    let s = mrb.str_new(b"hello").unwrap();
     let cstr = s
         .to_c_string(&mrb)
         .expect("a NUL-free string yields a CString");
@@ -327,8 +332,8 @@ fn to_c_string_yields_a_nul_terminated_view() {
 fn a_c_string_converts_into_a_string_of_its_bytes_before_the_nul() {
     let mrb = open_mrb();
 
-    let s =
-        RString::from_value(c"from cstr".into_value(&mrb)).expect("a C string boxes as a String");
+    let s = RString::from_value(c"from cstr".try_into_value(&mrb).unwrap())
+        .expect("a C string boxes as a String");
     assert_eq!(s.owned_bytes(), b"from cstr".to_vec());
 }
 
@@ -338,7 +343,7 @@ fn to_c_string_surfaces_an_embedded_nul_as_err() {
 
     // A C string cannot carry an embedded NUL, so the read raises
     // ArgumentError, which protect catches into Err.
-    let s = mrb.str_new(b"a\0b");
+    let s = mrb.str_new(b"a\0b").unwrap();
     assert!(matches!(s.to_c_string(&mrb), Err(Error::Exception(_))));
 }
 
@@ -346,7 +351,7 @@ fn to_c_string_surfaces_an_embedded_nul_as_err() {
 fn substr_reads_a_range_and_clamps_out_of_range() {
     let mrb = open_mrb();
 
-    let s = mrb.str_new(b"Hello, world!");
+    let s = mrb.str_new(b"Hello, world!").unwrap();
 
     // An in-range slice yields the substring.
     let he = s.substr(&mrb, 0, 2).expect("an in-range slice is Some");
@@ -381,7 +386,7 @@ fn substr_saturates_an_out_of_width_beg_rather_than_wrapping() {
 
     let mrb = open_mrb();
 
-    let s = mrb.str_new(b"Hello");
+    let s = mrb.str_new(b"Hello").unwrap();
 
     // 0x1_0000_0002 is out of an MRB_INT32 archive's `mrb_int` range; a
     // truncating `as` cast would wrap it to the in-range beg 2 and slice
@@ -400,7 +405,7 @@ fn substr_saturates_an_out_of_width_beg_rather_than_wrapping() {
 fn index_finds_the_first_match_at_or_after_the_offset() {
     let mrb = open_mrb();
 
-    let s = mrb.str_new(b"hello, hello");
+    let s = mrb.str_new(b"hello, hello").unwrap();
 
     // A present substring returns the byte index of its first match.
     assert_eq!(s.index(&mrb, b"llo", 0), Some(2));
@@ -432,7 +437,7 @@ fn index_saturates_an_out_of_width_offset_rather_than_wrapping() {
 
     let mrb = open_mrb();
 
-    let s = mrb.str_new(b"hello, hello");
+    let s = mrb.str_new(b"hello, hello").unwrap();
 
     // 0x1_0000_0003 is out of an MRB_INT32 archive's `mrb_int` range; a
     // truncating `as` cast would wrap it to the in-range offset 3 and
@@ -455,6 +460,7 @@ fn to_integer_parses_in_the_requested_base() {
     // A clean decimal string parses to its value.
     assert_eq!(
         mrb.str_new(b"12345")
+            .unwrap()
             .to_integer(&mrb, 10)
             .expect("a decimal string parses")
             .to_i64(&mrb)
@@ -465,6 +471,7 @@ fn to_integer_parses_in_the_requested_base() {
     // The same digits read in base 16 take their hexadecimal value.
     assert_eq!(
         mrb.str_new(b"ff")
+            .unwrap()
             .to_integer(&mrb, 16)
             .expect("a hex string parses")
             .to_i64(&mrb)
@@ -475,6 +482,7 @@ fn to_integer_parses_in_the_requested_base() {
     // Base 0 auto-detects a leading prefix.
     assert_eq!(
         mrb.str_new(b"0b101")
+            .unwrap()
             .to_integer(&mrb, 0)
             .expect("a prefixed string auto-detects its base")
             .to_i64(&mrb)
@@ -490,13 +498,15 @@ fn to_integer_surfaces_invalid_input_as_err() {
     // Trailing junk is rejected by the strict parse — unlike Ruby's
     // lenient String#to_i, which would stop at the first bad character.
     assert!(matches!(
-        mrb.str_new(b"99 red balloons").to_integer(&mrb, 10),
+        mrb.str_new(b"99 red balloons")
+            .unwrap()
+            .to_integer(&mrb, 10),
         Err(Error::Exception(_))
     ));
 
     // Bytes with no valid integer at all raise too.
     assert!(matches!(
-        mrb.str_new(b"hello").to_integer(&mrb, 10),
+        mrb.str_new(b"hello").unwrap().to_integer(&mrb, 10),
         Err(Error::Exception(_))
     ));
 }
@@ -505,7 +515,7 @@ fn to_integer_surfaces_invalid_input_as_err() {
 #[test]
 fn an_integer_parse_past_the_configured_width_surfaces_a_range_error() {
     let mrb = open_mrb();
-    let past = mrb.str_new(b"99999999999999999999");
+    let past = mrb.str_new(b"99999999999999999999").unwrap();
 
     for parsed in [past.to_integer(&mrb, 10), past.to_inum(&mrb, 10)] {
         match parsed {
@@ -523,6 +533,7 @@ fn a_lenient_parse_past_the_configured_width_answers_an_arbitrary_width_integer(
 
     let parsed = mrb
         .str_new(b"99999999999999999999")
+        .unwrap()
         .to_inum(&mrb, 10)
         .expect("a bigint archive parses past the configured width");
 
@@ -536,6 +547,7 @@ fn a_lenient_integer_parse_reads_every_i64() {
     let mrb = open_mrb();
     let parse = |bytes: &[u8]| {
         mrb.str_new(bytes)
+            .unwrap()
             .to_inum(&mrb, 10)
             .and_then(|n| n.to_i64(&mrb))
             .unwrap_or_else(|err| panic!("must parse: {}", err.message(&mrb)))
@@ -555,6 +567,7 @@ fn to_integer_aliases_a_negative_base_to_its_radix_without_raising() {
     // raising ArgumentError.
     assert_eq!(
         mrb.str_new(b"ff")
+            .unwrap()
             .to_integer(&mrb, -16)
             .expect("a negative base aliases its radix")
             .to_i64(&mrb)
@@ -570,6 +583,7 @@ fn to_inum_parses_leniently_without_raising_on_malformed_content() {
     // A clean decimal string parses to its value.
     assert_eq!(
         mrb.str_new(b"12345")
+            .unwrap()
             .to_inum(&mrb, 10)
             .expect("a decimal string parses")
             .to_i64(&mrb)
@@ -582,6 +596,7 @@ fn to_inum_parses_leniently_without_raising_on_malformed_content() {
     // does.
     assert_eq!(
         mrb.str_new(b"12abc")
+            .unwrap()
             .to_inum(&mrb, 10)
             .expect("a malformed-prefix string reads its leading integer")
             .to_i64(&mrb)
@@ -592,6 +607,7 @@ fn to_inum_parses_leniently_without_raising_on_malformed_content() {
     // Bytes with no integer at the start yield 0 rather than an Err.
     assert_eq!(
         mrb.str_new(b"hello")
+            .unwrap()
             .to_inum(&mrb, 10)
             .expect("non-numeric bytes read 0")
             .to_i64(&mrb)
@@ -602,6 +618,7 @@ fn to_inum_parses_leniently_without_raising_on_malformed_content() {
     // A non-decimal base parses in that radix.
     assert_eq!(
         mrb.str_new(b"ff")
+            .unwrap()
             .to_inum(&mrb, 16)
             .expect("a hex string parses")
             .to_i64(&mrb)
@@ -618,7 +635,7 @@ fn to_inum_surfaces_an_illegal_radix_as_err() {
     // the lenient parse cannot interpret, so it raises ArgumentError even
     // with strict checking off — protect catches it into Err.
     assert!(matches!(
-        mrb.str_new(b"10").to_inum(&mrb, 99),
+        mrb.str_new(b"10").unwrap().to_inum(&mrb, 99),
         Err(Error::Exception(_))
     ));
 }
@@ -630,6 +647,7 @@ fn to_dbl_parses_a_float_string() {
     // A clean float string parses to its value.
     assert_eq!(
         mrb.str_new(b"2.5")
+            .unwrap()
             .to_dbl(&mrb)
             .expect("a float string parses"),
         2.5
@@ -638,6 +656,7 @@ fn to_dbl_parses_a_float_string() {
     // Scientific notation parses too.
     assert_eq!(
         mrb.str_new(b"123.45e1")
+            .unwrap()
             .to_dbl(&mrb)
             .expect("a scientific-notation string parses"),
         1234.5
@@ -651,13 +670,13 @@ fn to_dbl_surfaces_invalid_input_as_err() {
     // Trailing junk is rejected by the strict parse — unlike Ruby's
     // lenient String#to_f, which would ignore the trailing characters.
     assert!(matches!(
-        mrb.str_new(b"45.67 degrees").to_dbl(&mrb),
+        mrb.str_new(b"45.67 degrees").unwrap().to_dbl(&mrb),
         Err(Error::Exception(_))
     ));
 
     // Bytes with no valid float at all raise too.
     assert!(matches!(
-        mrb.str_new(b"thx1138").to_dbl(&mrb),
+        mrb.str_new(b"thx1138").unwrap().to_dbl(&mrb),
         Err(Error::Exception(_))
     ));
 }
@@ -667,7 +686,7 @@ fn to_dbl_surfaces_invalid_input_as_err() {
 fn to_bytes_reads_every_byte_as_bytes() {
     let mrb = open_mrb();
     let raw: &[u8] = b"a\0\xffz";
-    let s = mrb.str_new(raw);
+    let s = mrb.str_new(raw).unwrap();
 
     let bytes: bytes::Bytes = s.to_bytes();
 
@@ -677,7 +696,7 @@ fn to_bytes_reads_every_byte_as_bytes() {
 #[test]
 fn a_frozen_copy_of_an_unfrozen_string_leaves_the_original_mutable() {
     let mrb = open_mrb();
-    let original = mrb.str_new(b"example");
+    let original = mrb.str_new(b"example").unwrap();
 
     let frozen = RString::new_frozen(&mrb, original);
     original
@@ -693,7 +712,7 @@ fn a_frozen_copy_of_an_unfrozen_string_leaves_the_original_mutable() {
 #[test]
 fn a_frozen_copy_of_a_frozen_string_is_that_string() {
     let mrb = open_mrb();
-    let original = mrb.str_new(b"example");
+    let original = mrb.str_new(b"example").unwrap();
     original.freeze(&mrb);
 
     let frozen = RString::new_frozen(&mrb, original);

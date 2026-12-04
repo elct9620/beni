@@ -321,7 +321,7 @@ fn load_irep_inside_a_method_of_another_class_runs_at_the_top_level() {
     loader
         .new_instance(&mrb, ())
         .expect("instantiating must succeed")
-        .funcall::<_, _, beni::Value>(&mrb, c"run", [mrb.str_new(&bytes).as_value()])
+        .funcall::<_, _, beni::Value>(&mrb, c"run", [mrb.str_new(&bytes).unwrap().as_value()])
         .expect("the load must come back Ok");
 
     for name in ["TOP_LEVEL_ANSWER", "top_level_answer"] {
@@ -360,7 +360,11 @@ fn load_irep_inside_a_registered_method_hands_the_raise_back_as_err() {
 
     let exc = beni::value::qnil()
         .as_value()
-        .funcall::<_, _, beni::Value>(&mrb, c"load_inside", [mrb.str_new(&bytes).as_value()])
+        .funcall::<_, _, beni::Value>(
+            &mrb,
+            c"load_inside",
+            [mrb.str_new(&bytes).unwrap().as_value()],
+        )
         .expect("the raise must come back to the method that ran the load");
 
     assert_eq!(exc.classname(&mrb), "ArgumentError");

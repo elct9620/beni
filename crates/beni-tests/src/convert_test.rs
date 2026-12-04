@@ -2,7 +2,7 @@ use crate::support::{open_mrb, same_object, Is, OwnedBytes};
 use beni::prelude::*;
 use beni::{
     ExceptionClass, FromValue, IntoValue, RArray, RClass, RHash, RModule, RObject, RString,
-    TryConvert, Value,
+    TryConvert, TryIntoValue, Value,
 };
 
 // Boxes through mruby's generic `mrb_int_value` / `mrb_float_value`
@@ -55,7 +55,7 @@ fn string_converts_utf8_and_rejects_otherwise() {
 
     // A UTF-8 string value converts to an owned Rust String,
     // multi-byte characters included.
-    let s = mrb.str_new("héllo".as_bytes()).as_value();
+    let s = mrb.str_new("héllo".as_bytes()).unwrap().as_value();
     assert_eq!(String::from_value(s), Some("héllo".to_string()));
 
     // A non-string tag rejects.
@@ -63,7 +63,7 @@ fn string_converts_utf8_and_rejects_otherwise() {
 
     // A String-tagged value whose bytes are not valid UTF-8 rejects
     // — it cannot become a Rust String, whose invariant is UTF-8.
-    let invalid = mrb.str_new(&[0xff, 0xfe]).as_value();
+    let invalid = mrb.str_new(&[0xff, 0xfe]).unwrap().as_value();
     assert_eq!(String::from_value(invalid), None);
 }
 
@@ -74,7 +74,7 @@ fn rstring_downcasts_by_tag() {
     // A String-tagged value downcasts to the typed handle; a
     // non-string tag rejects instead of wrapping a value the
     // `mrb_str_*` calls would misread.
-    let s = mrb.str_new(b"hi").as_value();
+    let s = mrb.str_new(b"hi").unwrap().as_value();
     assert_eq!(
         RString::from_value(s).map(|r| r.owned_bytes()),
         Some(b"hi".to_vec())
@@ -88,7 +88,7 @@ fn vec_u8_converts_arbitrary_bytes_and_rejects_non_string() {
 
     // A String-tagged value yields its bytes verbatim — non-UTF-8
     // bytes that the owned `String` conversion rejects survive here.
-    let binary = mrb.str_new(&[0xff, 0x00, 0xfe]).as_value();
+    let binary = mrb.str_new(&[0xff, 0x00, 0xfe]).unwrap().as_value();
     assert_eq!(Vec::<u8>::from_value(binary), Some(vec![0xff, 0x00, 0xfe]));
     // A non-string tag rejects, like every other downcast.
     assert_eq!(Vec::<u8>::from_value(42i32.into_value(&mrb)), None);
@@ -132,7 +132,7 @@ fn container_downcast_includes_subclass_instances() {
     // its subclass name yet converts and operates as an Array.
     assert_eq!(sub.classname(&mrb), "MyAry");
     let ary = RArray::from_value(sub).expect("subclass instance carries MRB_TT_ARRAY");
-    ary.push(&mrb, mrb.str_new(b"x").as_value())
+    ary.push(&mrb, mrb.str_new(b"x").unwrap().as_value())
         .expect("push to a fresh array succeeds");
     assert_eq!(
         ary.entry::<Value>(&mrb, 0)
@@ -257,7 +257,7 @@ fn value_converts_as_itself() {
     for value in [
         beni::value::qnil().as_value(),
         7i32.into_value(&mrb),
-        mrb.str_new(b"s").as_value(),
+        mrb.str_new(b"s").unwrap().as_value(),
     ] {
         let got = Value::from_value(value).expect("a value never rejects");
         assert!(got.is_equal(&mrb, value), "the same object comes back");
@@ -337,7 +337,10 @@ fn an_integer_target_rejects_every_value_that_is_not_an_integer() {
     assert_eq!(u8::from_value(float), None);
     assert_eq!(u64::from_value(float), None);
     assert_eq!(isize::from_value(beni::value::qnil().as_value()), None);
-    assert_eq!(usize::from_value(mrb.str_new(b"1").as_value()), None);
+    assert_eq!(
+        usize::from_value(mrb.str_new(b"1").unwrap().as_value()),
+        None
+    );
 }
 
 #[test]
@@ -349,7 +352,7 @@ fn option_reads_nil_as_none_and_defers_the_rest_to_its_inner_type() {
         Some(None)
     ));
     assert!(matches!(
-        Option::<RString>::from_value(mrb.str_new(b"s").as_value()),
+        Option::<RString>::from_value(mrb.str_new(b"s").unwrap().as_value()),
         Some(Some(_))
     ));
     assert!(
@@ -396,18 +399,31 @@ fn text_paths_and_options_convert_into_their_ruby_values() {
     let mrb = open_mrb();
 
     let text = |v: Value| String::from_value(v).expect("a String");
-    assert_eq!(text("héllo".into_value(&mrb)), "héllo");
-    assert_eq!(text(String::from("owned").into_value(&mrb)), "owned");
-    assert_eq!(text('é'.into_value(&mrb)), "é");
-    assert_eq!(text(std::ffi::CString::from(c"c").into_value(&mrb)), "c");
+    assert_eq!(text("héllo".try_into_value(&mrb).unwrap()), "héllo");
     assert_eq!(
-        text(std::path::PathBuf::from("a/b").into_value(&mrb)),
+        text(String::from("owned").try_into_value(&mrb).unwrap()),
+        "owned"
+    );
+    assert_eq!(text('é'.try_into_value(&mrb).unwrap()), "é");
+    assert_eq!(
+        text(std::ffi::CString::from(c"c").try_into_value(&mrb).unwrap()),
+        "c"
+    );
+    assert_eq!(
+        text(
+            std::path::PathBuf::from("a/b")
+                .try_into_value(&mrb)
+                .unwrap()
+        ),
         "a/b"
     );
-    assert!(None::<i32>.into_value(&mrb).is_nil());
-    assert_eq!(i32::from_value(Some(3).into_value(&mrb)), Some(3));
+    assert!(None::<i32>.try_into_value(&mrb).unwrap().is_nil());
     assert_eq!(
-        (1, "a", ()).into_value(&mrb).inspect(&mrb),
+        i32::from_value(Some(3).try_into_value(&mrb).unwrap()),
+        Some(3)
+    );
+    assert_eq!(
+        (1, "a", ()).try_into_value(&mrb).unwrap().inspect(&mrb),
         "[1, \"a\", nil]"
     );
 }
@@ -416,16 +432,23 @@ fn text_paths_and_options_convert_into_their_ruby_values() {
 fn collections_of_native_elements_convert_into_arrays_and_hashes() {
     let mrb = open_mrb();
 
-    let nested = vec![vec!["a".to_owned()], vec![]].into_value(&mrb);
+    let nested = vec![vec!["a".to_owned()], vec![]]
+        .try_into_value(&mrb)
+        .unwrap();
     assert_eq!(nested.inspect(&mrb), "[[\"a\"], []]");
     let map = std::collections::BTreeMap::from([("a", 1), ("b", 2)]);
-    let back = std::collections::BTreeMap::<String, i32>::try_convert(map.into_value(&mrb), &mrb)
-        .expect("a Hash of String keys");
+    let back = std::collections::BTreeMap::<String, i32>::try_convert(
+        map.try_into_value(&mrb).unwrap(),
+        &mrb,
+    )
+    .expect("a Hash of String keys");
     assert_eq!(
         back,
         std::collections::BTreeMap::from([("a".to_owned(), 1), ("b".to_owned(), 2)])
     );
-    let hash = std::collections::HashMap::from([(1, Some("x"))]).into_value(&mrb);
+    let hash = std::collections::HashMap::from([(1, Some("x"))])
+        .try_into_value(&mrb)
+        .unwrap();
     assert_eq!(hash.inspect(&mrb), "{1 => \"x\"}");
 }
 
@@ -436,7 +459,7 @@ fn a_collection_grows_the_arena_by_itself_alone() {
 
     // SAFETY: `mrb` is alive; the read only loads the arena index.
     let before = unsafe { beni::sys::mrb_gc_arena_save_func(mrb.as_ptr()) };
-    let ary = strings.into_value(&mrb);
+    let ary = strings.try_into_value(&mrb).unwrap();
     // SAFETY: as above.
     let after = unsafe { beni::sys::mrb_gc_arena_save_func(mrb.as_ptr()) };
 
@@ -456,7 +479,7 @@ fn a_pair_whose_key_raises_while_the_hash_stores_it_is_left_out() {
     // The first key stores against an empty hash; the second compares
     // against it and raises.
     let map = std::collections::BTreeMap::from([(vec![1], 1), (vec![2], 2)]);
-    let hash = RHash::from_value(map.into_value(&mrb)).expect("a Hash");
+    let hash = RHash::from_value(map.try_into_value(&mrb).unwrap()).expect("a Hash");
 
     assert_eq!(hash.len(), 1);
     assert!(mrb.pending_exc().is_nil());

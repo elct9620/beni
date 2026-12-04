@@ -37,7 +37,8 @@ impl Error {
     /// a handler raises its own exception — `return Err(Error::new(...))`
     /// — formatting `message` in Rust first when it is dynamic. The
     /// bytes are copied into the exception before returning, through
-    /// `ExceptionClass::exc_new`.
+    /// `ExceptionClass::exc_new`. A message past the string length limit
+    /// carries the `ArgumentError` mruby raises for it instead.
     #[inline]
     pub fn new(mrb: &Mrb, class: ExceptionClass, message: &str) -> Self {
         Error::Exception(class.exc_new(mrb, message))
@@ -51,8 +52,8 @@ impl Error {
     /// message comes from mruby's own `mrb_argnum_error`, captured
     /// through exception protection so its raise surfaces as the returned
     /// `Error::Exception` instead of long-jumping. `given` saturates to
-    /// `sys::mrb_int::MAX` (the archive's configured integer width), like
-    /// `Mrb::str_new`; real argument counts stay far below that.
+    /// `sys::mrb_int::MAX` (the archive's configured integer width); real
+    /// argument counts stay far below that.
     #[inline]
     pub fn argnum(mrb: &Mrb, given: usize, min: i32, max: i32) -> Self {
         let argc = crate::value::narrow_len(given);

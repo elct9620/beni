@@ -17,7 +17,7 @@ fn scope_drop_restores_the_arena_index() {
     {
         let _scope = mrb.arena_scope();
         for _ in 0..8 {
-            let _ = mrb.str_new(b"arena growth");
+            let _ = mrb.str_new(b"arena growth").unwrap();
         }
         assert!(
             arena_index(&mrb) > before,
@@ -38,8 +38,8 @@ fn keep_restores_the_arena_and_protects_the_survivor() {
     let before = arena_index(&mrb);
 
     let scope = mrb.arena_scope();
-    let _noise = mrb.str_new(b"released with the scope");
-    let survivor = scope.keep(mrb.str_new(b"survivor").as_value());
+    let _noise = mrb.str_new(b"released with the scope").unwrap();
+    let survivor = scope.keep(mrb.str_new(b"survivor").unwrap().as_value());
 
     assert_eq!(
         arena_index(&mrb),
@@ -66,7 +66,7 @@ fn keep_survivor_counts_as_created_in_the_opening_context() {
     // where its scope was opened".
     let outer = mrb.arena_scope();
     let inner = mrb.arena_scope();
-    let _survivor = inner.keep(mrb.str_new(b"outer-owned").as_value());
+    let _survivor = inner.keep(mrb.str_new(b"outer-owned").unwrap().as_value());
     drop(outer);
 
     assert_eq!(
@@ -82,7 +82,7 @@ fn a_scope_ending_after_an_earlier_one_releases_nothing_more() {
     let before = arena_index(&mrb);
 
     let outer = mrb.arena_scope();
-    let _ = mrb.str_new(b"between the openings");
+    let _ = mrb.str_new(b"between the openings").unwrap();
     let inner = mrb.arena_scope();
     drop(outer);
     drop(inner);
@@ -100,11 +100,11 @@ fn keep_after_an_earlier_scope_ended_protects_only_its_survivor() {
     let before = arena_index(&mrb);
 
     let outer = mrb.arena_scope();
-    let _ = mrb.str_new(b"between the openings");
+    let _ = mrb.str_new(b"between the openings").unwrap();
     let inner = mrb.arena_scope();
     drop(outer);
     let made = arena_index(&mrb);
-    let survivor = inner.keep(mrb.str_new(b"survivor").as_value());
+    let survivor = inner.keep(mrb.str_new(b"survivor").unwrap().as_value());
 
     assert_eq!(made, before, "the earlier end must lower the index");
     assert!(

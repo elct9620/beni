@@ -146,7 +146,7 @@ mod private {
         const REQ: bool = true;
 
         fn from_slice(mrb: &Mrb, vals: &[Value]) -> Result<Self, Error> {
-            Ok(mrb.ary_new_from_values(vals))
+            mrb.ary_new_from_values(vals)
         }
     }
 
@@ -332,7 +332,7 @@ where
         *slot = take(name)?.1;
     }
     if !Splat::REQ && !rest.is_empty() {
-        let key = rest.keys(mrb).entry_value(mrb, 0).to_string(mrb);
+        let key = rest.keys(mrb)?.entry_value(mrb, 0).to_string(mrb);
         return Err(argument_error(mrb, &format!("unknown keyword: {key}")));
     }
 

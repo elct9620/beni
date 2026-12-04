@@ -52,20 +52,21 @@ impl Mrb {
     /// mruby suspends a fiber only as a C method's return
     /// (`include/mruby.h`, `mrb_fiber_yield`), so the suspension is the
     /// method's return and the value the next resume passes reaches
-    /// the method's Ruby caller instead.
+    /// the method's Ruby caller instead. Converting `args` may fail as
+    /// every `ArgList` may, answering that `Err`.
     ///
     /// ```
-    /// use beni::{FiberYield, Mrb, Value};
+    /// use beni::{Error, FiberYield, Mrb, Value};
     ///
-    /// fn pause(mrb: &Mrb, _self: Value, args: &[Value]) -> FiberYield {
+    /// fn pause(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<FiberYield, Error> {
     ///     mrb.fiber_yield(args)
     /// }
     /// # let _ = beni::method!(pause, -1);
     /// ```
-    pub fn fiber_yield<A: crate::ArgList>(&self, args: A) -> FiberYield {
-        FiberYield {
-            args: ArgsCopy::new(args.into_arg_list_with(self).as_ref(), None),
-        }
+    pub fn fiber_yield<A: crate::ArgList>(&self, args: A) -> Result<FiberYield, Error> {
+        Ok(FiberYield {
+            args: ArgsCopy::new(args.into_arg_list_with(self)?.as_ref(), None),
+        })
     }
 }
 
@@ -81,7 +82,7 @@ impl Mrb {
 /// ```
 ///
 /// ```compile_fail
-/// fn pause(mrb: &beni::Mrb, _self: beni::Value) -> beni::FiberYield {
+/// fn pause(mrb: &beni::Mrb, _self: beni::Value) -> Result<beni::FiberYield, beni::Error> {
 ///     mrb.fiber_yield(())
 /// }
 ///
@@ -123,7 +124,7 @@ impl Fiber {
     /// an exception the block raises surfaces as the `Err` carrying it.
     pub fn resume<A: crate::ArgList, T: TryConvert>(self, mrb: &Mrb, args: A) -> Result<T, Error> {
         let fiber_raw = self.as_value().as_raw();
-        let args = args.into_arg_list_with(mrb);
+        let args = args.into_arg_list_with(mrb)?;
         let value = mrb.protect(|inner| {
             let (argc, argv) = crate::state::args::argv_from_slice(args.as_ref());
             // SAFETY: `inner` is the live VM inside the protected frame;

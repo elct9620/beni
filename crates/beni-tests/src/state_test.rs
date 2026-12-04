@@ -18,7 +18,7 @@ fn a_handle_crosses_threads_inside_an_opaque_with_its_interpreter() {
     use beni::RString;
 
     let mrb = open_mrb();
-    let text = mrb.str_new(b"carried");
+    let text = mrb.str_new(b"carried").unwrap();
     mrb.gv_set(c"$opaque_held", text.as_value())
         .expect("a global accepts the string");
     let carried: Opaque<RString> = Opaque::from(text);
@@ -76,10 +76,10 @@ fn gc_triggers_keep_a_reachable_value_valid() {
 
     // Anchor one survivor through a global so it stays reachable
     // across collection; pile up unreachable garbage around it.
-    mrb.gv_set(c"$survivor", mrb.str_new(b"survivor").as_value())
+    mrb.gv_set(c"$survivor", mrb.str_new(b"survivor").unwrap().as_value())
         .expect("the name interns");
     for _ in 0..64 {
-        let _ = mrb.str_new(b"garbage");
+        let _ = mrb.str_new(b"garbage").unwrap();
     }
 
     // Both triggers run without raising; the VM survives.
@@ -160,7 +160,9 @@ fn a_generous_region_yields_pages_the_vm_then_allocates_into() {
     // The VM keeps working with the region linked in, and closing it
     // releases only the descriptors — never the caller's buffer.
     for _ in 0..2048 {
-        let _ = mrb.str_new(b"allocated after the region was added");
+        let _ = mrb
+            .str_new(b"allocated after the region was added")
+            .unwrap();
     }
     mrb.gc_start();
     drop(mrb);
@@ -178,7 +180,7 @@ fn a_region_too_small_for_one_page_yields_none() {
     );
 
     // Adding nothing leaves the interpreter allocating as before.
-    let kept = mrb.str_new(b"still allocating");
+    let kept = mrb.str_new(b"still allocating").unwrap();
     assert_eq!(kept.owned_bytes(), b"still allocating");
 }
 
@@ -195,7 +197,10 @@ fn pending_exc_reads_the_slot_and_clear_error_empties_it() {
         .exc_get(c"RuntimeError")
         .expect("RuntimeError is a core class");
     let exc = runtime_error
-        .new_str(&mrb, mrb.str_new("installed by the test".as_bytes()))
+        .new_str(
+            &mrb,
+            mrb.str_new("installed by the test".as_bytes()).unwrap(),
+        )
         .as_value();
     // SAFETY: `exc` is the exception object `new_str` just built
     // on this VM.

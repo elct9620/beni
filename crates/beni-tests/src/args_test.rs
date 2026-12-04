@@ -251,7 +251,7 @@ fn args_survive_reentry(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<Value
     for v in args {
         joined.push_str(&v.to_string(mrb));
     }
-    Ok(mrb.str_new(joined.as_bytes()).as_value())
+    Ok(mrb.str_new(joined.as_bytes()).unwrap().as_value())
 }
 
 #[test]
@@ -267,8 +267,8 @@ fn the_argument_slice_survives_vm_reentry() {
         )
         .expect("registering the bridge must succeed");
     let args = [
-        mrb.str_new(b"al").as_value(),
-        mrb.str_new(b"pha").as_value(),
+        mrb.str_new(b"al").unwrap().as_value(),
+        mrb.str_new(b"pha").unwrap().as_value(),
     ];
 
     let got = beni::value::qnil()
@@ -309,7 +309,7 @@ fn the_slice_holds_a_non_empty_keyword_hash_as_one_trailing_value() {
 
 // The argument slice rendered, so its order and last value show.
 fn args_inspect(mrb: &Mrb, _self: Value, args: &[Value]) -> Value {
-    mrb.ary_new_from_values(args).as_value()
+    mrb.ary_new_from_values(args).unwrap().as_value()
 }
 
 #[test]
@@ -379,6 +379,7 @@ fn keywords_after_the_slice(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<V
             (args.len() as i32).into_value(mrb),
             (bucket.len() as i32).into_value(mrb),
         ])
+        .unwrap()
         .as_value())
 }
 

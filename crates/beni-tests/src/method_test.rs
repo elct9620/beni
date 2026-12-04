@@ -48,7 +48,10 @@ fn fallible(mrb: &Mrb, _self: Value) -> Result<i32, Error> {
         .expect("RuntimeError is a core class");
     Err(Error::Exception(
         runtime_error
-            .new_str(mrb, mrb.str_new("fallible body says no".as_bytes()))
+            .new_str(
+                mrb,
+                mrb.str_new("fallible body says no".as_bytes()).unwrap(),
+            )
             .as_value(),
     ))
 }
@@ -185,7 +188,7 @@ fn conversion_failure_raises_before_body_runs() {
     let receiver = class
         .new_instance(&mrb, ())
         .expect("the receiver constructs without raising");
-    let args = [mrb.str_new(b"x").as_value(), 2i32.into_value(&mrb)];
+    let args = [mrb.str_new(b"x").unwrap().as_value(), 2i32.into_value(&mrb)];
     let err = receiver
         .funcall::<_, _, beni::Value>(&mrb, c"add", args)
         .expect_err("the conversion failure must surface as a raise");
@@ -284,7 +287,7 @@ fn supplied_optional_failing_conversion_raises() {
         .funcall::<_, _, beni::Value>(
             &mrb,
             c"add",
-            [1i32.into_value(&mrb), mrb.str_new(b"x").as_value()],
+            [1i32.into_value(&mrb), mrb.str_new(b"x").unwrap().as_value()],
         )
         .expect_err("the supplied optional's conversion failure must raise");
     assert_eq!(err.message(&mrb), "String cannot be converted to Integer");
@@ -483,6 +486,7 @@ fn report(
     let file = file.unwrap_or_else(|| "-".to_owned());
     let line = line.map_or_else(|| "-".to_owned(), |l| l.to_string());
     mrb.str_new(format!("{message}@{file}:{line}").as_bytes())
+        .unwrap()
 }
 
 fn passthrough(_mrb: &Mrb, _self: Value, value: Value) -> Value {
@@ -514,7 +518,7 @@ fn nilable_parameters_bind_none_for_nil_and_the_value_otherwise() {
     let receiver = class
         .new_instance(&mrb, ())
         .expect("the receiver constructs");
-    let message = mrb.str_new(b"boom").as_value();
+    let message = mrb.str_new(b"boom").unwrap().as_value();
 
     let absent = receiver
         .funcall(
@@ -533,7 +537,7 @@ fn nilable_parameters_bind_none_for_nil_and_the_value_otherwise() {
             c"error",
             [
                 message,
-                mrb.str_new(b"a.rb").as_value(),
+                mrb.str_new(b"a.rb").unwrap().as_value(),
                 42i32.into_value(&mrb),
             ],
         )
@@ -559,7 +563,7 @@ fn a_nilable_parameter_still_rejects_what_its_inner_type_rejects() {
             &mrb,
             c"error",
             [
-                mrb.str_new(b"boom").as_value(),
+                mrb.str_new(b"boom").unwrap().as_value(),
                 1i32.into_value(&mrb),
                 beni::value::qnil().as_value(),
             ],
@@ -582,7 +586,7 @@ fn a_value_parameter_receives_the_argument_itself() {
     let receiver = class
         .new_instance(&mrb, ())
         .expect("the receiver constructs");
-    let argument = mrb.str_new(b"same").as_value();
+    let argument = mrb.str_new(b"same").unwrap().as_value();
 
     let got = receiver
         .funcall::<_, _, beni::Value>(&mrb, c"pass", [argument])
@@ -751,6 +755,7 @@ fn a_typed_receiver_converts_before_the_body_runs() {
 
     let got = mrb
         .str_new(b"abc")
+        .unwrap()
         .as_value()
         .funcall(&mrb, c"typed_len", [10i32.into_value(&mrb)])
         .expect("a String receiver converts");
@@ -795,6 +800,7 @@ fn an_any_arity_method_converts_its_receiver() {
 
     let got = mrb
         .str_new(b"abcd")
+        .unwrap()
         .as_value()
         .funcall(&mrb, c"any_len", ())
         .expect("a String receiver converts");

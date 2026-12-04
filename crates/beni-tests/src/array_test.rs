@@ -8,9 +8,9 @@ fn push_and_entry_roundtrip_through_a_live_array() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
 
-    ary.push(&mrb, mrb.str_new(b"first").as_value())
+    ary.push(&mrb, mrb.str_new(b"first").unwrap().as_value())
         .expect("push to a fresh array succeeds");
-    ary.push(&mrb, mrb.str_new(b"second").as_value())
+    ary.push(&mrb, mrb.str_new(b"second").unwrap().as_value())
         .expect("push to a fresh array succeeds");
 
     assert_eq!(
@@ -46,7 +46,7 @@ fn entry_is_nil_out_of_range_in_both_directions() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
 
-    ary.push(&mrb, mrb.str_new(b"only").as_value())
+    ary.push(&mrb, mrb.str_new(b"only").unwrap().as_value())
         .expect("push to a fresh array succeeds");
 
     assert!(ary
@@ -75,7 +75,7 @@ fn store_writes_grows_and_counts_from_the_tail() {
     let ary = mrb.ary_new();
 
     // Writing past the end grows the array, filling the gap with nil.
-    ary.store(&mrb, 2, mrb.str_new(b"two").as_value())
+    ary.store(&mrb, 2, mrb.str_new(b"two").unwrap().as_value())
         .expect("an in-range store succeeds");
     assert_eq!(ary.len(), 3);
     assert!(ary
@@ -94,7 +94,7 @@ fn store_writes_grows_and_counts_from_the_tail() {
     );
 
     // A negative index counts from the tail.
-    ary.store(&mrb, -1, mrb.str_new(b"last").as_value())
+    ary.store(&mrb, -1, mrb.str_new(b"last").unwrap().as_value())
         .expect("a negative in-range store succeeds");
     assert_eq!(
         ary.entry::<beni::Value>(&mrb, 2)
@@ -108,22 +108,22 @@ fn store_writes_grows_and_counts_from_the_tail() {
 fn store_out_of_range_index_surfaces_err() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
-    ary.push(&mrb, mrb.str_new(b"only").as_value())
+    ary.push(&mrb, mrb.str_new(b"only").unwrap().as_value())
         .expect("push to a fresh array succeeds");
 
     // A negative index reaching past the beginning raises IndexError.
     assert!(matches!(
-        ary.store(&mrb, -5, mrb.str_new(b"x").as_value()),
+        ary.store(&mrb, -5, mrb.str_new(b"x").unwrap().as_value()),
         Err(Error::Exception(_))
     ));
     // An index beyond the archive's `mrb_int` width saturates to the
     // nearer bound, so mruby's own range check rejects it on the side
     // it lies on, rather than a truncated index hitting the wrong slot.
-    let Err(too_large) = ary.store(&mrb, isize::MAX, mrb.str_new(b"x").as_value()) else {
+    let Err(too_large) = ary.store(&mrb, isize::MAX, mrb.str_new(b"x").unwrap().as_value()) else {
         panic!("no array holds a slot at isize::MAX");
     };
     assert_eq!(too_large.message(&mrb), "index too big");
-    let Err(too_small) = ary.store(&mrb, isize::MIN, mrb.str_new(b"x").as_value()) else {
+    let Err(too_small) = ary.store(&mrb, isize::MIN, mrb.str_new(b"x").unwrap().as_value()) else {
         panic!("no array holds a slot at isize::MIN");
     };
     assert!(too_small.message(&mrb).ends_with("out of array"));
@@ -137,9 +137,9 @@ fn len_and_is_empty_track_the_element_count() {
     assert_eq!(ary.len(), 0);
     assert!(ary.is_empty());
 
-    ary.push(&mrb, mrb.str_new(b"a").as_value())
+    ary.push(&mrb, mrb.str_new(b"a").unwrap().as_value())
         .expect("push to a fresh array succeeds");
-    ary.push(&mrb, mrb.str_new(b"b").as_value())
+    ary.push(&mrb, mrb.str_new(b"b").unwrap().as_value())
         .expect("push to a fresh array succeeds");
 
     assert_eq!(ary.len(), 2);
@@ -163,7 +163,7 @@ fn push_surfaces_frozen_receiver_as_err() {
     )
     .expect("a frozen Array literal is Array-tagged");
     assert!(matches!(
-        frozen.push(&mrb, mrb.str_new(b"x").as_value()),
+        frozen.push(&mrb, mrb.str_new(b"x").unwrap().as_value()),
         Err(Error::Exception(_))
     ));
 }
@@ -172,9 +172,9 @@ fn push_surfaces_frozen_receiver_as_err() {
 fn pop_and_shift_remove_from_each_end() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
-    ary.push(&mrb, mrb.str_new(b"a").as_value())
+    ary.push(&mrb, mrb.str_new(b"a").unwrap().as_value())
         .expect("push succeeds");
-    ary.push(&mrb, mrb.str_new(b"b").as_value())
+    ary.push(&mrb, mrb.str_new(b"b").unwrap().as_value())
         .expect("push succeeds");
 
     assert_eq!(
@@ -204,13 +204,13 @@ fn pop_and_shift_remove_from_each_end() {
 fn unshift_prepends_and_concat_extends() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
-    ary.push(&mrb, mrb.str_new(b"mid").as_value())
+    ary.push(&mrb, mrb.str_new(b"mid").unwrap().as_value())
         .expect("push succeeds");
-    ary.unshift(&mrb, mrb.str_new(b"head").as_value())
+    ary.unshift(&mrb, mrb.str_new(b"head").unwrap().as_value())
         .expect("unshift succeeds");
 
     let tail = mrb.ary_new();
-    tail.push(&mrb, mrb.str_new(b"tail").as_value())
+    tail.push(&mrb, mrb.str_new(b"tail").unwrap().as_value())
         .expect("push succeeds");
     ary.concat(&mrb, tail).expect("concat succeeds");
 
@@ -238,7 +238,7 @@ fn unshift_prepends_and_concat_extends() {
 fn clear_empties_and_dup_copies_independently() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
-    ary.push(&mrb, mrb.str_new(b"x").as_value())
+    ary.push(&mrb, mrb.str_new(b"x").unwrap().as_value())
         .expect("push succeeds");
 
     let copy = ary.dup(&mrb);
@@ -299,7 +299,7 @@ fn replace_swaps_the_whole_contents_in_place() {
 fn resize_grows_with_nil_and_truncates() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
-    ary.push(&mrb, mrb.str_new(b"a").as_value())
+    ary.push(&mrb, mrb.str_new(b"a").unwrap().as_value())
         .expect("push succeeds");
 
     // Growing past the current length fills the new slots with nil.
@@ -497,7 +497,7 @@ fn join_renders_elements_with_a_separator() {
     // Each element's to_s runs and the separator sits between adjacent
     // renderings.
     let joined = ary
-        .join(&mrb, mrb.str_new(b","))
+        .join(&mrb, mrb.str_new(b",").unwrap())
         .expect("join with a separator succeeds");
     assert_eq!(joined.owned_bytes(), b"1,2,3".to_vec());
 
@@ -567,7 +567,7 @@ fn remaining_mutators_surface_frozen_receiver_as_err() {
     let other = mrb.ary_new();
 
     assert!(matches!(
-        frozen.unshift(&mrb, mrb.str_new(b"x").as_value()),
+        frozen.unshift(&mrb, mrb.str_new(b"x").unwrap().as_value()),
         Err(Error::Exception(_))
     ));
     assert!(matches!(
@@ -587,7 +587,7 @@ fn remaining_mutators_surface_frozen_receiver_as_err() {
     // An in-range indexed write reaches the frozen check too, not just
     // the out-of-range path pinned above.
     assert!(matches!(
-        frozen.store(&mrb, 0, mrb.str_new(b"x").as_value()),
+        frozen.store(&mrb, 0, mrb.str_new(b"x").unwrap().as_value()),
         Err(Error::Exception(_))
     ));
 }
@@ -702,7 +702,7 @@ fn entries_reads_a_slot_changed_mid_walk_as_its_current_value() {
         "1"
     );
 
-    ary.store(&mrb, 2, mrb.str_new(b"changed").as_value())
+    ary.store(&mrb, 2, mrb.str_new(b"changed").unwrap().as_value())
         .expect("an in-range store succeeds");
 
     assert_eq!(

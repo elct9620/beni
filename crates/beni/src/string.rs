@@ -368,21 +368,24 @@ impl RString {
     /// holding both operands' bytes, Ruby's `String#+`. It allocates a new
     /// string and copies the bytes, mutating neither operand — the
     /// non-mutating counterpart of `buf_append`, which grows its receiver in
-    /// place. With both sides String-tagged it dispatches nothing and never
-    /// raises, so it returns the new `RString` directly. Mirrors `dup`.
+    /// place. It dispatches nothing; a sum past the archive's string
+    /// length limit surfaces as `Err` carrying mruby's `ArgumentError`.
     #[inline]
-    pub fn plus(self, mrb: &Mrb, other: RString) -> RString {
-        // SAFETY: `self` and `other` are String-tagged by the newtype
-        // contract and share the VM; `mrb_str_plus` reads only their
-        // byte buffers and returns a fresh String-tagged value, so the
-        // unchecked wrap is sound.
-        unsafe {
-            RString::from_value_unchecked(Value::from_raw_unchecked(sys::mrb_str_plus(
-                mrb.as_ptr(),
-                self.0.as_raw(),
-                other.0.as_raw(),
-            )))
-        }
+    pub fn plus(self, mrb: &Mrb, other: RString) -> Result<RString, Error> {
+        mrb.protect(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame; `self` and
+            // `other` are String-tagged by the newtype contract and share
+            // the VM. `mrb_str_plus` raises past the length limit, caught
+            // by `protect`, and otherwise returns a fresh String-tagged
+            // value.
+            unsafe {
+                RString::from_value_unchecked(Value::from_raw_unchecked(sys::mrb_str_plus(
+                    mrb.as_ptr(),
+                    self.0.as_raw(),
+                    other.0.as_raw(),
+                )))
+            }
+        })
     }
 
     /// `mrb_str_cmp(mrb, self, other)` — order this string against
@@ -552,52 +555,55 @@ crate::value::value_backed_repr!(RString);
 crate::try_convert::tagged_conversions!(RString, sys::MRB_TT_STRING => "String");
 
 /// A Rust value that converts into a string handle, for an argument only
-/// a string fills. Mirrors magnus's `IntoRString`.
+/// a string fills. Mirrors magnus's `IntoRString`, answering a `Result`
+/// where magnus's cannot fail for the reason `TryIntoValue` gives: a new
+/// string past the archive's length limit is refused.
 pub trait IntoRString: Sized {
     /// `self` as a string handle, a new string unless it already is one.
-    fn into_r_string(self, mrb: &Mrb) -> RString;
+    fn into_r_string(self, mrb: &Mrb) -> Result<RString, Error>;
 }
 
 impl IntoRString for RString {
     #[inline]
-    fn into_r_string(self, _mrb: &Mrb) -> RString {
-        self
+    fn into_r_string(self, _mrb: &Mrb) -> Result<RString, Error> {
+        Ok(self)
     }
 }
 
 impl IntoRString for &str {
     #[inline]
-    fn into_r_string(self, mrb: &Mrb) -> RString {
+    fn into_r_string(self, mrb: &Mrb) -> Result<RString, Error> {
         mrb.str_new(self.as_bytes())
     }
 }
 
 impl IntoRString for String {
     #[inline]
-    fn into_r_string(self, mrb: &Mrb) -> RString {
+    fn into_r_string(self, mrb: &Mrb) -> Result<RString, Error> {
         self.as_str().into_r_string(mrb)
     }
 }
 
 impl IntoRString for &core::ffi::CStr {
     #[inline]
-    fn into_r_string(self, mrb: &Mrb) -> RString {
+    fn into_r_string(self, mrb: &Mrb) -> Result<RString, Error> {
         mrb.str_from_c_str(self)
     }
 }
 
 impl IntoRString for std::ffi::CString {
     #[inline]
-    fn into_r_string(self, mrb: &Mrb) -> RString {
+    fn into_r_string(self, mrb: &Mrb) -> Result<RString, Error> {
         self.as_c_str().into_r_string(mrb)
     }
 }
 
 impl IntoRString for &std::path::Path {
-    /// The path as its `IntoValue` conversion renders it.
+    /// The path as its `TryIntoValue` conversion renders it.
     #[inline]
-    fn into_r_string(self, mrb: &Mrb) -> RString {
-        // SAFETY: a path converts into a new String.
-        unsafe { RString::from_value_unchecked(crate::IntoValue::into_value(self, mrb)) }
+    fn into_r_string(self, mrb: &Mrb) -> Result<RString, Error> {
+        crate::TryIntoValue::try_into_value(self, mrb)
+            // SAFETY: a path converts into a new String.
+            .map(|v| unsafe { RString::from_value_unchecked(v) })
     }
 }

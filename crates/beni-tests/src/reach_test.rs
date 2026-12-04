@@ -162,7 +162,7 @@ fn a_pending_exception_outlives_its_clearing() {
         .exc_get("RuntimeError")
         .expect("RuntimeError is a core class");
     stored_carrier(&mrb, &DROPS, |obj| {
-        let exc = runtime_error.new_str(&mrb, mrb.str_new("staged".as_bytes()));
+        let exc = runtime_error.new_str(&mrb, mrb.str_new("staged".as_bytes()).unwrap());
         exc.ivar_set(&mrb, "@probe", obj)
             .expect("ivar_set must succeed");
         // SAFETY: `exc` is an exception object from this VM.
@@ -203,7 +203,7 @@ fn a_root_outlives_a_program_clearing_every_array() {
 
 #[test]
 fn a_lazy_value_outlives_a_program_clearing_every_array() {
-    static HELD: Lazy<RString> = Lazy::new(|mrb| mrb.str_new(b"held"));
+    static HELD: Lazy<RString> = Lazy::new(|mrb| mrb.str_new(b"held").unwrap());
     let mrb = open_mrb();
     Lazy::force(&HELD, &mrb);
 
@@ -224,7 +224,7 @@ fn a_walk_visits_every_pair_after_a_visit_clears_every_array() {
         hash.aset(
             &mrb,
             key.into_value(&mrb),
-            mrb.str_new(val.as_bytes()).as_value(),
+            mrb.str_new(val.as_bytes()).unwrap().as_value(),
         )
         .expect("set must succeed");
     }

@@ -73,7 +73,7 @@ fn a_registered_value_survives_collection() {
         drop(scope);
     }
     for _ in 0..64 {
-        let _ = mrb.str_new(b"garbage");
+        let _ = mrb.str_new(b"garbage").unwrap();
     }
 
     mrb.gc_start();

@@ -30,8 +30,8 @@
 //! read can fail.
 
 use crate::{
-    sys::AsRawValue, Class, Error, ExceptionClass, IntoId, IntoValue, Module, Mrb, RClass, RModule,
-    ReprValue, TryConvert, Value,
+    sys::AsRawValue, Class, Error, ExceptionClass, IntoId, Module, Mrb, RClass, RModule, ReprValue,
+    TryConvert, TryIntoValue, Value,
 };
 use beni_sys as sys;
 
@@ -186,7 +186,7 @@ impl Mrb {
     /// Reachable as `name` and as `Object::name`; surfaces an `Err` when
     /// `Object` is frozen or its `const_added` hook raises.
     #[inline]
-    pub fn define_global_const<K: IntoId, U: crate::IntoValue>(
+    pub fn define_global_const<K: IntoId, U: crate::TryIntoValue>(
         &self,
         name: K,
         val: U,
@@ -199,9 +199,9 @@ impl Mrb {
     /// one, as CRuby's `rb_gv_set`. The assignment itself never fails;
     /// the `Err` it carries is the key's own.
     #[inline]
-    pub fn gv_set<K: IntoId, T: IntoValue>(&self, name: K, val: T) -> Result<(), Error> {
+    pub fn gv_set<K: IntoId, T: TryIntoValue>(&self, name: K, val: T) -> Result<(), Error> {
         let sym = crate::symbol::key(self, crate::symbol::Namespace::Gvar, name)?.to_raw();
-        let val = val.into_value(self);
+        let val = val.try_into_value(self)?;
         // SAFETY: `self` is alive; `val` originates from the same VM.
         unsafe { sys::mrb_gv_set(self.as_ptr(), sym, val.as_raw()) };
         Ok(())

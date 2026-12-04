@@ -129,7 +129,7 @@ fn caller_paths(mrb: &Mrb, _self: Value) -> Result<RArray, Error> {
         let second = frames.frame_path(2);
         let ary = mrb.ary_new();
         for path in [first, second] {
-            ary.push(mrb, path.as_deref().unwrap_or("").into_value(mrb))?;
+            ary.push(mrb, path.as_deref().unwrap_or(""))?;
         }
         Ok::<_, Error>(ary)
     })?;
@@ -169,7 +169,7 @@ fn caller_path_across_a_sweep(mrb: &Mrb, _self: Value) -> Result<RArray, Error> 
             "{SWEEPING_INTERNS}.times {{ |i| \"swept_#{{i}}\".to_sym }}"
         ))?;
         let ary = mrb.ary_new();
-        ary.push(mrb, read.as_deref().unwrap_or("").into_value(mrb))?;
+        ary.push(mrb, read.as_deref().unwrap_or(""))?;
         Ok::<_, Error>(ary)
     })?;
     Ok(RArray::from_value(read).expect("the closure answers an Array"))

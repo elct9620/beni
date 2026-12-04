@@ -256,7 +256,7 @@ fn define_error_nests_under_a_namespace() {
         .expect("defining the nested exception class must succeed");
     assert_eq!(nested.name(&mrb), "BeniErrors::ParseError");
     assert!(nested
-        .new_str(&mrb, mrb.str_new("nested".as_bytes()))
+        .new_str(&mrb, mrb.str_new("nested".as_bytes()).unwrap())
         .as_value()
         .is::<beni::Exception>());
 }

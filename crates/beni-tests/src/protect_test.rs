@@ -6,7 +6,7 @@ use beni::Error;
 fn protect_returns_the_body_value_on_success() {
     let mrb = open_mrb();
 
-    let got = beni::sys::protect(&mrb, |m| m.str_new(b"ok").as_value())
+    let got = beni::sys::protect(&mrb, |m| m.str_new(b"ok").unwrap().as_value())
         .expect("a non-raising body must come back Ok");
 
     assert_eq!(got.to_string(&mrb), "ok");

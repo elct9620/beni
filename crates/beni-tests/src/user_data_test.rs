@@ -97,7 +97,7 @@ fn closing_the_interpreter_drops_the_held_value() {
 // called on, reached through the borrow the method frame hands it.
 fn realm_name(mrb: &Mrb, _self: Value) -> Value {
     match mrb.user_data::<Realm>() {
-        Some(realm) => mrb.str_new(realm.name.as_bytes()).as_value(),
+        Some(realm) => mrb.str_new(realm.name.as_bytes()).unwrap().as_value(),
         None => beni::value::qnil().as_value(),
     }
 }

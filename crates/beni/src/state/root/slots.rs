@@ -14,7 +14,7 @@ use beni_sys as sys;
 const PERMANENT: usize = 0;
 
 static TABLE: Lazy<RArray> = Lazy::new(|mrb| {
-    let table = mrb.hidden_ary_new_capa(1);
+    let table = mrb.hidden_ary_new();
     table
         .push(mrb, Value::from_int(mrb, 0))
         .expect("a fresh Array accepts a push");
@@ -73,8 +73,8 @@ mod tests {
     #[test]
     fn a_released_slot_is_reused_by_the_next_root() {
         let mrb = Mrb::open().expect("Mrb::open needs a staged mruby archive");
-        let first = mrb.str_new(b"first").as_value();
-        let second = mrb.str_new(b"second").as_value();
+        let first = mrb.str_new(b"first").unwrap().as_value();
+        let second = mrb.str_new(b"second").unwrap().as_value();
 
         let slot = claim(&mrb, first);
         release(&mrb, slot);

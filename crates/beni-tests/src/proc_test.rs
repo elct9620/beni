@@ -224,7 +224,7 @@ fn a_rust_defined_proc_receives_the_call_block() {
 }
 
 fn collect(mrb: &Mrb, args: &[Value], _block: Option<Proc>) -> RArray {
-    mrb.ary_new_from_values(args)
+    mrb.ary_new_from_values(args).unwrap()
 }
 
 #[test]

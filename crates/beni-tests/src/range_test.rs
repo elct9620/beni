@@ -35,7 +35,11 @@ fn range_new_surfaces_incomparable_bounds_as_err() {
     // A String and an Integer share no ordering, so mruby raises
     // ArgumentError ("bad value for range") — protect catches it into
     // Err rather than long-jumping across FFI.
-    let result = mrb.range_new(mrb.str_new(b"a").as_value(), 42.into_value(&mrb), false);
+    let result = mrb.range_new(
+        mrb.str_new(b"a").unwrap().as_value(),
+        42.into_value(&mrb),
+        false,
+    );
     assert!(matches!(result, Err(Error::Exception(_))));
 }
 

@@ -143,6 +143,7 @@ fn to_sym_coerces_symbol_string_and_rejects_others() {
     // matches interning the same name directly.
     let from_str = mrb
         .str_new(b"key")
+        .unwrap()
         .as_value()
         .to_sym(&mrb)
         .expect("a string value coerces");
@@ -161,7 +162,7 @@ fn from_value_discriminates_the_symbol_tag() {
 
     assert!(Symbol::from_value(sym_val).is_some());
     // A non-symbol value — and an immediate — both reject.
-    assert!(Symbol::from_value(mrb.str_new(b"k").as_value()).is_none());
+    assert!(Symbol::from_value(mrb.str_new(b"k").unwrap().as_value()).is_none());
     assert!(Symbol::from_value(42i32.into_value(&mrb)).is_none());
 }
 
@@ -177,7 +178,7 @@ fn a_name_too_long_to_be_a_symbol_surfaces_as_argument_error() {
     let Err(via_new) = Symbol::new(&mrb, &name) else {
         panic!("interning the name must refuse it");
     };
-    let Err(via_coercion) = mrb.str_new(&bytes).as_value().to_sym(&mrb) else {
+    let Err(via_coercion) = mrb.str_new(&bytes).unwrap().as_value().to_sym(&mrb) else {
         panic!("coercing the string must refuse it");
     };
 
@@ -212,7 +213,7 @@ fn a_symbol_and_its_id_convert_and_compare_across_the_split() {
 #[test]
 fn an_id_keys_a_named_operation_like_its_name() {
     let mrb = open_mrb();
-    let receiver = mrb.str_new(b"beni").as_value();
+    let receiver = mrb.str_new(b"beni").unwrap().as_value();
     let id = mrb.intern(b"upcase").expect("the name interns");
 
     let by_id = receiver.funcall(&mrb, id, ()).expect("the call runs");

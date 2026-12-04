@@ -3,7 +3,8 @@
 //!
 //! This is beni's small slice of the magnus conversion contract:
 //! `IntoValue` mirrors magnus's `IntoValue` (Rust → value, infallible
-//! boxing), `FromValue` mirrors magnus's `from_value` (value → Rust,
+//! boxing), `TryIntoValue` carries the conversions mruby's length limits
+//! can refuse, `FromValue` mirrors magnus's `from_value` (value → Rust,
 //! exact-tag downcast); the argument conversion, magnus's `TryConvert`,
 //! lives in `try_convert`. Both are the safe seam over the tag checks and
 //! unchecked unboxing a conversion runs behind.
@@ -14,7 +15,7 @@
 //! typed handle's conversions sit beside the handle, and every conversion
 //! copies rather than borrowing VM storage.
 
-use crate::{sys, sys::AsRawValue, Mrb, RString, ReprValue, Value};
+use crate::{sys, sys::AsRawValue, Error, Mrb, RString, ReprValue, Value};
 
 /// Box a Rust value into an mruby `Value`. Infallible — every
 /// implementor has a total mapping into the value domain. Mirrors
@@ -97,6 +98,33 @@ use crate::{sys, sys::AsRawValue, Mrb, RString, ReprValue, Value};
 /// ```
 pub trait IntoValue {
     fn into_value(self, mrb: &Mrb) -> Value;
+}
+
+/// Convert a Rust value into an mruby `Value`, or the `Err` carrying the
+/// exception mruby raised while building it. Every operation that takes
+/// a Rust value takes it through this trait, and every `IntoValue` type
+/// converts through it without failing.
+///
+/// The text, collection, and `Option` conversions live here rather than
+/// on `IntoValue`, where magnus has them: mruby bounds a string's and an
+/// array's length by build settings CRuby lacks (`MRB_STR_LENGTH_MAX`,
+/// `MRB_ARY_LENGTH_MAX`; `str_check_length`, `vendor/mruby/src/string.c`;
+/// `ary_check_too_big`, `vendor/mruby/src/array.c`), so a long enough
+/// value fails to convert where magnus's cannot:
+///
+/// ```compile_fail
+/// fn converts<T: beni::IntoValue>() {}
+/// converts::<Vec<i32>>();
+/// ```
+pub trait TryIntoValue {
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error>;
+}
+
+impl<T: IntoValue> TryIntoValue for T {
+    #[inline]
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        Ok(self.into_value(mrb))
+    }
 }
 
 /// Downcast an mruby `Value` to a Rust type, returning `None` when
@@ -251,72 +279,73 @@ impl IntoValue for () {
     }
 }
 
-impl IntoValue for &str {
+impl TryIntoValue for &str {
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
-        mrb.str_new(self.as_bytes()).as_value()
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        mrb.str_new(self.as_bytes()).map(ReprValue::as_value)
     }
 }
 
-impl IntoValue for String {
+impl TryIntoValue for String {
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
-        self.as_str().into_value(mrb)
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        self.as_str().try_into_value(mrb)
     }
 }
 
-impl IntoValue for char {
+impl TryIntoValue for char {
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
-        self.encode_utf8(&mut [0; 4]).into_value(mrb)
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        self.encode_utf8(&mut [0; 4]).try_into_value(mrb)
     }
 }
 
-impl IntoValue for &core::ffi::CStr {
+impl TryIntoValue for &core::ffi::CStr {
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
-        mrb.str_from_c_str(self).as_value()
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        mrb.str_from_c_str(self).map(ReprValue::as_value)
     }
 }
 
-impl IntoValue for std::ffi::CString {
+impl TryIntoValue for std::ffi::CString {
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
-        self.as_c_str().into_value(mrb)
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        self.as_c_str().try_into_value(mrb)
     }
 }
 
-impl IntoValue for &std::path::Path {
+impl TryIntoValue for &std::path::Path {
     /// The path's bytes on a Unix target. mruby has no encodings, so any
     /// other target takes the UTF-8 text magnus falls back to where it
     /// finds no UTF-16 encoding.
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
         #[cfg(unix)]
         {
             use std::os::unix::ffi::OsStrExt;
-            mrb.str_new(self.as_os_str().as_bytes()).as_value()
+            mrb.str_new(self.as_os_str().as_bytes())
+                .map(ReprValue::as_value)
         }
         #[cfg(not(unix))]
         {
-            self.to_string_lossy().as_ref().into_value(mrb)
+            self.to_string_lossy().as_ref().try_into_value(mrb)
         }
     }
 }
 
-impl IntoValue for std::path::PathBuf {
+impl TryIntoValue for std::path::PathBuf {
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
-        self.as_path().into_value(mrb)
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        self.as_path().try_into_value(mrb)
     }
 }
 
-impl<T: IntoValue> IntoValue for Option<T> {
+impl<T: TryIntoValue> TryIntoValue for Option<T> {
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
         match self {
-            Some(t) => t.into_value(mrb),
-            None => crate::value::qnil().as_value(),
+            Some(t) => t.try_into_value(mrb),
+            None => Ok(crate::value::qnil().as_value()),
         }
     }
 }
@@ -335,7 +364,7 @@ impl<T: IntoValue> IntoValue for Option<T> {
 ///
 /// Implement only for a type whose values hold no `Value`, directly or
 /// through any field.
-pub unsafe trait IntoValueFromNative: IntoValue {}
+pub unsafe trait IntoValueFromNative: TryIntoValue {}
 
 macro_rules! into_value_from_native {
     ($($(#[$cfg:meta])* $t:ty),* $(,)?) => {$(
@@ -380,39 +409,45 @@ into_value_from_native!(
 
 unsafe impl<T: IntoValueFromNative> IntoValueFromNative for Option<T> {}
 
-impl<T: IntoValueFromNative> IntoValue for Vec<T> {
-    fn into_value(self, mrb: &Mrb) -> Value {
-        let ary = mrb.ary_new_capa(self.len());
+impl<T: IntoValueFromNative> TryIntoValue for Vec<T> {
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        let ary = mrb.ary_new_capa(self.len())?;
         for item in self {
             // The array holds each element once pushed, so the element's
             // own arena slots release with its scope.
             let _scope = mrb.arena_scope();
-            let v = item.into_value(mrb);
+            let v = item.try_into_value(mrb)?;
             // SAFETY: `mrb` is alive and `ary` is the unfrozen Array just
-            // built; the push raises nothing but the out-of-memory error
-            // every allocation may.
+            // built with room for every element, a length the limit
+            // already admitted; the push raises nothing but the
+            // out-of-memory error every allocation may.
             unsafe { sys::mrb_ary_push(mrb.as_ptr(), ary.as_value().as_raw(), v.as_raw()) };
         }
-        ary.as_value()
+        Ok(ary.as_value())
     }
 }
 
 unsafe impl<T: IntoValueFromNative> IntoValueFromNative for Vec<T> {}
 
 /// A new Hash of each pair, a pair whose key raises while the Hash stores
-/// it left out as magnus's conversion leaves it.
-fn hash_from_pairs<K, V>(mrb: &Mrb, len: usize, pairs: impl Iterator<Item = (K, V)>) -> Value
+/// it left out as magnus's conversion leaves it, or the first `Err` a
+/// key's or value's own conversion answers.
+fn hash_from_pairs<K, V>(
+    mrb: &Mrb,
+    len: usize,
+    pairs: impl Iterator<Item = (K, V)>,
+) -> Result<Value, Error>
 where
     K: IntoValueFromNative,
     V: IntoValueFromNative,
 {
-    let hash = mrb.hash_new_capa(len);
+    let hash = mrb.hash_new_capa(len)?;
     for (k, v) in pairs {
         // The hash holds each pair once stored, so the pair's own arena
         // slots release with its scope.
         let _scope = mrb.arena_scope();
-        let key = k.into_value(mrb);
-        let val = v.into_value(mrb);
+        let key = k.try_into_value(mrb)?;
+        let val = v.try_into_value(mrb)?;
         let _ = mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame and `hash`
             // is the unfrozen Hash just built; storing the key may
@@ -427,15 +462,15 @@ where
             };
         });
     }
-    hash.as_value()
+    Ok(hash.as_value())
 }
 
-impl<K, V> IntoValue for std::collections::HashMap<K, V>
+impl<K, V> TryIntoValue for std::collections::HashMap<K, V>
 where
     K: IntoValueFromNative,
     V: IntoValueFromNative,
 {
-    fn into_value(self, mrb: &Mrb) -> Value {
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
         let len = self.len();
         hash_from_pairs(mrb, len, self.into_iter())
     }
@@ -448,12 +483,12 @@ where
 {
 }
 
-impl<K, V> IntoValue for std::collections::BTreeMap<K, V>
+impl<K, V> TryIntoValue for std::collections::BTreeMap<K, V>
 where
     K: IntoValueFromNative,
     V: IntoValueFromNative,
 {
-    fn into_value(self, mrb: &Mrb) -> Value {
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
         let len = self.len();
         hash_from_pairs(mrb, len, self.into_iter())
     }
@@ -468,9 +503,10 @@ where
 
 macro_rules! into_value_tuple {
     ($($t:ident $i:tt),+) => {
-        impl<$($t: IntoValue),+> IntoValue for ($($t,)+) {
-            fn into_value(self, mrb: &Mrb) -> Value {
-                mrb.ary_new_from_values(&[$(self.$i.into_value(mrb)),+]).as_value()
+        impl<$($t: TryIntoValue),+> TryIntoValue for ($($t,)+) {
+            fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+                mrb.ary_new_from_values(&[$(self.$i.try_into_value(mrb)?),+])
+                    .map(ReprValue::as_value)
             }
         }
 
@@ -493,7 +529,8 @@ into_value_tuple!(T0 0, T1 1, T2 2, T3 3, T4 4, T5 5, T6 6, T7 7, T8 8, T9 9, T1
 
 /// The positional arguments a Ruby call is handed. Mirrors magnus's
 /// `ArgList`: a slice or fixed-length array of value handles, or a tuple
-/// of up to twelve Rust values each through `IntoValue`.
+/// of up to twelve Rust values each through `TryIntoValue`, whose `Err`
+/// the conversion answers where magnus's cannot fail.
 ///
 /// It carries no keywords, where magnus's tuples may end in `KwArgs`:
 /// mruby's C call passes none, setting no keyword count
@@ -503,8 +540,9 @@ pub trait ArgList {
     /// The values the call reads, in order.
     type Output: AsRef<[Value]>;
 
-    /// Convert `self` into the values the call reads.
-    fn into_arg_list_with(self, mrb: &Mrb) -> Self::Output;
+    /// Convert `self` into the values the call reads, or the first
+    /// element's conversion `Err`.
+    fn into_arg_list_with(self, mrb: &Mrb) -> Result<Self::Output, Error>;
 }
 
 impl<'a, T: ReprValue> ArgList for &'a [T] {
@@ -513,8 +551,8 @@ impl<'a, T: ReprValue> ArgList for &'a [T] {
     type Output = std::borrow::Cow<'a, [Value]>;
 
     #[inline]
-    fn into_arg_list_with(self, _mrb: &Mrb) -> Self::Output {
-        if <T as crate::value::private::ReprValue>::VALUE_LAYOUT {
+    fn into_arg_list_with(self, _mrb: &Mrb) -> Result<Self::Output, Error> {
+        Ok(if <T as crate::value::private::ReprValue>::VALUE_LAYOUT {
             // SAFETY: `VALUE_LAYOUT` holds only for a type
             // `#[repr(transparent)]` over `Value`, so the slice is a slice
             // of values in place.
@@ -523,7 +561,7 @@ impl<'a, T: ReprValue> ArgList for &'a [T] {
             })
         } else {
             std::borrow::Cow::Owned(self.iter().map(|v| v.as_value()).collect())
-        }
+        })
     }
 }
 
@@ -531,21 +569,21 @@ impl<T: ReprValue, const N: usize> ArgList for [T; N] {
     type Output = [Value; N];
 
     #[inline]
-    fn into_arg_list_with(self, _mrb: &Mrb) -> Self::Output {
-        self.map(ReprValue::as_value)
+    fn into_arg_list_with(self, _mrb: &Mrb) -> Result<Self::Output, Error> {
+        Ok(self.map(ReprValue::as_value))
     }
 }
 
 macro_rules! arg_list_tuple {
     ($len:literal; $($t:ident $i:tt),*) => {
-        impl<$($t: IntoValue),*> ArgList for ($($t,)*) {
+        impl<$($t: TryIntoValue),*> ArgList for ($($t,)*) {
             type Output = [Value; $len];
 
             #[inline]
-            fn into_arg_list_with(self, mrb: &Mrb) -> Self::Output {
+            fn into_arg_list_with(self, mrb: &Mrb) -> Result<Self::Output, Error> {
                 // The empty list converts nothing.
                 let _ = mrb;
-                [$(self.$i.into_value(mrb)),*]
+                Ok([$(self.$i.try_into_value(mrb)?),*])
             }
         }
     };
@@ -566,10 +604,10 @@ arg_list_tuple!(11; T0 0, T1 1, T2 2, T3 3, T4 4, T5 5, T6 6, T7 7, T8 8, T9 9, 
 arg_list_tuple!(12; T0 0, T1 1, T2 2, T3 3, T4 4, T5 5, T6 6, T7 7, T8 8, T9 9, T10 10, T11 11);
 
 #[cfg(feature = "bytes")]
-impl IntoValue for bytes::Bytes {
+impl TryIntoValue for bytes::Bytes {
     #[inline]
-    fn into_value(self, mrb: &Mrb) -> Value {
-        crate::ReprValue::as_value(mrb.str_new(&self))
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        mrb.str_new(&self).map(ReprValue::as_value)
     }
 }
 

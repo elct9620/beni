@@ -9,19 +9,19 @@ fn aset_and_aref_roundtrip_with_nil_for_an_absent_key() {
 
     hash.aset(
         &mrb,
-        mrb.str_new(b"k").as_value(),
-        mrb.str_new(b"v").as_value(),
+        mrb.str_new(b"k").unwrap().as_value(),
+        mrb.str_new(b"v").unwrap().as_value(),
     )
     .expect("assigning into a fresh hash succeeds");
 
     assert_eq!(
-        hash.aref::<_, Value>(&mrb, mrb.str_new(b"k").as_value())
+        hash.aref::<_, Value>(&mrb, mrb.str_new(b"k").unwrap().as_value())
             .expect("a present string key reads without raising")
             .to_string(&mrb),
         "v"
     );
     assert!(hash
-        .aref::<_, Value>(&mrb, mrb.str_new(b"absent").as_value())
+        .aref::<_, Value>(&mrb, mrb.str_new(b"absent").unwrap().as_value())
         .expect("an absent string key reads without raising")
         .is_nil());
 }
@@ -33,11 +33,11 @@ fn keys_returns_the_typed_key_array() {
 
     hash.aset(
         &mrb,
-        mrb.str_new(b"k").as_value(),
-        mrb.str_new(b"v").as_value(),
+        mrb.str_new(b"k").unwrap().as_value(),
+        mrb.str_new(b"v").unwrap().as_value(),
     )
     .expect("assigning into a fresh hash succeeds");
-    let keys = hash.keys(&mrb);
+    let keys = hash.keys(&mrb).unwrap();
 
     assert_eq!(
         keys.entry::<Value>(&mrb, 0)
@@ -70,8 +70,8 @@ fn set_surfaces_frozen_receiver_as_err() {
     assert!(matches!(
         frozen.aset(
             &mrb,
-            mrb.str_new(b"k").as_value(),
-            mrb.str_new(b"v").as_value()
+            mrb.str_new(b"k").unwrap().as_value(),
+            mrb.str_new(b"v").unwrap().as_value()
         ),
         Err(Error::Exception(_))
     ));
@@ -100,12 +100,12 @@ fn keyed_operations_surface_a_raising_key_as_err() {
     let hash = mrb.hash_new();
     hash.aset(
         &mrb,
-        mrb.str_new(b"seed").as_value(),
+        mrb.str_new(b"seed").unwrap().as_value(),
         beni::value::qnil().as_value(),
     )
     .expect("seeding a plain key does not raise");
 
-    let v = mrb.str_new(b"v").as_value();
+    let v = mrb.str_new(b"v").unwrap().as_value();
     assert!(matches!(hash.aset(&mrb, key, v), Err(Error::Exception(_))));
     assert!(matches!(
         hash.aref::<_, Value>(&mrb, key),
@@ -147,7 +147,7 @@ fn read_surfaces_a_raising_default_as_err() {
     );
 
     assert!(matches!(
-        hash.aref::<_, Value>(&mrb, mrb.str_new(b"absent").as_value()),
+        hash.aref::<_, Value>(&mrb, mrb.str_new(b"absent").unwrap().as_value()),
         Err(Error::Exception(_))
     ));
 }
@@ -161,8 +161,8 @@ fn values_size_and_emptiness_read_the_structure() {
 
     hash.aset(
         &mrb,
-        mrb.str_new(b"k").as_value(),
-        mrb.str_new(b"v").as_value(),
+        mrb.str_new(b"k").unwrap().as_value(),
+        mrb.str_new(b"v").unwrap().as_value(),
     )
     .expect("set succeeds");
 
@@ -170,6 +170,7 @@ fn values_size_and_emptiness_read_the_structure() {
     assert!(!hash.is_empty());
     assert_eq!(
         hash.values(&mrb)
+            .unwrap()
             .entry::<Value>(&mrb, 0)
             .expect("the element reads")
             .to_string(&mrb),
@@ -181,17 +182,17 @@ fn values_size_and_emptiness_read_the_structure() {
 fn contains_key_and_lookup2_read_by_key() {
     let mrb = open_mrb();
     let hash = mrb.hash_new();
-    let k = mrb.str_new(b"k").as_value();
-    hash.aset(&mrb, k, mrb.str_new(b"v").as_value())
+    let k = mrb.str_new(b"k").unwrap().as_value();
+    hash.aset(&mrb, k, mrb.str_new(b"v").unwrap().as_value())
         .expect("set succeeds");
 
     assert!(hash.contains_key(&mrb, k).expect("key test succeeds"));
     assert!(!hash
-        .contains_key(&mrb, mrb.str_new(b"absent").as_value())
+        .contains_key(&mrb, mrb.str_new(b"absent").unwrap().as_value())
         .expect("key test succeeds"));
 
     assert_eq!(
-        hash.lookup2::<_, _, Value>(&mrb, k, mrb.str_new(b"def").as_value())
+        hash.lookup2::<_, _, Value>(&mrb, k, mrb.str_new(b"def").unwrap().as_value())
             .expect("fetch succeeds")
             .to_string(&mrb),
         "v"
@@ -200,8 +201,8 @@ fn contains_key_and_lookup2_read_by_key() {
     assert_eq!(
         hash.lookup2::<_, _, Value>(
             &mrb,
-            mrb.str_new(b"absent").as_value(),
-            mrb.str_new(b"def").as_value(),
+            mrb.str_new(b"absent").unwrap().as_value(),
+            mrb.str_new(b"def").unwrap().as_value(),
         )
         .expect("fetch succeeds")
         .to_string(&mrb),
@@ -213,8 +214,8 @@ fn contains_key_and_lookup2_read_by_key() {
 fn delete_removes_and_update_merges() {
     let mrb = open_mrb();
     let hash = mrb.hash_new();
-    let k = mrb.str_new(b"k").as_value();
-    hash.aset(&mrb, k, mrb.str_new(b"v").as_value())
+    let k = mrb.str_new(b"k").unwrap().as_value();
+    hash.aset(&mrb, k, mrb.str_new(b"v").unwrap().as_value())
         .expect("set succeeds");
 
     assert_eq!(
@@ -229,13 +230,13 @@ fn delete_removes_and_update_merges() {
     other
         .aset(
             &mrb,
-            mrb.str_new(b"a").as_value(),
-            mrb.str_new(b"1").as_value(),
+            mrb.str_new(b"a").unwrap().as_value(),
+            mrb.str_new(b"1").unwrap().as_value(),
         )
         .expect("set succeeds");
     hash.update(&mrb, other).expect("update succeeds");
     assert_eq!(
-        hash.aref::<_, Value>(&mrb, mrb.str_new(b"a").as_value())
+        hash.aref::<_, Value>(&mrb, mrb.str_new(b"a").unwrap().as_value())
             .expect("a present string key reads without raising")
             .to_string(&mrb),
         "1"
@@ -248,8 +249,8 @@ fn clear_empties_the_hash() {
     let hash = mrb.hash_new();
     hash.aset(
         &mrb,
-        mrb.str_new(b"k").as_value(),
-        mrb.str_new(b"v").as_value(),
+        mrb.str_new(b"k").unwrap().as_value(),
+        mrb.str_new(b"v").unwrap().as_value(),
     )
     .expect("set succeeds");
     assert!(!hash.is_empty());
@@ -282,19 +283,19 @@ fn dup_copies_independently() {
     let hash = mrb.hash_new();
     hash.aset(
         &mrb,
-        mrb.str_new(b"k").as_value(),
-        mrb.str_new(b"v").as_value(),
+        mrb.str_new(b"k").unwrap().as_value(),
+        mrb.str_new(b"v").unwrap().as_value(),
     )
     .expect("set succeeds");
 
     let copy = hash.dup(&mrb);
-    hash.delete::<_, Value>(&mrb, mrb.str_new(b"k").as_value())
+    hash.delete::<_, Value>(&mrb, mrb.str_new(b"k").unwrap().as_value())
         .expect("delete succeeds");
 
     // Mutating the original leaves the dup untouched.
     assert!(hash.is_empty());
     assert_eq!(
-        copy.aref::<_, Value>(&mrb, mrb.str_new(b"k").as_value())
+        copy.aref::<_, Value>(&mrb, mrb.str_new(b"k").unwrap().as_value())
             .expect("a present string key reads without raising")
             .to_string(&mrb),
         "v"
@@ -317,7 +318,7 @@ fn delete_surfaces_frozen_receiver_as_err() {
     )
     .expect("a frozen Hash literal is Hash-tagged");
     assert!(matches!(
-        frozen.delete::<_, Value>(&mrb, mrb.str_new(b"a").as_value()),
+        frozen.delete::<_, Value>(&mrb, mrb.str_new(b"a").unwrap().as_value()),
         Err(Error::Exception(_))
     ));
 }
@@ -341,8 +342,8 @@ fn update_surfaces_frozen_receiver_as_err() {
     other
         .aset(
             &mrb,
-            mrb.str_new(b"b").as_value(),
-            mrb.str_new(b"2").as_value(),
+            mrb.str_new(b"b").unwrap().as_value(),
+            mrb.str_new(b"2").unwrap().as_value(),
         )
         .expect("set succeeds");
     assert!(matches!(
@@ -354,8 +355,12 @@ fn update_surfaces_frozen_receiver_as_err() {
 fn abc_hash(mrb: &beni::Mrb) -> beni::RHash {
     let hash = mrb.hash_new();
     for (key, val) in [(b"a", 1i32), (b"b", 2), (b"c", 3)] {
-        hash.aset(mrb, mrb.str_new(key).as_value(), val.into_value(mrb))
-            .expect("set succeeds");
+        hash.aset(
+            mrb,
+            mrb.str_new(key).unwrap().as_value(),
+            val.into_value(mrb),
+        )
+        .expect("set succeeds");
     }
     hash
 }
@@ -451,7 +456,7 @@ fn foreach_ends_when_a_visit_deletes_a_pair_ahead_of_it() {
     let err = hash
         .foreach(&mrb, |_: Value, _: Value| {
             visited += 1;
-            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").as_value())
+            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
                 .expect("the in-walk delete itself does not raise");
             Ok(ForEach::Continue)
         })
@@ -472,8 +477,12 @@ fn foreach_ends_when_a_visit_adds_a_pair() {
     let err = hash
         .foreach(&mrb, |_: Value, _: Value| {
             visited += 1;
-            hash.aset(&mrb, mrb.str_new(b"d").as_value(), 4i32.into_value(&mrb))
-                .expect("the in-walk set itself does not raise");
+            hash.aset(
+                &mrb,
+                mrb.str_new(b"d").unwrap().as_value(),
+                4i32.into_value(&mrb),
+            )
+            .expect("the in-walk set itself does not raise");
             Ok(ForEach::Continue)
         })
         .expect_err("a visit that changes the pair count ends the walk");
@@ -533,7 +542,11 @@ fn foreach_ends_when_a_visit_clears_the_hash() {
     assert_hash_modified(&mrb, &err);
     let other = mrb.hash_new();
     other
-        .aset(&mrb, mrb.str_new(b"x").as_value(), 9i32.into_value(&mrb))
+        .aset(
+            &mrb,
+            mrb.str_new(b"x").unwrap().as_value(),
+            9i32.into_value(&mrb),
+        )
         .expect("the VM is usable after the walk ends");
     assert_eq!(other.len(), 1);
 }
@@ -547,7 +560,7 @@ fn a_pair_count_change_ends_the_walk_even_when_the_visit_stops_it() {
 
     let err = hash
         .foreach(&mrb, |_: Value, _: Value| {
-            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").as_value())
+            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
                 .expect("the in-walk delete itself does not raise");
             Ok(ForEach::Stop)
         })
@@ -564,7 +577,7 @@ fn the_closures_own_err_or_panic_outranks_a_pair_count_change() {
     let hash = abc_hash(&mrb);
     let err = hash
         .foreach(&mrb, |_: Value, _: Value| -> Result<ForEach, Error> {
-            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").as_value())
+            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
                 .expect("the in-walk delete itself does not raise");
             Err(Error::Panic("the closure's own".to_owned()))
         })
@@ -574,7 +587,7 @@ fn the_closures_own_err_or_panic_outranks_a_pair_count_change() {
     let hash = abc_hash(&mrb);
     let err = hash
         .foreach(&mrb, |_: Value, _: Value| -> Result<ForEach, Error> {
-            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").as_value())
+            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
                 .expect("the in-walk delete itself does not raise");
             panic!("boom after deleting");
         })
@@ -632,7 +645,7 @@ fn arena_growth_of_walk(per_visit: usize, fails: bool) -> core::ffi::c_int {
     let before = unsafe { beni::sys::mrb_gc_arena_save_func(mrb.as_ptr()) };
     let walked = hash.foreach(&mrb, |_: Value, _: Value| {
         for _ in 0..per_visit {
-            mrb.str_new(b"made in the visit");
+            mrb.str_new(b"made in the visit").unwrap();
         }
         if fails {
             let class = mrb

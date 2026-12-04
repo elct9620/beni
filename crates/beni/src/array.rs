@@ -14,7 +14,8 @@
 use crate::string::IntoRString;
 use crate::try_convert::length_error;
 use crate::{
-    sys::AsRawValue, Error, IntoValue, Mrb, RString, ReprValue, TryConvert, TryConvertOwned, Value,
+    sys::AsRawValue, Error, Mrb, RString, ReprValue, TryConvert, TryConvertOwned, TryIntoValue,
+    Value,
 };
 use beni_sys as sys;
 
@@ -71,8 +72,8 @@ impl RArray {
     /// surfaces as `Err` rather than long-jumping. Mirrors magnus's
     /// `RArray::push`.
     #[inline]
-    pub fn push<T: IntoValue>(self, mrb: &Mrb, val: T) -> Result<(), Error> {
-        let val = val.into_value(mrb);
+    pub fn push<T: TryIntoValue>(self, mrb: &Mrb, val: T) -> Result<(), Error> {
+        let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // is Array-tagged by the `from_value_unchecked` contract;
@@ -134,8 +135,8 @@ impl RArray {
     /// raises `IndexError`, surfaced here as `Err`. Mirrors magnus's
     /// `RArray::store`.
     #[inline]
-    pub fn store<T: IntoValue>(self, mrb: &Mrb, idx: isize, val: T) -> Result<(), Error> {
-        let val = val.into_value(mrb);
+    pub fn store<T: TryIntoValue>(self, mrb: &Mrb, idx: isize, val: T) -> Result<(), Error> {
+        let val = val.try_into_value(mrb)?;
         // An index outside the archive's `mrb_int` width names no
         // slot; saturate it to the nearest bound so mruby's own
         // range check raises the matching `IndexError` (too large,
@@ -204,8 +205,8 @@ impl RArray {
     /// `Array#unshift`. Prepending to a frozen array raises `FrozenError`,
     /// surfaced as `Err`. Mirrors magnus's `RArray::unshift`.
     #[inline]
-    pub fn unshift<T: IntoValue>(self, mrb: &Mrb, val: T) -> Result<(), Error> {
-        let val = val.into_value(mrb);
+    pub fn unshift<T: TryIntoValue>(self, mrb: &Mrb, val: T) -> Result<(), Error> {
+        let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: as `push`; `mrb_ary_unshift` modifies and may
             // raise `FrozenError` — caught by `protect`.
@@ -291,7 +292,7 @@ impl RArray {
     /// protection.
     #[inline]
     pub fn join<T: IntoRString>(self, mrb: &Mrb, sep: T) -> Result<RString, Error> {
-        let sep = sep.into_r_string(mrb);
+        let sep = sep.into_r_string(mrb)?;
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // is Array-tagged by the `from_value_unchecked` contract;

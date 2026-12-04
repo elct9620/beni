@@ -10,7 +10,8 @@
 //! `Mrb`, per-hash ops (`aset`, `aref`, `foreach`) live here.
 
 use crate::{
-    sys::AsRawValue, Error, IntoValue, Mrb, RArray, ReprValue, TryConvert, TryConvertOwned, Value,
+    sys::AsRawValue, Error, IntoValue, Mrb, RArray, ReprValue, TryConvert, TryConvertOwned,
+    TryIntoValue, Value,
 };
 use beni_sys as sys;
 
@@ -57,9 +58,14 @@ impl RHash {
     /// under exception protection, so either surfaces as `Err` rather than
     /// long-jumping. Mirrors magnus's `RHash::aset`.
     #[inline]
-    pub fn aset<K: IntoValue, V: IntoValue>(self, mrb: &Mrb, key: K, val: V) -> Result<(), Error> {
-        let key = key.into_value(mrb);
-        let val = val.into_value(mrb);
+    pub fn aset<K: TryIntoValue, V: TryIntoValue>(
+        self,
+        mrb: &Mrb,
+        key: K,
+        val: V,
+    ) -> Result<(), Error> {
+        let key = key.try_into_value(mrb)?;
+        let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // is Hash-tagged by the `from_value_unchecked` contract;
@@ -78,8 +84,8 @@ impl RHash {
     /// surfaces that as `Err`, as does a value `U` rejects. Mirrors
     /// magnus's `RHash::aref`.
     #[inline]
-    pub fn aref<K: IntoValue, U: TryConvert>(self, mrb: &Mrb, key: K) -> Result<U, Error> {
-        let key = key.into_value(mrb);
+    pub fn aref<K: TryIntoValue, U: TryConvert>(self, mrb: &Mrb, key: K) -> Result<U, Error> {
+        let key = key.try_into_value(mrb)?;
         let v = mrb.protect(|mrb| {
             // SAFETY: as `contains_key`; `mrb_hash_get` runs the key's
             // `hash`/`eql?` and an absent-key `default` lookup, both of
@@ -91,35 +97,39 @@ impl RHash {
         U::try_convert(v, mrb)
     }
 
-    /// `mrb_hash_keys(mrb, self)` — return the Array of keys as a
-    /// typed `RArray`.
+    /// `mrb_hash_keys(mrb, self)` — the keys as a typed `RArray`, Ruby's
+    /// `Hash#keys`. It dispatches nothing; a hash holding more pairs than
+    /// the archive's array length limit admits surfaces as `Err` carrying
+    /// mruby's `ArgumentError`.
     #[inline]
-    pub fn keys(self, mrb: &Mrb) -> RArray {
-        // SAFETY: `mrb` is alive by the borrow and `self` is Hash-tagged
-        // by the newtype contract; `mrb_hash_keys` dispatches nothing and
-        // always returns an Array-tagged value, so the unchecked wrap is
-        // sound.
-        unsafe {
-            RArray::from_value_unchecked(Value::from_raw_unchecked(sys::mrb_hash_keys(
-                mrb.as_ptr(),
-                self.0.as_raw(),
-            )))
-        }
+    pub fn keys(self, mrb: &Mrb) -> Result<RArray, Error> {
+        mrb.protect(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame and `self`
+            // is Hash-tagged by the newtype contract; `mrb_hash_keys`
+            // raises past the length limit, caught by `protect`, and
+            // otherwise returns an Array-tagged value.
+            unsafe {
+                RArray::from_value_unchecked(Value::from_raw_unchecked(sys::mrb_hash_keys(
+                    mrb.as_ptr(),
+                    self.0.as_raw(),
+                )))
+            }
+        })
     }
 
     /// `mrb_hash_values(mrb, self)` — the values as a typed `RArray`,
-    /// Ruby's `Hash#values`. Mirror of `keys`; a pure read that never
-    /// fails.
+    /// Ruby's `Hash#values`, failing as `keys` does.
     #[inline]
-    pub fn values(self, mrb: &Mrb) -> RArray {
-        // SAFETY: as `keys`; `mrb_hash_values` always returns an
-        // Array-tagged value, so the unchecked wrap is sound.
-        unsafe {
-            RArray::from_value_unchecked(Value::from_raw_unchecked(sys::mrb_hash_values(
-                mrb.as_ptr(),
-                self.0.as_raw(),
-            )))
-        }
+    pub fn values(self, mrb: &Mrb) -> Result<RArray, Error> {
+        mrb.protect(|mrb| {
+            // SAFETY: as `keys`, for `mrb_hash_values`.
+            unsafe {
+                RArray::from_value_unchecked(Value::from_raw_unchecked(sys::mrb_hash_values(
+                    mrb.as_ptr(),
+                    self.0.as_raw(),
+                )))
+            }
+        })
     }
 
     /// `mrb_hash_size` — the number of entries, Ruby's `Hash#size`.
@@ -143,8 +153,8 @@ impl RHash {
     /// may raise; the call runs under exception protection, so that surfaces as
     /// `Err`.
     #[inline]
-    pub fn contains_key<K: IntoValue>(self, mrb: &Mrb, key: K) -> Result<bool, Error> {
-        let key = key.into_value(mrb);
+    pub fn contains_key<K: TryIntoValue>(self, mrb: &Mrb, key: K) -> Result<bool, Error> {
+        let key = key.try_into_value(mrb)?;
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive in the protect frame; `self` is
             // Hash-tagged and `key` shares the VM. `mrb_hash_key_p`
@@ -164,14 +174,14 @@ impl RHash {
     /// surfaces as `Err`, as does a value `V` rejects. Mirrors magnus's
     /// `RHash::lookup2`.
     #[inline]
-    pub fn lookup2<K: IntoValue, D: IntoValue, V: TryConvert>(
+    pub fn lookup2<K: TryIntoValue, D: TryIntoValue, V: TryConvert>(
         self,
         mrb: &Mrb,
         key: K,
         default: D,
     ) -> Result<V, Error> {
-        let key = key.into_value(mrb);
-        let default = default.into_value(mrb);
+        let key = key.try_into_value(mrb)?;
+        let default = default.try_into_value(mrb)?;
         let v = mrb.protect(|mrb| {
             // SAFETY: as `contains_key`; `mrb_hash_fetch` runs the key's
             // `hash`/`eql?` and may raise — caught by `protect`.
@@ -193,8 +203,8 @@ impl RHash {
     /// frozen receiver or a raising key surfaces as `Err`, as does a
     /// former value `U` rejects. Mirrors magnus's `RHash::delete`.
     #[inline]
-    pub fn delete<K: IntoValue, U: TryConvert>(self, mrb: &Mrb, key: K) -> Result<U, Error> {
-        let key = key.into_value(mrb);
+    pub fn delete<K: TryIntoValue, U: TryConvert>(self, mrb: &Mrb, key: K) -> Result<U, Error> {
+        let key = key.try_into_value(mrb)?;
         let v = mrb.protect(|mrb| {
             // SAFETY: as `aset`; `mrb_hash_delete_key` modifies the hash
             // (raises `FrozenError` when frozen) and runs the key's
@@ -277,7 +287,7 @@ impl RHash {
         K: TryConvert,
         V: TryConvert,
     {
-        self.walk(mrb, Some(self.pair_buffer(mrb)), |key, val| {
+        self.walk(mrb, Some(self.pair_buffer(mrb)?), |key, val| {
             func(K::try_convert(key, mrb)?, V::try_convert(val, mrb)?)
         })
     }
@@ -325,7 +335,7 @@ impl RHash {
 
     /// An empty Array with room for every pair, key then value, hidden
     /// from Ruby so no visit can take back what it holds.
-    fn pair_buffer(self, mrb: &Mrb) -> RArray {
+    fn pair_buffer(self, mrb: &Mrb) -> Result<RArray, Error> {
         mrb.hidden_ary_new_capa(2 * self.len())
     }
 
@@ -338,7 +348,11 @@ impl RHash {
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
         #[cfg(mruby_lt_4_1)]
-        let walked = self.walk_snapshot(mrb, held.unwrap_or_else(|| self.pair_buffer(mrb)), visit);
+        let walked = match held {
+            Some(held) => Ok(held),
+            None => self.pair_buffer(mrb),
+        }
+        .and_then(|snapshot| self.walk_snapshot(mrb, snapshot, visit));
         #[cfg(not(mruby_lt_4_1))]
         let walked = self.walk_live(mrb, held, visit);
         walked

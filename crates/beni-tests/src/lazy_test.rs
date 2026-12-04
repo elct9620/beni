@@ -10,7 +10,7 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 static COMPUTED: AtomicUsize = AtomicUsize::new(0);
 static COUNTED: Lazy<RString> = Lazy::new(|mrb| {
     COMPUTED.fetch_add(1, Ordering::SeqCst);
-    mrb.str_new(b"counted")
+    mrb.str_new(b"counted").unwrap()
 });
 
 #[test]
@@ -28,7 +28,7 @@ fn each_interpreter_computes_its_value_once() {
     assert_eq!(b.to_string(&second).expect("UTF-8"), "counted");
 }
 
-static FORCED: Lazy<RString> = Lazy::new(|mrb| mrb.str_new(b"forced"));
+static FORCED: Lazy<RString> = Lazy::new(|mrb| mrb.str_new(b"forced").unwrap());
 
 #[test]
 fn try_get_inner_reads_only_what_force_held() {

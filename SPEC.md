@@ -367,7 +367,7 @@ A third-party trait that bounds a core capability is no dependency feature:
 |---|---|
 | string handle read | reads its bytes as a `Bytes` |
 | `TryConvert` | converts a String into a `Bytes` |
-| `IntoValue` | copies a `Bytes` into a new String |
+| `TryIntoValue` | copies a `Bytes` into a new String |
 
 #### Handle, values, and conversions
 
@@ -377,8 +377,9 @@ definition. These typed conversions cross the Rust/Ruby boundary:
 
 | Conversion | Role |
 |---|---|
-| `IntoValue` | out of Rust |
-| `IntoRString` | out of Rust into a string handle, for an argument only a string fills, mirroring `magnus`'s `IntoRString` |
+| `IntoValue` | out of Rust, total |
+| `TryIntoValue` | out of Rust, refusable past a length limit; covers every `IntoValue` |
+| `IntoRString` | out of Rust into a string handle, for an argument only a string fills, mirroring `magnus`'s `IntoRString`; refusable as `TryIntoValue` is |
 | `FromValue` | the downcast that reads a value only as what its type tag already is |
 | `TryConvert` | the conversion a method's receiver and arguments cross, mirroring `magnus`'s `TryConvert` |
 
@@ -438,33 +439,37 @@ holds values no `isize` does. An `RBignum` answers its sign, `is_positive` and
 
 ##### IntoValue rules
 
-`IntoValue` converts a Rust value or typed handle into a `Value`. Each row is
-total — cannot fail — where its last column says. The rows marked "always" also
-raise nothing and run no Ruby:
+`IntoValue` converts a Rust value or typed handle into a `Value` and cannot
+fail. `TryIntoValue` refuses a value past the string length limit or the array
+length limit with an `Err` carrying `ArgumentError`. Each row names its trait;
+the `IntoValue` rows marked "always" also raise nothing and run no Ruby:
 
-| Source | Result | Total |
+| Source | Result | Trait |
 |---|---|---|
-| `Value` | passes through unchanged | always |
-| a scalar: `bool`, or a Rust integer or float the width rules admit | boxes into its Ruby value | always |
-| `()` | `nil` | always |
-| a typed handle on a Ruby value: every Type discrimination handle but `Qundef`, the `TryConvert`-only handles `NumericValue`, `Time`, `RFile`, and `Enumerator`, and `Obj<T>` | yields that same value | always |
-| `Id` | boxes into the symbol value it names | always |
-| `T: TypedData` | a data carrier: a new instance of the class its type names for it, as `obj_wrap` does | for every type keeping the `TypedData` contract |
-| `Inline<T>` | the handle's own value, an inline struct | for every type keeping the `InlineStruct` contract |
-| a `T` the `InlineStruct` macros implement | a new instance of its type's class, as `Inline::new` does | for every type keeping the `InlineStruct` contract |
-| `String` / `&str` / `char` | a new String of its UTF-8 bytes | — |
-| `CString` / `&CStr` | a copy of its bytes before the NUL in a new String | — |
-| `PathBuf` / `&Path` | a new String of the path's bytes on a Unix target, of its UTF-8 text with each invalid sequence replaced on any other | — |
-| `Bytes`, with the `bytes` feature | a copy of the bytes in a new String | — |
-| `Option<T>` | `nil` for `None`, `T`'s conversion for `Some` | as `T` |
-| a tuple of 1 to 12 elements | a new Array of each element's conversion | — |
-| `Vec<T>` of a native type | a new Array of each element's conversion | — |
-| `HashMap<K, V>` / `BTreeMap<K, V>` of native types | a new Hash of each pair's conversion; a pair whose key raises while the Hash stores it is left out, as `magnus`'s conversion leaves it | — |
+| `Value` | passes through unchanged | `IntoValue`, always |
+| a scalar: `bool`, or a Rust integer or float the width rules admit | boxes into its Ruby value | `IntoValue`, always |
+| `()` | `nil` | `IntoValue`, always |
+| a typed handle on a Ruby value: every Type discrimination handle but `Qundef`, the `TryConvert`-only handles `NumericValue`, `Time`, `RFile`, and `Enumerator`, and `Obj<T>` | yields that same value | `IntoValue`, always |
+| `Id` | boxes into the symbol value it names | `IntoValue`, always |
+| `T: TypedData` | a data carrier: a new instance of the class its type names for it, as `obj_wrap` does | `IntoValue`, for every type keeping the `TypedData` contract |
+| `Inline<T>` | the handle's own value, an inline struct | `IntoValue`, for every type keeping the `InlineStruct` contract |
+| a `T` the `InlineStruct` macros implement | a new instance of its type's class, as `Inline::new` does | `IntoValue`, for every type keeping the `InlineStruct` contract |
+| `String` / `&str` / `char` | a new String of its UTF-8 bytes | `TryIntoValue` |
+| `CString` / `&CStr` | a copy of its bytes before the NUL in a new String | `TryIntoValue` |
+| `PathBuf` / `&Path` | a new String of the path's bytes on a Unix target, of its UTF-8 text with each invalid sequence replaced on any other | `TryIntoValue` |
+| `Bytes`, with the `bytes` feature | a copy of the bytes in a new String | `TryIntoValue` |
+| `Option<T>` | `nil` for `None`, `T`'s conversion for `Some` | `TryIntoValue` |
+| a tuple of 1 to 12 elements | a new Array of each element's conversion | `TryIntoValue` |
+| `Vec<T>` of a native type | a new Array of each element's conversion | `TryIntoValue` |
+| `HashMap<K, V>` / `BTreeMap<K, V>` of native types | a new Hash of each pair's conversion; a pair whose key raises while the Hash stores it is left out, as `magnus`'s conversion leaves it | `TryIntoValue` |
 
 A `Vec` or map converts only native types, the `unsafe` `IntoValueFromNative`
 trait marking them as it does in `magnus`, so no Rust heap structure carries a
 `Value` into the conversion. Each element or pair converts in its own arena
-scope, so the arena grows by the new collection alone, whatever its length.
+scope, so the arena grows by the new collection alone, whatever its length. The
+first element's or pair's `Err` ends the conversion.
+
+###### Number widths
 
 A Rust number type converts into an Integer or Float `Value` only where every
 value it holds fits the configured integer width or configured float width, or
@@ -674,7 +679,9 @@ string constructs four ways:
 | with capacity | an empty string with a preallocated buffer, as Ruby's `String.new(capacity:)` reserves for appends that follow, mirroring `magnus`'s `str_buf_new` |
 | borrowed static | a string aliasing a borrowed static buffer, without copying its bytes |
 
-The borrowed static construction is the no-copy counterpart of the copying
+A copying, C-string, or capacity construction past the string length limit
+answers an `Err` carrying `ArgumentError`. The borrowed static construction
+checks no length and cannot fail. It is the no-copy counterpart of the copying
 conversion. The buffer must stay valid for the whole run of the program, since
 mruby never frees it. The construction enforces this as a `'static` requirement,
 making a dangling alias impossible. mruby treats such a string copy-on-write: an
@@ -808,8 +815,8 @@ symbol.
 The concatenation anchors on mruby's own `mrb_str_plus`. The result is a freshly
 allocated string holding both operands' bytes, and neither operand is mutated.
 It is the non-mutating counterpart of the in-place append, which grows its
-receiver. With both operands already strings, it dispatches nothing and never
-raises, returning the new string directly rather than a fallible result.
+receiver. With both operands already strings, it dispatches nothing; a result
+past the string length limit answers an `Err` carrying `ArgumentError`.
 
 ##### Resize and Search
 
@@ -1014,7 +1021,7 @@ A registered method raises its own exception by building one and returning it as
 
 | Built from | Message |
 |---|---|
-| exception-class handle and Rust bytes | the bytes, copied into a fresh string |
+| exception-class handle and Rust bytes | the bytes, copied into a fresh string; past the string length limit, mruby's `ArgumentError` instead |
 | exception-class handle and an existing mruby `RString` value | the value, carried as-is without a Rust-side copy |
 | a given count and the expected minimum and maximum, when validating its own argument count | the canonical `ArgumentError` ("wrong number of arguments (given N, expected …)") mruby itself produces |
 
@@ -1056,6 +1063,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Converts or computes without dispatching: a `TryConvert` conversion; an instance-variable read, a Range begin / end read, an array element or hash value read or removed, a global-variable read, or the result of a method call, block call, or fiber resume, converted to a requested type; an Integer read out as a Rust integer, a `Fixnum` read into `i64` or `i128` aside; a Float to the Integer it truncates; an arithmetic (add / subtract / multiply) of two numeric values | a `TryConvert` mismatch, as its rule names; an Integer read out beyond its Rust target's range (`RangeError`); either arithmetic operand is non-numeric (`TypeError`); an infinite / NaN float converts to integer (`RangeError`); an integer arithmetic exceeds the configured integer width against an archive other than a bigint archive (`RangeError`) | `Result` |
 | Interns a name, creating its symbol: a C-string, byte-slice, String-value, or static-buffer intern; a string interning its own bytes | the name is `UINT16_MAX` bytes or longer (`ArgumentError`); from mruby 4.1, a new dynamic symbol a sweep leaves no room for (`RuntimeError`) | `Result` |
 | Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a strict parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's normalized slice of a collection length; reading an instance-variable holder's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the bytes are not a valid integer in the radix; a parsed integer is beyond the configured integer width of an archive without bigint; the bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice that does not raise returns its three-way outcome: in-range with begin offset and length, out-of-range, or a non-Range mismatch |
+| Builds to a caller's length: a string copy, C-string, capacity, or concatenation; an array or hash capacity; an array from a slice; keys / values; a `TryIntoValue` conversion, and each operation taking one | a length past its limit, or a hash capacity past mruby's table (`ArgumentError`) | `Result` |
 | Allocates an instance without dispatching: a class's bare allocation | the class is a singleton class, its default allocator is undefined, or its instances are of an immediate or C-pointer type (`TypeError`) | `Result` |
 | Marks a class so its instances carry Rust data; prepares a `TypedData` type's carrier classes in an interpreter | the class's instances are neither plain objects nor data carriers: a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number (`TypeError`); preparing also when a class path resolves to no class, or to a value that is not a class | `Result` |
 | Reads a data carrier's payload through an `RTypedData` handle; copies a carrier through `typed_data::Dup`'s `clone` | the carrier holds no payload, or one of another data type (`TypeError`); `clone` also when it is passed an argument (`ArgumentError`), the copy's `initialize_copy` raises, or that `initialize_copy` installs a payload of another data type (`TypeError`) | `Result` |
@@ -1063,7 +1071,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Reads the call's arguments by shape: a scan read or the single-argument read in a method registered for any arity; a named keyword read of a keyword hash | the call does not fit the read's shape: too few or too many positionals; an argument or keyword value of the wrong type; a missing required block; a missing required keyword; a keyword no list names when the read collects no rest. A scan read of an array-handle splat and an optional block alone fits every call | `Result` |
 | Compiles and runs Ruby source, under a caller's compile context or one borrowed for the load | the source does not parse; the context's filename is too long to be a symbol; a codegen step fails; the program raises while it runs | `Result`; a parse failure carries a parse message, every other failure carries the exception |
 | Switches fibers: a fiber creation, resume, or alive test; a registered method's returned fiber yield | creation: the `Proc` is backed by a C function; resume: the fiber has finished, is the running fiber or one already resumed, was transferred to, or was never initialized, or its block raises; alive test: the fiber was never initialized; fiber yield: the method runs outside a resumed fiber, or a call from C or Rust code into Ruby stands between the fiber's block and the method | `Result`; a fiber yield's `Err` raised to the method's Ruby caller |
-| Reads or examines without dispatching: an array's borrowed slice; keys; values; size; emptiness; container duplication; substring read by character range; substring search by byte index; byte comparison; a range's exclusive-end read; instance-variable, class-variable, and constant presence; `respond_to?`; `equal?`; `is_a?`; `instance_of?`; class; type downcast; `nil` test | never | a bare value, or the absent value when the substring range falls outside the read |
+| Reads or examines without dispatching: an array's borrowed slice; size; emptiness; container duplication; substring read by character range; substring search by byte index; byte comparison; a range's exclusive-end read; instance-variable, class-variable, and constant presence; `respond_to?`; `equal?`; `is_a?`; `instance_of?`; class; type downcast; `nil` test | never | a bare value, or the absent value when the substring range falls outside the read |
 
 ##### Warnings and bugs
 
@@ -1078,13 +1086,14 @@ warn writes on every call: mruby keeps no verbose switch, where `magnus`'s `Ruby
 
 #### Containers
 
-A container operation takes each key or value through `IntoValue`, and reads
-each element or value out through `TryConvert` into the type its caller names,
-mirroring `magnus`'s signatures. The typed array carries Ruby `Array`'s surface:
+A container operation takes each key or value through `TryIntoValue`, whose
+`Err` surfaces before the operation acts. It reads each element or value out
+through `TryConvert` into the type its caller names, mirroring `magnus`'s
+signatures. The typed array carries Ruby `Array`'s surface:
 
 | Operation | Behavior |
 |---|---|
-| construct | empty, with a preallocated capacity, from a slice of values, or as a pair of two given values |
+| construct | empty, with a preallocated capacity, from a slice of values, or as a pair of two given values; an `Err` past the array length limit |
 | append | add a value to the end |
 | indexed read | the element, or `nil` when the index is out of range |
 | borrowed slice | the elements in place, mirroring `magnus`'s `unsafe` `RArray::as_slice`; the view holds until a call that could change or move them |
@@ -1142,7 +1151,7 @@ Conversion to a Rust sequence converts each element through `TryConvert`, mirror
 
 ##### Hash operations
 
-A typed hash constructs empty, or empty with a preallocated capacity. The capacity reserves room for the assignments that follow; it is a hint, not content, and the hash starts empty. Beyond construction it carries Ruby `Hash`'s surface:
+A typed hash constructs empty, or empty with a preallocated capacity. The capacity reserves room for the assignments that follow; it is a hint, not content, and the hash starts empty. A capacity past what mruby's hash table holds answers an `Err` carrying `ArgumentError`. Beyond construction it carries Ruby `Hash`'s surface:
 
 | Operation | Behavior |
 |---|---|
@@ -1154,12 +1163,12 @@ A typed hash constructs empty, or empty with a preallocated capacity. The capaci
 | merge | fold another hash into this one |
 | clear | empty it |
 | duplicate | copy it |
-| keys / values | read as typed arrays |
+| keys / values | read as typed arrays; an `Err` past the array length limit |
 | size / emptiness | the entry count, and whether it holds no entries |
-| convert to a Rust map | each key and value through `TryConvert` into owned types, as a Rust hash map or ordered map, converting each pair as the walk visits it; surfaces the first `Err`, and a conversion's panic as iterate surfaces a closure's |
+| convert to a Rust map | each key and value through `TryConvert` into owned types, as a Rust hash map or ordered map, converting each pair as the walk visits it; surfaces the first `Err`, and a conversion's panic as iterate surfaces a closure's; before mruby 4.1, an `Err` past half the array length limit in pairs |
 | iterate | visit each key-value pair in insertion order |
 
-Assign, read, and read with a default carry `magnus`'s `RHash` names: a key or value given converts through `IntoValue`, and a value read converts through `TryConvert`, its rejection an `Err`. The Rust map conversion mirrors `magnus`'s `RHash::to_hash_map` and `to_btree_map`.
+Assign, read, and read with a default carry `magnus`'s `RHash` names: a key or value given converts through `TryIntoValue`, and a value read converts through `TryConvert`, its rejection an `Err`. The Rust map conversion mirrors `magnus`'s `RHash::to_hash_map` and `to_btree_map`.
 
 ##### Hash iteration
 
@@ -1167,6 +1176,7 @@ Iterate mirrors `magnus`'s `RHash::foreach` without its delete signal, which mru
 
 | During the walk | Outcome |
 |---|---|
+| the hash holds more pairs than half the array length limit | an `Err` carrying `ArgumentError`, before any visit |
 | the closure stops | the walk ends before the remaining pairs |
 | a pair fails its conversion, or the closure answers an `Err` | the walk ends before the remaining pairs; iterate surfaces that `Err` |
 | a visit leaves the hash holding a different number of pairs | the walk ends before the remaining pairs; iterate surfaces an `Err` carrying `RuntimeError` "hash modified", the error mruby raises for it, unless the closure answered an `Err` or panicked on that visit, which iterate surfaces instead |
@@ -1282,7 +1292,7 @@ A holder's named instance variables support these operations:
 | Operation | Behavior | Surfaces `Err` |
 |---|---|---|
 | read | through `TryConvert` into a requested type; `nil` when unset | only its key's or its conversion's `Err` |
-| assign | any `IntoValue` value, in place | when the holder is frozen |
+| assign | any `TryIntoValue` value, in place | when the holder is frozen, or the value fails to convert |
 | presence test | whether it is set | never raises |
 | remove | yields the former value; distinguishes an absent variable from one removed while holding `nil` | only when the holder is frozen |
 | iterate | every set instance variable whose name the holder admits | see below |
@@ -1296,10 +1306,10 @@ A class or module handle's named class variables and constants support these ope
 | Operation | Behavior | Surfaces `Err` |
 |---|---|---|
 | class-variable read | through `TryConvert` into a requested type, walking the ancestry | the name resolves to no class variable, or the value does not convert |
-| class-variable assign | any `IntoValue` value, in place | the receiver is frozen |
+| class-variable assign | any `TryIntoValue` value, in place | the receiver is frozen, or the value fails to convert |
 | class-variable presence | walking the ancestry | never; a total predicate |
 | constant fetch | through `TryConvert` into a requested type | the name resolves to no constant, its `const_missing` hook raises, or the value does not convert |
-| constant assign | any `IntoValue` value, in place; an unnamed class or module it binds is named by the constant's path when the receiver is `Object` or itself named | the receiver is frozen, or its `const_added` hook raises |
+| constant assign | any `TryIntoValue` value, in place; an unnamed class or module it binds is named by the constant's path when the receiver is `Object` or itself named | the receiver is frozen, its `const_added` hook raises, or the value fails to convert |
 | constant presence | walking the ancestry | never; a total predicate |
 | direct constant presence | on the receiver alone; true only for the receiver's own constant, never one inherited from an ancestor | never; a total predicate |
 | constant removal | discards the former value; an absent constant is a no-op rather than an error | the receiver is frozen |
@@ -1314,7 +1324,7 @@ A global variable belongs to the interpreter rather than to any value. So it rea
 |---|---|
 | read | the global converted through `TryConvert` into the requested type; an unset global reads as `nil` |
 | remove | removing an unset global is a no-op |
-| assign | takes the value through `IntoValue`; reports no failure of its own, carrying only the one its key can surface |
+| assign | takes the value through `TryIntoValue`; fails only as its key or the value's conversion does |
 
 Neither the read nor the removal dispatches Ruby or raises; the read surfaces
 only its conversion's `Err`.
@@ -1354,7 +1364,7 @@ An anonymous class is created from a superclass through the `Class` trait, and a
 
 ##### Module trait operations
 
-Methods register on those handles through the `Module` trait, and singleton methods on any instance-variable holder through the `Object` trait, mirroring `magnus::Module` and `magnus::Object`. Both accept Rust closures whose receiver, arguments, and return values cross the boundary through `IntoValue` / `TryConvert`. The `Module` trait also performs these operations.
+Methods register on those handles through the `Module` trait, and singleton methods on any instance-variable holder through the `Object` trait, mirroring `magnus::Module` and `magnus::Object`. Both accept Rust closures whose receiver, arguments, and return values cross the boundary through `TryIntoValue` / `TryConvert`. The `Module` trait also performs these operations.
 
 | Operation | Effect |
 |---|---|
@@ -1570,8 +1580,8 @@ sealed `ReturnValue`:
 
 | Body returns | The Ruby caller receives |
 |---|---|
-| an `IntoValue` value | the converted value |
-| a `Result` of an `IntoValue` value | the converted `Ok` value; an `Err` raised |
+| a `TryIntoValue` value | the converted value; a conversion `Err` raised |
+| a `Result` of a `TryIntoValue` value | the converted `Ok` value; an `Err`, or the `Ok` value's conversion `Err`, raised |
 | a fiber yield, or a `Result` of one | the value the fiber's next resume passes, the fiber suspended until then; an `Err` raised |
 
 The set is sealed: a consumer adds no return kind and converts no return
@@ -2001,8 +2011,8 @@ The body receives the interpreter handle, the call's arguments as a slice laid o
 
 | Body returns | The proc's caller receives |
 |---|---|
-| an `IntoValue` value | the converted value |
-| a `Result` of an `IntoValue` value | the converted `Ok` value; an `Err` raised |
+| a `TryIntoValue` value | the converted value; a conversion `Err` raised |
+| a `Result` of a `TryIntoValue` value | the converted `Ok` value; an `Err`, or the `Ok` value's conversion `Err`, raised |
 
 A raise from the body reaches the proc's caller: a Ruby caller sees the exception, and `Proc::call` answers it as an `Err`. A closure called again while it is already running, through its proc or a copy of it, raises `RuntimeError` to that second caller, and the running call is unaffected.
 
@@ -2031,7 +2041,7 @@ A `Fiber` handle runs a Ruby-defined block as a fiber, mirroring `magnus`'s
 | create | a fiber from a `Proc` handle, not yet started |
 | resume | starts the fiber with an argument list as its block's arguments, or continues a suspended one with the list as the value its pending yield answers; answers the value the fiber next yields, or its block's value once the block finishes |
 | alive test | whether the fiber can still be resumed — false once its block has finished |
-| fiber yield | built from an argument list on the `Mrb` handle and returned from a registered method running inside a resumed fiber; the return suspends the fiber and hands the list to its resumer |
+| fiber yield | built from an argument list on the `Mrb` handle, or an `Err` converting it, and returned from a registered method running inside a resumed fiber; the return suspends the fiber and hands the list to its resumer |
 | current | on the `Mrb` handle, the fiber `Fiber.current` answers when dispatched — the running fiber, or the root fiber outside any resumed one |
 
 A slice handed across a switch arrives as one value:
@@ -2544,6 +2554,7 @@ as `>= 4.1` or `< 4.1`.
 | `Mrb::open` failing to produce an interpreter | returns an error, never aborts |
 | An exception raised by a raw binding inside a `sys::protect` body | surfaced as a Rust `Err` carrying the exception, the pending exception cleared from the handle; never unwinds past the caller |
 | An allocation the interpreter cannot satisfy, inside a typed operation | mruby's out-of-memory raise, outside every total or never-raising statement. An operation that surfaces `Err` surfaces it as one carrying that exception; inside one that surfaces none — a conversion into a value, a read or render stated to never raise — it reaches the nearest mruby frame that rescues it, and ends the process where none does |
+| A string or array past its length limit, or a hash capacity past mruby's table, built through the typed surface | a Rust `Err` carrying `ArgumentError`, never unwinding across FFI; from a method's or proc's return, raised to its caller |
 | A typed array, hash, or string mutated through a frozen receiver, an instance-variable or constant assignment or removal, or a class-variable assignment, to a frozen receiver, or a class-variable read resolving to no class variable | surfaced as a Rust `Err`, never unwinds across FFI |
 | A Ruby method invoked through a value's dispatch, an object `dup` running `initialize_copy` or string coercion running `to_s`, an array join rendering an element via `to_s`, an instance construction running `initialize`, a constant fetch running a `const_missing` hook or resolving to no constant, a constant assignment running a `const_added` hook, a hash read / assignment / fetch / key test / deletion / merge running a key's `hash`/`eql?`, or a hash read running an absent-key `default` lookup, raising; a current-fiber read finding `Fiber` naming no class, or `Fiber.current` raising or answering anything but a Fiber | surfaced as a Rust `Err`, never unwinds across FFI |
 | A numeric conversion of a non-numeric value, or of an infinite / NaN float to integer, or a String-tag coercion of a value carrying no String tag | surfaced as a Rust `Err`, never unwinds across FFI |
@@ -2597,8 +2608,10 @@ as `>= 4.1` or `< 4.1`.
 
 | Term | Meaning |
 |---|---|
+| string length limit | the longest string mruby builds: `MRB_STR_LENGTH_MAX`, by default 1 MiB off Linux, Apple, and the BSDs and unbounded on them; always below the configured integer width's maximum |
+| array length limit | the longest array mruby builds: `MRB_ARY_LENGTH_MAX`, by default 131072 elements |
 | symbol-or-name key | a name keying an operation, resolved to the `Id` it names: a string interns to it, and an already-interned `Id` or `Symbol` is reused as-is; a string key is a NUL-terminated C string, keyed on the bytes before its first NUL, or a Rust string, keyed on all of its bytes — beni's mirror of `magnus`'s `IntoId` |
-| argument list | the positional arguments a Ruby call is handed: a slice or fixed-length array of value handles, or a tuple of up to twelve Rust values each through `IntoValue` — beni's mirror of `magnus`'s `ArgList`. It carries no keywords, since mruby's C call passes none, so a trailing hash is a positional argument |
+| argument list | the positional arguments a Ruby call is handed: a slice or fixed-length array of value handles, or a tuple of up to twelve Rust values each through `TryIntoValue`, whose `Err` cancels the call — beni's mirror of `magnus`'s `ArgList`. It carries no keywords, since mruby's C call passes none, so a trailing hash is a positional argument |
 | toolchain | a vendored build dependency (mruby source, wasi-sdk, prism) |
 | compile context | a top-level local variable scope, and a filename stamp once one is set, shared by every load compiled through it; a program compiled under a filename-stamped one raises exceptions carrying a source-line backtrace. A load given no context borrows one with no filename for its own duration |
 | parse message | the line, column, and message text beni reports one compiler diagnostic in — an error or a warning; a failure the compiler recorded no diagnostic for is reported in the same shape |

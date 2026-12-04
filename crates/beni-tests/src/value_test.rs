@@ -28,7 +28,7 @@ fn as_break_rejects_non_break_values() {
     // No ordinary value carries the break tag — including a real
     // exception object (a raise is not a break).
     assert!(42i32.into_value(&mrb).as_break().is_none());
-    assert!(mrb.str_new(b"x").as_value().as_break().is_none());
+    assert!(mrb.str_new(b"x").unwrap().as_value().as_break().is_none());
     assert!(beni::value::qnil().as_break().is_none());
 }
 
@@ -169,7 +169,7 @@ fn funcall_with_block_surfaces_a_raised_exception_as_err() {
 fn the_string_downcast_discriminates_the_string_tag() {
     let mrb = open_mrb();
 
-    assert!(mrb.str_new(b"x").as_value().is::<beni::RString>());
+    assert!(mrb.str_new(b"x").unwrap().as_value().is::<beni::RString>());
     // A non-String tag — and an immediate — both reject.
     assert!(!42i32.into_value(&mrb).is::<beni::RString>());
     assert!(!beni::value::qnil().as_value().is::<beni::RString>());
@@ -252,7 +252,10 @@ fn inspect_renders_the_ruby_debug_string() {
 
     // A String inspects quoted, an Integer and nil render canonically —
     // the debug forms, not the to_s forms.
-    assert_eq!(mrb.str_new(b"hi").as_value().inspect(&mrb), "\"hi\"");
+    assert_eq!(
+        mrb.str_new(b"hi").unwrap().as_value().inspect(&mrb),
+        "\"hi\""
+    );
     assert_eq!(42i32.into_value(&mrb).inspect(&mrb), "42");
     assert_eq!(beni::value::qnil().inspect(&mrb), "nil");
 }
@@ -306,9 +309,9 @@ fn any_to_s_renders_the_default_object_form() {
 fn equality_separates_value_eql_and_identity() {
     let mrb = open_mrb();
 
-    let a = mrb.str_new(b"hello").as_value();
-    let b = mrb.str_new(b"hello").as_value();
-    let c = mrb.str_new(b"world").as_value();
+    let a = mrb.str_new(b"hello").unwrap().as_value();
+    let b = mrb.str_new(b"hello").unwrap().as_value();
+    let c = mrb.str_new(b"world").unwrap().as_value();
 
     // `==` and `eql?` are by value: distinct String objects with the
     // same content compare equal, differing content does not.
@@ -326,8 +329,8 @@ fn equality_separates_value_eql_and_identity() {
 fn object_id_is_stable_per_value_and_distinct_across_identity() {
     let mrb = open_mrb();
 
-    let a = mrb.str_new(b"hello").as_value();
-    let b = mrb.str_new(b"hello").as_value();
+    let a = mrb.str_new(b"hello").unwrap().as_value();
+    let b = mrb.str_new(b"hello").unwrap().as_value();
 
     // The id reads from identity, not content: a value's id equals
     // its own, two identity-distinct objects of equal content differ.
@@ -356,7 +359,7 @@ fn equal_surfaces_a_raising_user_method_as_err() {
 
     // Comparing dispatches the user `==`, which raises — the raise
     // surfaces as Err instead of unwinding across the call.
-    let other = mrb.str_new(b"x").as_value();
+    let other = mrb.str_new(b"x").unwrap().as_value();
     assert!(matches!(obj.equal(&mrb, other), Err(Error::Exception(_))));
 }
 
@@ -382,7 +385,7 @@ fn eql_surfaces_a_raising_user_method_as_err() {
     // Distinct objects reach the dispatch — which raises, surfacing
     // as Err rather than unwinding across the call, the eql?
     // counterpart to the `==` path above.
-    let other = mrb.str_new(b"x").as_value();
+    let other = mrb.str_new(b"x").unwrap().as_value();
     assert!(matches!(obj.eql(&mrb, other), Err(Error::Exception(_))));
 }
 
@@ -402,7 +405,7 @@ fn cmp_ranks_comparable_values_and_yields_none_for_incomparable() {
 
     // Values with no ordering between them — an integer against a
     // string — yield nothing rather than an error.
-    let s = mrb.str_new(b"x").as_value();
+    let s = mrb.str_new(b"x").unwrap().as_value();
     assert!(matches!(one.cmp(&mrb, s), Ok(None)));
 }
 
@@ -429,7 +432,7 @@ fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
         mrb.pending_exc().to_string(&mrb)
     );
 
-    let other = mrb.str_new(b"x").as_value();
+    let other = mrb.str_new(b"x").unwrap().as_value();
     assert!(matches!(
         greater.cmp(&mrb, other),
         Ok(Some(Ordering::Greater))
@@ -454,7 +457,7 @@ fn cmp_surfaces_a_raising_user_method_as_err() {
 
     // Comparing dispatches the user `<=>`, which raises — the raise
     // surfaces as Err rather than unwinding across the call.
-    let other = mrb.str_new(b"x").as_value();
+    let other = mrb.str_new(b"x").unwrap().as_value();
     assert!(matches!(obj.cmp(&mrb, other), Err(Error::Exception(_))));
 }
 
@@ -487,7 +490,7 @@ fn check_frozen_guards_frozen_and_immediate_receivers() {
     let mrb = open_mrb();
 
     // A mutable heap object passes the guard.
-    let mutable = mrb.str_new(b"open").as_value();
+    let mutable = mrb.str_new(b"open").unwrap().as_value();
     assert!(matches!(mutable.check_frozen(&mrb), Ok(())));
 
     // Freezing it flips the guard to a `FrozenError`, surfaced as Err
@@ -520,7 +523,7 @@ fn to_r_string_coerces_through_to_s() {
     let mrb = open_mrb();
 
     // Already a string: coercion returns that same string, not a copy.
-    let already = mrb.str_new(b"hi").as_value();
+    let already = mrb.str_new(b"hi").unwrap().as_value();
     let coerced = already
         .to_r_string(&mrb)
         .expect("a string coerces without raising");
@@ -666,7 +669,9 @@ fn to_ary_spreads_or_wraps_each_value_kind() {
     let mrb = open_mrb();
 
     // An array spreads to a copy: same elements, distinct object.
-    let src = mrb.ary_new_from_values(&[1i32.into_value(&mrb), 2i32.into_value(&mrb)]);
+    let src = mrb
+        .ary_new_from_values(&[1i32.into_value(&mrb), 2i32.into_value(&mrb)])
+        .unwrap();
     let spread = RArray::to_ary(src.as_value(), &mrb).expect("an array spreads without raising");
     assert_eq!(spread.len(), 2);
     assert!(!src.as_value().is_equal(&mrb, spread.as_value()));
@@ -744,7 +749,7 @@ fn to_bool_follows_ruby_truthiness() {
     assert!(!beni::value::qfalse().to_bool());
     assert!(!beni::value::qnil().to_bool());
     assert!(0i32.into_value(&mrb).to_bool());
-    assert!(mrb.str_new(b"").as_value().to_bool());
+    assert!(mrb.str_new(b"").unwrap().as_value().to_bool());
 }
 
 #[test]
@@ -1183,7 +1188,7 @@ fn as_break_views_a_real_escaping_break() {
 #[test]
 fn class_and_kind_predicates_read_the_hierarchy() {
     let mrb = open_mrb();
-    let s = mrb.str_new(b"hi").as_value();
+    let s = mrb.str_new(b"hi").unwrap().as_value();
     let string_class = mrb.class_get(c"String").expect("String is defined");
     let object_class = mrb.class_get(c"Object").expect("Object is defined");
 
@@ -1233,7 +1238,7 @@ fn kind_predicates_take_an_exception_class_handle() {
         .exc_get(c"StandardError")
         .expect("StandardError is built in");
     let exc = argument_error
-        .new_str(&mrb, mrb.str_new("boom".as_bytes()))
+        .new_str(&mrb, mrb.str_new("boom".as_bytes()).unwrap())
         .as_value();
 
     assert!(exc.is_kind_of(&mrb, standard_error));
@@ -1268,7 +1273,7 @@ fn singleton_class_reads_a_stable_eigenclass() {
 #[test]
 fn freeze_marks_the_value_frozen() {
     let mrb = open_mrb();
-    let s = mrb.str_new(b"x").as_value();
+    let s = mrb.str_new(b"x").unwrap().as_value();
     assert!(!s
         .funcall::<_, _, beni::Value>(&mrb, c"frozen?", ())
         .expect("frozen? does not raise")
@@ -1553,9 +1558,9 @@ fn ivar_foreach_keeps_snapshot_values_alive_across_removal_and_gc() {
     // receiver's iv table is their only reference going into the
     // iteration.
     let scope = mrb.arena_scope();
-    obj.ivar_set(&mrb, a, mrb.str_new(b"one").as_value())
+    obj.ivar_set(&mrb, a, mrb.str_new(b"one").unwrap().as_value())
         .expect("ivar_set on a fresh object does not raise");
-    obj.ivar_set(&mrb, b, mrb.str_new(b"two").as_value())
+    obj.ivar_set(&mrb, b, mrb.str_new(b"two").unwrap().as_value())
         .expect("ivar_set on a fresh object does not raise");
     drop(scope);
 
@@ -1640,7 +1645,7 @@ fn classname_survives_a_gc_cycle() {
     // `classname` owns its bytes: mruby builds the name into a
     // GC-managed temporary, so a name held across a collection must
     // keep reading correctly rather than dangle into freed storage.
-    let name = mrb.str_new(b"hello").as_value().classname(&mrb);
+    let name = mrb.str_new(b"hello").unwrap().as_value().classname(&mrb);
     mrb.gc_start();
     assert_eq!(name, "String");
 }

@@ -213,7 +213,7 @@ fn creating_interns_surface_a_name_too_long_to_be_a_symbol_as_argument_error() {
     let Err(via_slice) = mrb.intern(&bytes) else {
         panic!("the byte-slice intern must refuse the name");
     };
-    let Err(via_str) = mrb.str_new(&bytes).intern(&mrb) else {
+    let Err(via_str) = mrb.str_new(&bytes).unwrap().intern(&mrb) else {
         panic!("the String-value intern must refuse the name");
     };
     let Err(via_static) = mrb.intern_static(&TOO_LONG_STATIC) else {

@@ -357,7 +357,7 @@ fn bytes_convert_to_and_from_a_string() {
     let mrb = crate::support::open_mrb();
     let raw: &[u8] = b"a\0\xffz";
 
-    let value = bytes::Bytes::from_static(raw).into_value(&mrb);
+    let value = beni::TryIntoValue::try_into_value(bytes::Bytes::from_static(raw), &mrb).unwrap();
     assert!(value.is::<beni::RString>(), "Bytes box into a String");
     let back = bytes::Bytes::try_convert(value, &mrb).expect("a String converts to Bytes");
     assert_eq!(&back[..], raw, "every byte survives the round trip");

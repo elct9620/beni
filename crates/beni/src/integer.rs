@@ -582,7 +582,9 @@ impl Mrb {
         } else {
             format!("{magnitude:x}")
         };
-        let digits = self.str_new(text.as_bytes());
+        let digits = self
+            .str_new(text.as_bytes())
+            .expect("a u128's hex digits fit any string length limit");
         // SAFETY: `self` is alive by the `&self` borrow and `digits` is a
         // String. The lenient parse raises only on a radix outside 2
         // through 36, and the text is clean base 16; the strict parse is

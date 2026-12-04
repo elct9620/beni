@@ -3,8 +3,8 @@
 
 use crate::class::protect_register;
 use crate::{
-    Error, ExceptionClass, FromValue, IntoId, IntoValue, MethodDef, Mrb, Qundef, RClass, RModule,
-    ReprValue, TryConvert, Value,
+    Error, ExceptionClass, FromValue, IntoId, MethodDef, Mrb, Qundef, RClass, RModule, ReprValue,
+    TryConvert, TryIntoValue, Value,
 };
 use beni_sys as sys;
 
@@ -90,9 +90,9 @@ pub trait Object: ReprValue {
     /// `mrb_iv_set(mrb, self, sym, val)` — assign instance variable
     /// `name` on `self` to `val`. Surfaces an `Err` when `self` is frozen.
     #[inline]
-    fn ivar_set<K: IntoId, U: IntoValue>(self, mrb: &Mrb, name: K, val: U) -> Result<(), Error> {
+    fn ivar_set<K: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: K, val: U) -> Result<(), Error> {
         let sym = ivar_key(mrb, self.as_value(), name)?.to_raw();
-        let val = val.into_value(mrb);
+        let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self` and
             // `val` originate from the same VM. `mrb_iv_set` raises

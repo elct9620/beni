@@ -77,7 +77,7 @@ pub struct RModule(pub(crate) *mut sys::RClass);
 /// ```compile_fail
 /// # use beni::Mrb;
 /// fn build(mrb: &Mrb) {
-///     let _ = mrb.class_object().new_str(mrb, mrb.str_new(b"boom"));
+///     let _ = mrb.class_object().new_str(mrb, mrb.str_new(b"boom").unwrap());
 /// }
 /// ```
 #[repr(transparent)]
@@ -338,22 +338,31 @@ impl ExceptionClass {
     }
 
     /// An exception of this class carrying `msg`, built without running
-    /// `initialize`; `Error::new` is the public form.
+    /// `initialize`; `Error::new` is the public form. A message past the
+    /// string length limit yields the `ArgumentError` mruby raises for it
+    /// in place of the exception asked for.
     #[inline]
     pub(crate) fn exc_new(self, mrb: &Mrb, msg: &str) -> Value {
         let len = crate::value::narrow_len(msg.len());
-        // SAFETY: `mrb` is alive; `self` is an exception class of the
-        // same VM, so the allocation cannot refuse its instance type;
-        // `msg`'s bytes are copied into the new exception object
-        // before the call returns.
-        Value::from_raw_unchecked(unsafe {
-            sys::mrb_exc_new(
-                mrb.as_ptr(),
-                self.0,
-                msg.as_ptr() as *const core::ffi::c_char,
-                len,
-            )
-        })
+        let built = mrb.protect(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame; `self` is an
+            // exception class of the same VM, so the allocation cannot
+            // refuse its instance type; `msg`'s bytes are copied into the
+            // new exception object before the call returns. Building the
+            // message raises past the length limit, caught by `protect`.
+            Value::from_raw_unchecked(unsafe {
+                sys::mrb_exc_new(
+                    mrb.as_ptr(),
+                    self.0,
+                    msg.as_ptr() as *const core::ffi::c_char,
+                    len,
+                )
+            })
+        });
+        match built {
+            Ok(exc) | Err(Error::Exception(exc)) => exc,
+            Err(_) => unreachable!("a protected frame surfaces only an exception"),
+        }
     }
 
     /// An exception of this class carrying `str` as its message, built
@@ -506,7 +515,7 @@ impl Class for RClass {
 
     #[inline]
     fn new_instance<A: crate::ArgList>(self, mrb: &Mrb, args: A) -> Result<Value, Error> {
-        let args = args.into_arg_list_with(mrb);
+        let args = args.into_arg_list_with(mrb)?;
         let (argc, argv) = crate::state::args::argv_from_slice(args.as_ref());
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;

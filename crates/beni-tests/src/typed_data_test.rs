@@ -120,7 +120,7 @@ fn a_mismatch_raises_mrubys_data_type_error() {
         "wrong argument type BeniOther (expected BeniPoint)"
     );
 
-    let err = <&Point>::try_convert(mrb.str_new(b"s").as_value(), &mrb)
+    let err = <&Point>::try_convert(mrb.str_new(b"s").unwrap().as_value(), &mrb)
         .err()
         .expect("a String is no data carrier");
     assert_eq!(
@@ -212,7 +212,10 @@ fn wrapping_into_an_unmarked_class_panics_after_reclaiming_the_payload() {
         1,
         "the payload is dropped once"
     );
-    assert_eq!(mrb.str_new(b"alive").as_value().to_string(&mrb), "alive");
+    assert_eq!(
+        mrb.str_new(b"alive").unwrap().as_value().to_string(&mrb),
+        "alive"
+    );
 }
 
 enum Shape {
@@ -404,7 +407,7 @@ fn a_data_carrier_converts_into_rtypeddata_and_any_other_value_does_not() {
     let carrier = mrb.obj_wrap(Point { x: 1 }).as_value();
 
     assert!(RTypedData::from_value(carrier).is_some());
-    assert!(RTypedData::from_value(mrb.str_new(b"s").as_value()).is_none());
+    assert!(RTypedData::from_value(mrb.str_new(b"s").unwrap().as_value()).is_none());
     assert!(RTypedData::from_value(beni::value::qnil().as_value()).is_none());
 }
 

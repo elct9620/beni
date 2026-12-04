@@ -395,7 +395,7 @@ pub trait ReprValue: private::ReprValue {
         T: crate::TryConvert,
     {
         let sym = name.into_id(mrb)?.to_raw();
-        let args = args.into_arg_list_with(mrb);
+        let args = args.into_arg_list_with(mrb)?;
         let (argc, argv) = crate::state::args::argv_from_slice(args.as_ref());
         let v = mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -433,7 +433,7 @@ pub trait ReprValue: private::ReprValue {
     {
         let sym = name.into_id(mrb)?.to_raw();
         let block_raw = block.as_raw();
-        let args = args.into_arg_list_with(mrb);
+        let args = args.into_arg_list_with(mrb)?;
         let (argc, argv) = crate::state::args::argv_from_slice(args.as_ref());
         let v = mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`,
@@ -986,7 +986,7 @@ pub(crate) fn narrow_index(n: isize) -> sys::mrb_int {
 /// use beni::{Mrb, ReprValue};
 ///
 /// let mrb = Mrb::open().unwrap();
-/// let greeting = Opaque::from(mrb.str_new(b"hello"));
+/// let greeting = Opaque::from(mrb.str_new(b"hello").unwrap());
 /// // A global keeps the string reachable while it crosses.
 /// mrb.gv_set(c"$greeting", mrb.get_inner(greeting).as_value()).unwrap();
 ///

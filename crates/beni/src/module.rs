@@ -3,8 +3,8 @@
 
 use crate::class::{bound_class, private, protect_register};
 use crate::{
-    Class, Error, ExceptionClass, IntoId, IntoValue, MethodDef, Mrb, Object, RClass, RModule,
-    ReprValue, TryConvert, Value,
+    Class, Error, ExceptionClass, IntoId, MethodDef, Mrb, Object, RClass, RModule, ReprValue,
+    TryConvert, TryIntoValue, Value,
 };
 use beni_sys as sys;
 
@@ -338,9 +338,14 @@ pub trait Module: Object + private::ClassLike {
     /// `self` to `val`. Surfaces an `Err` when `self` is frozen or its
     /// `const_added` hook raises.
     #[inline]
-    fn const_set<K: IntoId, U: IntoValue>(self, mrb: &Mrb, name: K, val: U) -> Result<(), Error> {
+    fn const_set<K: IntoId, U: TryIntoValue>(
+        self,
+        mrb: &Mrb,
+        name: K,
+        val: U,
+    ) -> Result<(), Error> {
         let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?.to_raw();
-        let val = val.into_value(mrb);
+        let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // and `val` originate from the same VM. `mrb_const_set`
@@ -387,9 +392,9 @@ pub trait Module: Object + private::ClassLike {
     /// on `self` to `val`. Surfaces an `Err` when `self` is frozen;
     /// `mrb_mod_cv_set`, the raw-`RClass*` form, stays in `sys`.
     #[inline]
-    fn cvar_set<K: IntoId, U: IntoValue>(self, mrb: &Mrb, name: K, val: U) -> Result<(), Error> {
+    fn cvar_set<K: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: K, val: U) -> Result<(), Error> {
         let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Cvar, name)?.to_raw();
-        let val = val.into_value(mrb);
+        let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // and `val` originate from the same VM. `mrb_cv_set` raises

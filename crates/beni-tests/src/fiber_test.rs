@@ -248,7 +248,7 @@ fn a_current_fiber_read_without_a_fiber_class_surfaces_name_error() {
     );
 }
 
-fn pause(mrb: &Mrb, _self: Value, args: &[Value]) -> FiberYield {
+fn pause(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<FiberYield, Error> {
     mrb.fiber_yield(args)
 }
 

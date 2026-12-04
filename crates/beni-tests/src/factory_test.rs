@@ -7,11 +7,17 @@ fn str_factories_roundtrip_their_bytes() {
     let mrb = open_mrb();
 
     assert_eq!(
-        mrb.str_new(b"from bytes").as_value().to_string(&mrb),
+        mrb.str_new(b"from bytes")
+            .unwrap()
+            .as_value()
+            .to_string(&mrb),
         "from bytes"
     );
     assert_eq!(
-        mrb.str_from_c_str(c"from cstr").as_value().to_string(&mrb),
+        mrb.str_from_c_str(c"from cstr")
+            .unwrap()
+            .as_value()
+            .to_string(&mrb),
         "from cstr"
     );
 }
@@ -22,7 +28,7 @@ fn str_buf_new_preallocates_an_empty_string() {
 
     // Capacity is a hint, not content — the string starts empty and
     // fills as usual through cat.
-    let s = mrb.str_buf_new(16);
+    let s = mrb.str_buf_new(16).unwrap();
     assert!(s.is_empty());
     s.cat(&mrb, b"reserved")
         .expect("append to a fresh string succeeds");
@@ -65,9 +71,9 @@ fn ary_new_capa_preallocates_an_empty_array() {
 
     // Capacity is a hint, not content — the array starts empty and
     // fills as usual.
-    let ary = mrb.ary_new_capa(8);
+    let ary = mrb.ary_new_capa(8).unwrap();
     assert!(ary.is_empty());
-    ary.push(&mrb, mrb.str_new(b"x").as_value())
+    ary.push(&mrb, mrb.str_new(b"x").unwrap().as_value())
         .expect("push to a fresh array succeeds");
     assert_eq!(ary.len(), 1);
 }
@@ -78,12 +84,12 @@ fn hash_new_capa_preallocates_an_empty_hash() {
 
     // Capacity is a hint, not content — the hash starts empty and
     // fills as usual.
-    let hash = mrb.hash_new_capa(8);
+    let hash = mrb.hash_new_capa(8).unwrap();
     assert!(hash.is_empty());
     hash.aset(
         &mrb,
-        mrb.str_new(b"k").as_value(),
-        mrb.str_new(b"v").as_value(),
+        mrb.str_new(b"k").unwrap().as_value(),
+        mrb.str_new(b"v").unwrap().as_value(),
     )
     .expect("set to a fresh hash succeeds");
     assert_eq!(hash.len(), 1);
@@ -94,11 +100,11 @@ fn ary_new_from_values_copies_the_slice_in_order() {
     let mrb = open_mrb();
 
     let values = [
-        mrb.str_new(b"a").as_value(),
-        mrb.str_new(b"b").as_value(),
-        mrb.str_new(b"c").as_value(),
+        mrb.str_new(b"a").unwrap().as_value(),
+        mrb.str_new(b"b").unwrap().as_value(),
+        mrb.str_new(b"c").unwrap().as_value(),
     ];
-    let ary = mrb.ary_new_from_values(&values);
+    let ary = mrb.ary_new_from_values(&values).unwrap();
 
     assert_eq!(ary.len(), 3);
     assert_eq!(
@@ -119,10 +125,12 @@ fn ary_new_from_values_copies_the_slice_in_order() {
 fn assoc_new_pairs_the_two_values_in_order() {
     let mrb = open_mrb();
 
-    let pair = mrb.assoc_new(
-        mrb.str_new(b"car").as_value(),
-        mrb.str_new(b"cdr").as_value(),
-    );
+    let pair = mrb
+        .assoc_new(
+            mrb.str_new(b"car").unwrap().as_value(),
+            mrb.str_new(b"cdr").unwrap().as_value(),
+        )
+        .unwrap();
 
     assert_eq!(pair.len(), 2);
     assert_eq!(
@@ -150,11 +158,11 @@ fn factories_take_rust_values_and_typed_handles() {
     assert_eq!(range.end::<i64>(&mrb).expect("the end reads"), 5);
     assert!(range.excl(&mrb));
 
-    let pair = mrb.assoc_new(1i32, "one");
+    let pair = mrb.assoc_new(1i32, "one").unwrap();
     assert_eq!(pair.entry::<String>(&mrb, 1).expect("the cdr reads"), "one");
 
-    let strings = [mrb.str_new(b"a"), mrb.str_new(b"b")];
-    let ary = mrb.ary_new_from_values(&strings);
+    let strings = [mrb.str_new(b"a").unwrap(), mrb.str_new(b"b").unwrap()];
+    let ary = mrb.ary_new_from_values(&strings).unwrap();
     assert_eq!(
         ary.to_vec::<String>(&mrb).expect("the strings read"),
         ["a", "b"]

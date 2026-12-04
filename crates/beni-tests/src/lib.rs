@@ -31,6 +31,7 @@ mod inspector_test;
 mod inline_struct_test;
 mod integer_test;
 mod lazy_test;
+mod length_limit_test;
 mod load_test;
 mod method_test;
 mod name_test;

@@ -23,7 +23,7 @@ fn a_tuple_converts_each_rust_value_and_the_result_converts_to_the_type_named() 
 #[test]
 fn a_slice_of_value_handles_and_a_slice_of_class_handles_both_reach_the_call() {
     let mrb = open_mrb();
-    let strings = [mrb.str_new(b"x"), mrb.str_new(b"y")];
+    let strings = [mrb.str_new(b"x").unwrap(), mrb.str_new(b"y").unwrap()];
     // A class handle holds its class pointer rather than its value, so its
     // slice is copied; no boxing is where reading it in place would show.
     let classes = [mrb.class_string(), mrb.class_array()];

@@ -2,8 +2,8 @@
 //!
 //! This crate owns every Rust-level abstraction above the mruby C
 //! API: the `Mrb` / `Ccontext` RAII types, the `Value` / `RClass` /
-//! `RModule` / `RArray` / `RHash` handles, the `IntoValue` / `FromValue`
-//! / `TryConvert` conversion seam, and the `scan_args` reads of a
+//! `RModule` / `RArray` / `RHash` handles, the `IntoValue` /
+//! `TryIntoValue` / `FromValue` / `TryConvert` conversion seam, and the `scan_args` reads of a
 //! call's arguments. The sibling `beni-sys` crate keeps only the
 //! bindgen-generated `extern "C"` declarations and the layout-safe C
 //! shims — the same split magnus + rb-sys apply at the CRuby boundary.
@@ -11,7 +11,7 @@
 //! ## Layering
 //!
 //! ```text
-//! L2  trait seams      convert        (IntoValue / FromValue)
+//! L2  trait seams      convert        (IntoValue / TryIntoValue / FromValue)
 //!                      try_convert    (TryConvert, the argument crossing)
 //!                      scan_args      (magnus-shaped frame reads)
 //!                      method         (method! bridges + MethodN crossing)
@@ -60,7 +60,7 @@
 //! `fiber`, on by default, carries what mruby keeps in its fiber gem:
 //! creating, resuming, and yielding fibers.
 //!
-//! `bytes`, off by default, carries `TryConvert` and `IntoValue` for
+//! `bytes`, off by default, carries `TryConvert` and `TryIntoValue` for
 //! `bytes::Bytes`, as magnus's `bytes` feature does.
 //!
 //! ## Raw-FFI escape hatch
@@ -122,7 +122,7 @@ pub use fiber::FiberYield;
 pub use array::RArray;
 pub use bundled::{Enumerator, RFile, Time};
 pub use class::{Class, ClassOrModule, ExceptionClass, RClass, RModule};
-pub use convert::{ArgList, FromValue, IntoValue, IntoValueFromNative};
+pub use convert::{ArgList, FromValue, IntoValue, IntoValueFromNative, TryIntoValue};
 pub use data::DataType;
 pub use error::Error;
 pub use gem::Gem;

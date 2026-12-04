@@ -65,7 +65,7 @@ impl Proc {
         args: A,
     ) -> Result<T, Error> {
         let block_raw = self.0.as_raw();
-        let args = args.into_arg_list_with(mrb);
+        let args = args.into_arg_list_with(mrb)?;
         let v = mrb.protect(|inner| {
             let (argc, argv) = crate::state::args::argv_from_slice(args.as_ref());
             // SAFETY: `inner` is the live VM inside the protected

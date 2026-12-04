@@ -29,7 +29,7 @@ fn raise_of(mrb: &Mrb, source: &str) -> (String, String) {
 
 fn ints(mrb: &Mrb, values: &[i32]) -> Value {
     let values: Vec<Value> = values.iter().map(|v| v.into_value(mrb)).collect();
-    mrb.ary_new_from_values(&values).as_value()
+    mrb.ary_new_from_values(&values).unwrap().as_value()
 }
 
 // def m(a, b = nil, *rest, c) — answered as [a, b || -1, *rest, c].
@@ -100,6 +100,7 @@ fn keyword_bucket(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Err
             (args.splat.len() as i32).into_value(mrb),
             args.keywords.as_value(),
         ])
+        .unwrap()
         .as_value())
 }
 
@@ -251,11 +252,12 @@ fn named_keywords(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Err
     let (c,) = kw.optional;
     Ok(mrb
         .ary_new_from_values(&[
-            mrb.str_new(a.as_bytes()).as_value(),
+            mrb.str_new(a.as_bytes()).unwrap().as_value(),
             b.into_value(mrb),
             or_nil(mrb, c),
             kw.splat.as_value(),
         ])
+        .unwrap()
         .as_value())
 }
 
@@ -288,6 +290,7 @@ fn optional_keywords(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, 
             or_nil(mrb, d),
             (bucket.len() as i32).into_value(mrb),
         ])
+        .unwrap()
         .as_value())
 }
 

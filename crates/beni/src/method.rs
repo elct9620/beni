@@ -25,8 +25,9 @@
 //!      converted to a `RuntimeError` raised to the Ruby caller
 //!      instead of unwinding into mruby's C frames,
 //!   4. convert the return value through `ReturnValue`
-//!      (`IntoValue`, or `Result<IntoValue, Error>` for fallible
-//!      bodies, whose `Err` raises to the Ruby caller; a `FiberYield`
+//!      (`TryIntoValue`, or `Result<TryIntoValue, Error>` for
+//!      fallible bodies, whose `Err` or conversion `Err` raises to the
+//!      Ruby caller; a `FiberYield`
 //!      suspends the running fiber as the bridge returns).
 //!
 //! Unlike CRuby, mruby does not split the argv by arity at the C
@@ -100,9 +101,10 @@ impl MethodDef {
 }
 
 /// Return seam for registered methods — magnus's `ReturnValue`.
-/// Implemented for every `IntoValue` type (infallible bodies) and for
-/// `Result<IntoValue, Error>` (fallible bodies, whose `Err` is raised
-/// to the Ruby caller), and with the `fiber` feature for `FiberYield`
+/// Implemented for every `TryIntoValue` type and for
+/// `Result<TryIntoValue, Error>` (fallible bodies), the `Err` or a
+/// failed conversion raised to the Ruby caller, and with the `fiber`
+/// feature for `FiberYield`
 /// and its `Result`. Sealed: the set of return kinds is closed.
 ///
 /// ```compile_fail
@@ -122,8 +124,8 @@ pub trait ReturnValue: private::ReturnValue {}
 impl<T> ReturnValue for T where T: private::ReturnValue {}
 
 /// Return seam for a Rust-defined proc's body — magnus's `BlockReturn`:
-/// an `IntoValue` value, or a `Result` of one whose `Err` is raised to
-/// the proc's caller. Sealed. A fiber yield is not among them: mruby
+/// a `TryIntoValue` value, or a `Result` of one, its `Err` or a failed
+/// conversion raised to the proc's caller. Sealed. A fiber yield is not among them: mruby
 /// switches fibers only from a C method's return, and its proc calls pop
 /// the call frame without the switch check (the proc-call path of
 /// `OP_SEND`, `OP_BLKCALL`, `vendor/mruby/src/vm.c`).
@@ -147,7 +149,7 @@ pub trait InitReturn: private::InitReturn {}
 impl<T> InitReturn for T where T: private::InitReturn {}
 
 pub(crate) mod private {
-    use crate::{Error, IntoValue, Mrb, Value};
+    use crate::{Error, Mrb, TryIntoValue, Value};
 
     /// The projection sealing `InitReturn` to this crate.
     #[cfg(mrb_debug_hook)]
@@ -187,21 +189,21 @@ pub(crate) mod private {
 
     impl<T> ReturnValue for Result<T, Error>
     where
-        T: IntoValue,
+        T: TryIntoValue,
     {
         #[inline]
         fn into_return_value(self, mrb: &Mrb, _: Bridge) -> Result<Value, Error> {
-            self.map(|val| val.into_value(mrb))
+            self.and_then(|val| val.try_into_value(mrb))
         }
     }
 
     impl<T> ReturnValue for T
     where
-        T: IntoValue,
+        T: TryIntoValue,
     {
         #[inline]
         fn into_return_value(self, mrb: &Mrb, _: Bridge) -> Result<Value, Error> {
-            Ok(self.into_value(mrb))
+            self.try_into_value(mrb)
         }
     }
 
@@ -214,21 +216,21 @@ pub(crate) mod private {
 
     impl<T> BlockReturn for Result<T, Error>
     where
-        T: IntoValue,
+        T: TryIntoValue,
     {
         #[inline]
         fn into_block_return(self, mrb: &Mrb) -> Result<Value, Error> {
-            self.map(|val| val.into_value(mrb))
+            self.and_then(|val| val.try_into_value(mrb))
         }
     }
 
     impl<T> BlockReturn for T
     where
-        T: IntoValue,
+        T: TryIntoValue,
     {
         #[inline]
         fn into_block_return(self, mrb: &Mrb) -> Result<Value, Error> {
-            Ok(self.into_value(mrb))
+            self.try_into_value(mrb)
         }
     }
 }

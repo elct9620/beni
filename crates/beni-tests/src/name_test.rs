@@ -150,7 +150,7 @@ fn the_lazy_record_survives_its_name_given_to_a_global_operation() {
     // Rooted inside a scope, so only the record keeps the string and the
     // record's own global keeps the record.
     let scope = mrb.arena_scope();
-    let root = BoxValue::new(&mrb, mrb.str_new(b"rooted").as_value());
+    let root = BoxValue::new(&mrb, mrb.str_new(b"rooted").unwrap().as_value());
     drop(scope);
 
     mrb.gv_set(c"beni_lazy", 1i32.into_value(&mrb))

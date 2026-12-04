@@ -32,7 +32,7 @@ static NEXT_INDEX: AtomicU32 = AtomicU32::new(0);
 /// use beni::value::Lazy;
 /// use beni::{Mrb, RString};
 ///
-/// static GREETING: Lazy<RString> = Lazy::new(|mrb| mrb.str_new(b"hello"));
+/// static GREETING: Lazy<RString> = Lazy::new(|mrb| mrb.str_new(b"hello").unwrap());
 ///
 /// let mrb = Mrb::open().unwrap();
 /// assert_eq!(mrb.get_inner(&GREETING).to_string(&mrb).unwrap(), "hello");
@@ -126,7 +126,7 @@ impl Mrb {
 
     fn set_lazy_entry(&self, index: usize, value: Value) {
         let record = self.lazy_record().unwrap_or_else(|| {
-            let record = self.hidden_ary_new_capa(index + 1);
+            let record = self.hidden_ary_new();
             let name = self
                 .intern_static(RECORD_GLOBAL)
                 .expect("interning a short static name only allocates");
