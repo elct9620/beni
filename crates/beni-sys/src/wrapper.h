@@ -366,9 +366,9 @@ mrb_test_func(mrb_value v)
 
 /* RBreak predicate. Counterpart to `mrb_break_p(o)` in
  * <mruby/value.h>, which expands via `mrb_type(o) == MRB_TT_BREAK`.
- * Safe on any `mrb_value`; only reads the type tag. Yield helpers
- * use it to gate the `break` / Proc-`return` classification of a
- * value escaping a protected block call. */
+ * Safe on any `mrb_value`; only reads the type tag, telling a
+ * `break` or Proc `return` escaping a protected block call from any
+ * other value. */
 static inline mrb_bool
 mrb_break_p_func(mrb_value v)
 {
@@ -393,10 +393,9 @@ mrb_break_value_func(mrb_value v)
 
 /* Read the `ci_break_index` field of an RBreak-tagged `mrb_value`.
  * The index points at the destination callinfo frame mruby will
- * unwind to. Yield helpers compare it against the pre-yield baseline
- * from `mrb_current_ci_index_func` to discriminate a real `break`
- * (target ≥ baseline) from a non-orphan Proc `return`
- * (target < baseline). */
+ * unwind to: compared against `mrb_current_ci_index_func` taken
+ * before the call, a destination at or above it is a `break` and one
+ * below it a Proc `return` leaving an enclosing frame. */
 static inline uintptr_t
 mrb_break_ci_index_func(mrb_value v)
 {
@@ -404,11 +403,10 @@ mrb_break_ci_index_func(mrb_value v)
   return brk->ci_break_index;
 }
 
-/* Current callinfo index: `mrb->c->ci - mrb->c->cibase`. Snapshotted
- * before the protected `mrb_yield_argv` call so the post-catch
- * comparison can place the RBreak's destination relative to the
- * yielder's frame. Public `mrb_context` fields per `<mruby.h>`
- * lines 196-202. */
+/* Current callinfo index: `mrb->c->ci - mrb->c->cibase`, both public
+ * fields of `struct mrb_context` in <mruby.h>. Taken before a
+ * protected block call, it places an RBreak's destination relative
+ * to the caller's frame. */
 static inline uintptr_t
 mrb_current_ci_index_func(mrb_state *mrb)
 {
