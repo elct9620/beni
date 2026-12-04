@@ -370,8 +370,8 @@ impl ExceptionClass {
     }
 }
 
-/// Allocate an instance of `class` as mruby's `mrb_instance_alloc`
-/// (`vendor/mruby/src/class.c`) does for `new` and `allocate`. Its
+/// Allocate an instance of `class` as mruby does for `new` and
+/// `allocate` (`mrb_instance_alloc`, `vendor/mruby/src/class.c`). Its
 /// refusals are checked here in its order and answered as an `Err`, so
 /// `mrb_obj_alloc` meets only a class it allocates for and raises nothing
 /// but the out-of-memory error every allocation can.
@@ -442,7 +442,7 @@ pub trait Class: crate::Module {
     /// prepended along the chain add, or `None` for `BasicObject`.
     /// Answers an `Option` where magnus answers a `Result`: mruby's read
     /// never raises and answers `nil` only at the chain's end
-    /// (`vendor/mruby/src/class.c`, `mrb_class_superclass`). The class
+    /// (`mrb_class_superclass`, `vendor/mruby/src/class.c`). The class
     /// stays reachable as every value that crosses out does.
     fn superclass(self, mrb: &Mrb) -> Option<RClass> {
         // SAFETY: `self` is a live class handle; the shim only follows

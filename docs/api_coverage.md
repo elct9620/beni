@@ -156,7 +156,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_name_error` | fn | ✅ | ✅ | subsumed: `Class::new_instance` — `NameError` built through its own `initialize(message, name)`, which sets the `@name` the C form writes directly (`mrb_name_error`, `vendor/mruby/src/error.c`; `NameError#initialize`, `vendor/mruby/mrblib/10error.rb`); the message is the caller's own string on both sides, so `@name` is the whole of what this adds over `mrb_raisef` |
 | `mrb_notimplement` | fn | ✅ | ❌ |  |
 | `mrb_notimplement_m` | fn | ✅ | ❌ |  |
-| `mrb_obj_alloc` | fn | ✅ | ✅ | `Class::obj_alloc` — the class's own instance type, checked first as `mrb_instance_alloc` (`vendor/mruby/src/class.c`) checks it for `allocate`, so the raw `mrb_vtype` never reaches a typed caller |
+| `mrb_obj_alloc` | fn | ✅ | ✅ | `Class::obj_alloc` — the class's own instance type, checked first as mruby checks it for `allocate` (`mrb_instance_alloc`, `vendor/mruby/src/class.c`), so the raw `mrb_vtype` never reaches a typed caller |
 | `mrb_obj_class` | fn | ✅ | ✅ | `ReprValue::class` |
 | `mrb_obj_classname` | fn | ✅ | ✅ | `ReprValue::classname` — returns an owned `String`, not a borrow: mruby builds the name into a GC-reclaimable temporary with no VM-lifetime storage to borrow from, so copying it out (magnus's `into_owned`, the default here) is the only sound form |
 | `mrb_obj_clone` | fn | ✅ | 🚫 | declined: Ruby's `clone` on a value — the typed name would be `Value::clone`, which a `Value`'s own `Clone` already holds, and magnus offers no form either; a consumer dispatches `clone` through `ReprValue::funcall`, while `typed_data::Dup::clone` keeps using it inside the crate |
@@ -333,7 +333,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_debug_get_filename` | fn | ✅ | ✅ | `DebugInspector::frame_path` |
 | `mrb_debug_get_line` | fn | ✅ | ✅ | `DebugInspector::frame_lineno` |
 | `mrb_debug_get_position` | fn | ✅ | ✅ | subsumed: `DebugInspector::frame_lineno` with `DebugInspector::frame_path` — both reads in one call |
-| `mrb_debug_info_free` | fn | ✅ | 🚫 | declined: releases an irep's line table, which the irep's own release does (`vendor/mruby/src/state.c`); an embedder only reads the table |
+| `mrb_debug_info_free` | fn | ✅ | 🚫 | declined: releases an irep's line table, which the irep's own release does (`mrb_irep_free`, `vendor/mruby/src/state.c`); an embedder only reads the table |
 ## mruby/dump.h
 
 | Symbol | Kind | sys | typed | Note |

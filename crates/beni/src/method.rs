@@ -125,8 +125,8 @@ impl<T> ReturnValue for T where T: private::ReturnValue {}
 /// an `IntoValue` value, or a `Result` of one whose `Err` is raised to
 /// the proc's caller. Sealed. A fiber yield is not among them: mruby
 /// switches fibers only from a C method's return, and its proc calls pop
-/// the call frame without the switch check (`vendor/mruby/src/vm.c`,
-/// the `OP_SEND` proc-call path and `OP_BLKCALL`).
+/// the call frame without the switch check (the proc-call path of
+/// `OP_SEND`, `OP_BLKCALL`, `vendor/mruby/src/vm.c`).
 ///
 /// ```compile_fail
 /// fn pause(mrb: &beni::Mrb) -> beni::Proc {

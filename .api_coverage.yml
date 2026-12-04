@@ -280,7 +280,7 @@ typed:
   mrb_num_sub: "`ReprValue::sub` — subtract two numeric values (Ruby's `-` on Integer / Float); raises like `ReprValue::add` (TypeError on a non-numeric operand, RangeError on an integer result past the configured width)"
   mrb_num_mul: "`ReprValue::mul` — multiply two numeric values (Ruby's `*` on Integer / Float); raises like `ReprValue::add` (TypeError on a non-numeric operand, RangeError on an integer result past the configured width)"
   mrb_any_to_s: "`ReprValue::any_to_s` — the default `to_s` render (`#<ClassName:0x...>`) built from the class name; unlike `ReprValue::to_r_string` it dispatches no `to_s`, and unlike `ReprValue::inspect` it runs no user `inspect`. Total, so it returns the RString directly"
-  mrb_obj_alloc: "`Class::obj_alloc` — the class's own instance type, checked first as `mrb_instance_alloc` (`vendor/mruby/src/class.c`) checks it for `allocate`, so the raw `mrb_vtype` never reaches a typed caller"
+  mrb_obj_alloc: "`Class::obj_alloc` — the class's own instance type, checked first as mruby checks it for `allocate` (`mrb_instance_alloc`, `vendor/mruby/src/class.c`), so the raw `mrb_vtype` never reaches a typed caller"
   mrb_obj_as_string: ReprValue::to_r_string
   mrb_obj_class: ReprValue::class
   mrb_obj_classname: "`ReprValue::classname` — returns an owned `String`, not a borrow: mruby builds the name into a GC-reclaimable temporary with no VM-lifetime storage to borrow from, so copying it out (magnus's `into_owned`, the default here) is the only sound form"
@@ -550,7 +550,7 @@ subsumed:
 declined:
   mrb_debug_info_alloc: "the compiler's line-table writer (`mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table"
   mrb_debug_info_append_file: "the compiler's line-table writer — see `mrb_debug_info_alloc`"
-  mrb_debug_info_free: "releases an irep's line table, which the irep's own release does (`vendor/mruby/src/state.c`); an embedder only reads the table"
+  mrb_debug_info_free: "releases an irep's line table, which the irep's own release does (`mrb_irep_free`, `vendor/mruby/src/state.c`); an embedder only reads the table"
   mrb_define_const_id: "binds a constant without running the receiver's `const_added` hook (`mrb_define_const_id`, `vendor/mruby/src/variable.c`, sets the ivar directly) — the one way it differs from `mrb_const_set`, whose `Module::const_set` is the binding magnus offers; CRuby's `rb_define_const` itself goes through `rb_const_set`"
   mrb_define_const: "the C-string-keyed form of `mrb_define_const_id` — see it"
   mrb_define_global_const: "`mrb_define_const_id` on `Object` — see it; `Mrb::define_global_const` binds through `mrb_const_set` on `Object`, as magnus's binds through `rb_const_set`"

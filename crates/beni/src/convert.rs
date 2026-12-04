@@ -496,9 +496,9 @@ into_value_tuple!(T0 0, T1 1, T2 2, T3 3, T4 4, T5 5, T6 6, T7 7, T8 8, T9 9, T1
 /// of up to twelve Rust values each through `IntoValue`.
 ///
 /// It carries no keywords, where magnus's tuples may end in `KwArgs`:
-/// mruby's C call passes none (`funcall_args_capture` sets no keyword
-/// count, `vendor/mruby/src/vm.c`), so a trailing hash is a positional
-/// argument.
+/// mruby's C call passes none, setting no keyword count
+/// (`funcall_args_capture`, `vendor/mruby/src/vm.c`), so a trailing hash
+/// is a positional argument.
 pub trait ArgList {
     /// The values the call reads, in order.
     type Output: AsRef<[Value]>;

@@ -2,10 +2,11 @@
 //!
 //! mruby keeps state its C code reads back unchecked under names no Ruby
 //! program can write: a singleton class's `__attached__`, which class,
-//! constant, and class-variable tables share and `mrb_mod_cv_get` reads
-//! as a class pointer with no type check (`vendor/mruby/src/variable.c`),
-//! a method object's `_proc` and a binding's `proc` (`mrbgems/mruby-method`,
-//! `mrbgems/mruby-binding`), and the `_gc_root_` global (`src/gc.c`).
+//! constant, and class-variable tables share and mruby reads as a class
+//! pointer with no type check (`mrb_mod_cv_get`,
+//! `vendor/mruby/src/variable.c`), a method object's `_proc` and a
+//! binding's `proc` (`mrbgems/mruby-method`, `mrbgems/mruby-binding`),
+//! and the `_gc_root_` global (`src/gc.c`).
 //! CRuby keeps such state in struct fields and nameless ids, so magnus's
 //! `IntoId` checks nothing; here a key reaches a variable or constant
 //! only under a name its namespace admits. The rules are those mruby's

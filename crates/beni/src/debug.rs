@@ -15,8 +15,8 @@
 //! Neither view offers an interpreter handle, so a hook runs no Ruby.
 //! The VM calls the hook holding a pointer into its frame stack, and a
 //! Ruby call deep enough to grow that stack moves it, leaving the VM to
-//! run on from freed memory once the hook returns (`vendor/mruby/src/vm.c`,
-//! `CALL_CODE_HOOKS` beside `cipush`).
+//! run on from freed memory once the hook returns (`CALL_CODE_HOOKS`
+//! beside `cipush`, `vendor/mruby/src/vm.c`).
 
 use crate::method::BlockReturn;
 #[cfg(mrb_debug_hook)]
@@ -138,8 +138,8 @@ unsafe extern "C" fn code_fetch_hook(
     };
     // mruby finds the rescue covering a raise, and the line its backtrace
     // names, from the frame's pc taken as already past the instruction
-    // that raised (`catch_handler_find` in `vendor/mruby/src/vm.c`, and
-    // the `pc[-1]` of `src/backtrace.c`). The hook runs with the pc at
+    // that raised (`catch_handler_find`, `vendor/mruby/src/vm.c`; the
+    // `pc[-1]` of `pack_backtrace`, `vendor/mruby/src/backtrace.c`). The hook runs with the pc at
     // the start of the instruction, so an `Err` or a panic steps it one
     // byte in before the raise, landing it on this instruction rather
     // than the one before.
@@ -194,8 +194,8 @@ impl<'a> TraceArg<'a> {
 
     /// The name of the method running the instruction, or nothing at the
     /// top level. An `Id` where magnus answers a `StaticSymbol`: mruby
-    /// keeps every symbol until the interpreter closes (`mrb_free_symtbl`
-    /// in `vendor/mruby/src/state.c`), so no symbol is dynamic.
+    /// keeps every symbol until the interpreter closes (`mrb_free_symtbl`,
+    /// `vendor/mruby/src/symbol.c`), so no symbol is dynamic.
     pub fn method_id(self) -> Option<Id> {
         self.debug_inspector().frame_method_id(0)
     }
@@ -393,7 +393,7 @@ impl<'a> DebugInspector<'a> {
 
     /// Whether `name` is an anonymous parameter's marker (`*`, `**`, `&`),
     /// which mruby's `local_variables` names no variable
-    /// (`mrb_proc_local_variables` in `vendor/mruby/src/proc.c`).
+    /// (`mrb_proc_local_variables`, `vendor/mruby/src/proc.c`).
     fn is_anonymous(self, name: sys::mrb_sym) -> bool {
         // SAFETY: the call keeps the state live, `name` was interned
         // against it, and its first byte is read before any other name read.
@@ -496,8 +496,8 @@ pub struct Irep(usize);
 /// The class or module `class` stands for. A method's frame holds the
 /// class its method was found in, which for a module's method or a class
 /// with prepended modules is an include class; an include class points at
-/// the class or module it was made from (`include_class_new` and
-/// `prepend_module` in `vendor/mruby/src/class.c`).
+/// the class or module it was made from (`include_class_new`,
+/// `mrb_prepend_module`, `vendor/mruby/src/class.c`).
 fn defining(class: *mut sys::RClass) -> Option<ClassOrModule> {
     if class.is_null() {
         return None;

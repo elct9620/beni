@@ -127,7 +127,8 @@ tagged_handle!(
     /// mruby's word boxing with inline floats carries most floats in the
     /// word and allocates the rest, as CRuby's flonums do, while
     /// no-boxing carries every float and word boxing without inline
-    /// floats none (`vendor/mruby/include/mruby/boxing_word.h`).
+    /// floats none (`MRB_WORDBOX_NO_INLINE_FLOAT`,
+    /// `vendor/mruby/include/mruby/boxing_word.h`).
     Flonum,
     // SAFETY: mrb_immediate_p is a pure read of the value word.
     |value| value.tag() == sys::MRB_TT_FLOAT && unsafe { sys::mrb_immediate_p_func(value.as_raw()) }
