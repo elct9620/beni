@@ -28,31 +28,15 @@ require "beni/tasks"
 require_relative "build_config/beni_build_config"
 
 # BENI_MRUBY_VERSION selects the mruby release the chain builds; unset,
-# it builds the gem's default. A release whose compiler gem parses with
-# Prism also needs the ruby/prism commit its submodule records, keyed
-# here by that release.
+# it builds the gem's default.
 MRUBY_VERSION = ENV.fetch("BENI_MRUBY_VERSION", nil)
-PRISM_SOURCES = {
-  "4.1.0-rc2" => {
-    commit: "c0e37816e97e23e92524a4070e1b99a4025bc63f",
-    sha256: "1d90fcd65f78c361d8fb1f9a835611e3f48c1816471feed6764204f037f73383"
-  }
-}.freeze
 
 Beni::Tasks.new do
   # The Rust tasks read this tree, so it stays put whatever
   # BENI_VENDOR_DIR a shell exports.
   vendor_dir "vendor"
   build_config "build_config/mruby.rb"
-  if MRUBY_VERSION
-    version MRUBY_VERSION
-    if (prism = PRISM_SOURCES[MRUBY_VERSION])
-      toolchain "prism" do
-        version prism.fetch(:commit)
-        sha256 prism.fetch(:sha256)
-      end
-    end
-  end
+  version MRUBY_VERSION if MRUBY_VERSION
 
   target :host
   BeniBuildConfig::WASI_BUILDS.each_key do |name|
