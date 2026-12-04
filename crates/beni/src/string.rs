@@ -46,12 +46,17 @@ impl RString {
     /// in place, the way Ruby's `String#<<` extends its receiver. The
     /// backing buffer may reallocate, but `self` keeps naming the same
     /// `RString`, so it stays usable after the call. Appending to a
-    /// frozen string raises `FrozenError`; the call runs under
-    /// exception protection, so that surfaces as `Err` rather than
-    /// long-jumping.
+    /// frozen string raises `FrozenError`, even when `bytes` is empty, as
+    /// mruby 4.1 refuses it; before 4.1 the check runs here. The call
+    /// runs under exception protection, so that surfaces as `Err` rather
+    /// than long-jumping.
     #[inline]
     pub fn cat(self, mrb: &Mrb, bytes: &[u8]) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
+            #[cfg(mruby_lt_4_1)]
+            if bytes.is_empty() {
+                self.refuse_frozen(mrb);
+            }
             // SAFETY: `self` is String-tagged by the newtype
             // contract; `mrb` is alive inside the protect frame;
             // `bytes` is read-only and copied into the string's
@@ -73,14 +78,19 @@ impl RString {
     /// this string in place, the `RString` counterpart of `cat`, the way
     /// Ruby's `String#<<` extends its receiver with another string. The
     /// backing buffer may reallocate, but `self` keeps naming the same
-    /// `RString`. Appending to a frozen string raises `FrozenError`; the
-    /// call runs under exception protection, so that surfaces as `Err` rather
-    /// than long-jumping. Self-append (`s.buf_append(&mrb, s)`) is handled
-    /// by `mrb_str_cat_str`, which snapshots the source before growing.
+    /// `RString`. Appending to a frozen string raises `FrozenError`, even
+    /// when `other` is empty, as `cat` does; the call runs under exception
+    /// protection, so that surfaces as `Err` rather than long-jumping.
+    /// Self-append (`s.buf_append(&mrb, s)`) is handled by
+    /// `mrb_str_cat_str`, which snapshots the source before growing.
     /// Mirrors magnus's `RString::buf_append`.
     #[inline]
     pub fn buf_append(self, mrb: &Mrb, other: RString) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
+            #[cfg(mruby_lt_4_1)]
+            if other.is_empty() {
+                self.refuse_frozen(mrb);
+            }
             // SAFETY: `self` and `other` are String-tagged by the
             // newtype contract; `mrb` is alive inside the protect
             // frame. `mrb_str_cat_str` calls `mrb_str_modify`, which
@@ -90,6 +100,16 @@ impl RString {
                 sys::mrb_str_cat_str(mrb.as_ptr(), self.0.as_raw(), other.0.as_raw());
             }
         })
+    }
+
+    /// Raise `FrozenError` when this string is frozen. mruby before 4.1
+    /// returns from an append of no bytes ahead of its own frozen check,
+    /// so the append owes the refusal here. Runs inside a protect frame.
+    #[cfg(mruby_lt_4_1)]
+    fn refuse_frozen(self, mrb: &Mrb) {
+        // SAFETY: `mrb` is alive inside the caller's protect frame, which
+        // catches the `FrozenError` the check raises.
+        unsafe { sys::mrb_check_frozen_value(mrb.as_ptr(), self.0.as_raw()) };
     }
 
     /// `mrb_str_concat(mrb, self, other)` — append `other` coerced to a

@@ -732,3 +732,29 @@ fn a_string_allocated_without_content_reads_as_no_bytes() {
     assert_eq!(unsafe { s.as_slice(&mrb) }, b"");
     assert_eq!(String::try_convert(bare, &mrb).ok().as_deref(), Some(""));
 }
+
+#[test]
+fn appending_nothing_surfaces_frozen_receiver_as_err() {
+    let mrb = open_mrb();
+    let frozen = mrb.str_new(b"fixed").expect("a short string builds");
+    frozen.freeze(&mrb);
+    let frozen_error = mrb.exc_get(c"FrozenError").expect("a core exception class");
+
+    // An empty append changes nothing, but it still asks to write.
+    let err = frozen.cat(&mrb, b"").expect_err("a frozen string refuses");
+    assert!(
+        err.is_kind_of(&mrb, frozen_error),
+        "got {}",
+        err.message(&mrb)
+    );
+
+    let empty = mrb.str_new(b"").expect("an empty string builds");
+    let err = frozen
+        .buf_append(&mrb, empty)
+        .expect_err("a frozen string refuses");
+    assert!(
+        err.is_kind_of(&mrb, frozen_error),
+        "got {}",
+        err.message(&mrb)
+    );
+}

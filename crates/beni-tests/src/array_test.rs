@@ -793,3 +793,21 @@ fn join_takes_any_string_separator() {
         );
     }
 }
+
+#[test]
+fn replace_with_itself_surfaces_frozen_receiver_as_err() {
+    let mrb = open_mrb();
+    let ary = mrb.ary_new();
+    ary.freeze(&mrb);
+
+    // Replacing with itself leaves the contents as they were, but it still
+    // asks to write, so a frozen receiver refuses it.
+    let err = ary.replace(&mrb, ary).expect_err("a frozen array refuses");
+
+    let frozen_error = mrb.exc_get(c"FrozenError").expect("a core exception class");
+    assert!(
+        err.is_kind_of(&mrb, frozen_error),
+        "got {}",
+        err.message(&mrb)
+    );
+}
