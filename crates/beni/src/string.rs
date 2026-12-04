@@ -478,27 +478,34 @@ impl RString {
             .expect("mrb_string_cstr rejected any embedded NUL"))
     }
 
-    /// `mrb_str_to_integer(mrb, self, base, TRUE)` — parse the bytes to an
-    /// integer in `base`, the strict counterpart of Ruby's lenient
-    /// `String#to_i`. The `base` is 2 through 36, or 0 to auto-detect a
-    /// leading `0x` / `0b` / `0o` prefix. With strict checking on, any input
-    /// that is not a clean integer in the base — trailing junk, an empty
-    /// string, or a positive `base` outside 2 through 36 — raises
-    /// `ArgumentError`; the call runs under exception protection, so that surfaces
-    /// as `Err` rather than long-jumping, as does the `RangeError` for an
-    /// integer beyond the configured integer width of an archive without
-    /// bigint. A negative `base` is not an error: `-n` aliases the radix `n`
-    /// with prefix detection disabled.
+    /// `mrb_str_to_integer(mrb, self, base, badcheck)` — parse the bytes to
+    /// an integer in `base`. The `base` is 2 through 36, or 0 to
+    /// auto-detect a leading `0x` / `0b` / `0o` prefix; a negative `base`
+    /// `-n` names the radix `n` with prefix detection disabled.
+    ///
+    /// With `badcheck`, any input that is not a clean integer in the base —
+    /// trailing junk or an empty string — raises `ArgumentError`. Without
+    /// it, the parse reads the way Ruby's `String#to_i` does: the leading
+    /// integer, ignoring trailing characters, and `0` when no integer
+    /// begins the bytes. Either way a positive `base` outside 2 through 36
+    /// raises `ArgumentError`, and an integer beyond the configured integer
+    /// width of an archive without bigint raises `RangeError`. The call
+    /// runs under exception protection, so each surfaces as `Err` rather
+    /// than long-jumping.
     #[inline]
-    pub fn to_integer(self, mrb: &Mrb, base: i32) -> Result<crate::Integer, Error> {
+    pub fn to_integer(self, mrb: &Mrb, base: i32, badcheck: bool) -> Result<crate::Integer, Error> {
         mrb.protect(|mrb| {
             // SAFETY: `self` is String-tagged by the newtype contract;
-            // `mrb` is alive inside the protect frame. `mrb_str_to_integer`
-            // with `badcheck` TRUE raises `ArgumentError` on any input that
-            // is not a clean integer in the base — caught by `protect` into
-            // `Err`. On success it returns an Integer-tagged value.
+            // `mrb` is alive inside the protect frame. Each raise of
+            // `mrb_str_to_integer` is caught by `protect` into `Err`; on
+            // success it returns an Integer-tagged value.
             Value::from_raw_unchecked(unsafe {
-                sys::mrb_str_to_integer(mrb.as_ptr(), self.0.as_raw(), base as sys::mrb_int, true)
+                sys::mrb_str_to_integer(
+                    mrb.as_ptr(),
+                    self.0.as_raw(),
+                    base as sys::mrb_int,
+                    badcheck,
+                )
             })
         })
         // SAFETY: a successful `mrb_str_to_integer` returns an Integer, of
@@ -507,55 +514,22 @@ impl RString {
         .map(|v| unsafe { crate::Integer::from_value_unchecked(v) })
     }
 
-    /// `mrb_str_to_inum(mrb, self, base, FALSE)` — parse the bytes to an
-    /// integer in `base` the lenient way Ruby's `String#to_i` itself does, the
-    /// best-effort counterpart of the strict `to_integer`. It consumes the leading
-    /// integer and ignores any trailing characters, and yields `0` when no
-    /// integer begins the bytes rather than rejecting them — so `"12abc"` reads
-    /// `12`, `"hello"` and `""` read `0`, and malformed content never surfaces
-    /// an `Err`. The `base` is 2 through 36, or 0 to auto-detect a leading `0x`
-    /// / `0b` / `0o` prefix; a positive `base` outside 2 through 36 is the one
-    /// input the lenient parse cannot interpret and raises `ArgumentError`,
-    /// which the surrounding exception protection surfaces as `Err` rather than
-    /// long-jumping. A leading integer beyond the configured integer width of
-    /// an archive without bigint surfaces an `Err` carrying mruby's
-    /// `RangeError`. A negative `base` is not an error: `-n` aliases the radix
-    /// `n` with prefix detection disabled.
+    /// `mrb_str_to_dbl(mrb, self, badcheck)` — parse the bytes to a float.
+    /// With `badcheck`, any input that is not a clean float — trailing
+    /// junk or bytes with no valid float at all — raises `ArgumentError`,
+    /// surfaced as `Err` by the surrounding exception protection. Without
+    /// it, the parse reads the way Ruby's `String#to_f` does: the leading
+    /// float, ignoring trailing characters, and `0.0` when no float begins
+    /// the bytes, never an `Err`.
     #[inline]
-    pub fn to_inum(self, mrb: &Mrb, base: i32) -> Result<crate::Integer, Error> {
+    pub fn to_dbl(self, mrb: &Mrb, badcheck: bool) -> Result<f64, Error> {
         mrb.protect(|mrb| {
             // SAFETY: `self` is String-tagged by the newtype contract;
-            // `mrb` is alive inside the protect frame. `mrb_str_to_integer`
-            // with `badcheck` FALSE never raises on malformed content — it
-            // returns the leading integer or 0 — but still raises
-            // `ArgumentError` on an out-of-domain radix, caught by `protect`
-            // into `Err`. On success it returns an Integer-tagged value.
-            Value::from_raw_unchecked(unsafe {
-                sys::mrb_str_to_integer(mrb.as_ptr(), self.0.as_raw(), base as sys::mrb_int, false)
-            })
-        })
-        // SAFETY: a successful `mrb_str_to_integer` returns an Integer, of
-        // the arbitrary-width tag past the configured width of a bigint
-        // archive.
-        .map(|v| unsafe { crate::Integer::from_value_unchecked(v) })
-    }
-
-    /// `mrb_str_to_dbl(mrb, self, TRUE)` — parse the bytes to a float, the
-    /// strict counterpart of Ruby's lenient `String#to_f`. With strict
-    /// checking on, any input that is not a clean float — trailing junk or
-    /// bytes with no valid float at all — raises `ArgumentError`; the call
-    /// runs under exception protection, so that surfaces as `Err` rather than
-    /// long-jumping. The `to_integer` sibling for the integer parse.
-    #[inline]
-    pub fn to_dbl(self, mrb: &Mrb) -> Result<f64, Error> {
-        mrb.protect(|mrb| {
-            // SAFETY: `self` is String-tagged by the newtype contract;
-            // `mrb` is alive inside the protect frame. `mrb_str_to_dbl`
-            // with `badcheck` TRUE raises `ArgumentError` on any input
-            // that is not a clean float — caught by `protect` into `Err`.
-            // The C `double` is boxed into a Float value so it rides the
+            // `mrb` is alive inside the protect frame. The raise of
+            // `mrb_str_to_dbl` is caught by `protect` into `Err`. The C
+            // `double` is boxed into a Float value so it rides the
             // protect frame's `Value` return.
-            let d = unsafe { sys::mrb_str_to_dbl(mrb.as_ptr(), self.0.as_raw(), true) };
+            let d = unsafe { sys::mrb_str_to_dbl(mrb.as_ptr(), self.0.as_raw(), badcheck) };
             // mruby's own `String#to_f` narrows the parse to the
             // configured width, so the boxed Float matches what Ruby
             // code reading the same bytes would see.

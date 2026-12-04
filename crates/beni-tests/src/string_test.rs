@@ -462,7 +462,7 @@ fn to_integer_parses_in_the_requested_base() {
     assert_eq!(
         mrb.str_new(b"12345")
             .unwrap()
-            .to_integer(&mrb, 10)
+            .to_integer(&mrb, 10, true)
             .expect("a decimal string parses")
             .to_i64(&mrb)
             .ok(),
@@ -473,7 +473,7 @@ fn to_integer_parses_in_the_requested_base() {
     assert_eq!(
         mrb.str_new(b"ff")
             .unwrap()
-            .to_integer(&mrb, 16)
+            .to_integer(&mrb, 16, true)
             .expect("a hex string parses")
             .to_i64(&mrb)
             .ok(),
@@ -484,7 +484,7 @@ fn to_integer_parses_in_the_requested_base() {
     assert_eq!(
         mrb.str_new(b"0b101")
             .unwrap()
-            .to_integer(&mrb, 0)
+            .to_integer(&mrb, 0, true)
             .expect("a prefixed string auto-detects its base")
             .to_i64(&mrb)
             .ok(),
@@ -501,13 +501,13 @@ fn to_integer_surfaces_invalid_input_as_err() {
     assert!(matches!(
         mrb.str_new(b"99 red balloons")
             .unwrap()
-            .to_integer(&mrb, 10),
+            .to_integer(&mrb, 10, true),
         Err(Error::Exception(_))
     ));
 
     // Bytes with no valid integer at all raise too.
     assert!(matches!(
-        mrb.str_new(b"hello").unwrap().to_integer(&mrb, 10),
+        mrb.str_new(b"hello").unwrap().to_integer(&mrb, 10, true),
         Err(Error::Exception(_))
     ));
 }
@@ -518,7 +518,10 @@ fn an_integer_parse_past_the_configured_width_surfaces_a_range_error() {
     let mrb = open_mrb();
     let past = mrb.str_new(b"99999999999999999999").unwrap();
 
-    for parsed in [past.to_integer(&mrb, 10), past.to_inum(&mrb, 10)] {
+    for parsed in [
+        past.to_integer(&mrb, 10, true),
+        past.to_integer(&mrb, 10, false),
+    ] {
         match parsed {
             Ok(_) => panic!("an integer past the configured width must not parse"),
             Err(Error::Exception(exc)) => assert_eq!(exc.classname(&mrb), "RangeError"),
@@ -535,7 +538,7 @@ fn a_lenient_parse_past_the_configured_width_answers_an_arbitrary_width_integer(
     let parsed = mrb
         .str_new(b"99999999999999999999")
         .unwrap()
-        .to_inum(&mrb, 10)
+        .to_integer(&mrb, 10, false)
         .expect("a bigint archive parses past the configured width");
 
     assert!(beni::Fixnum::from_value(parsed.as_value()).is_none());
@@ -549,7 +552,7 @@ fn a_lenient_integer_parse_reads_every_i64() {
     let parse = |bytes: &[u8]| {
         mrb.str_new(bytes)
             .unwrap()
-            .to_inum(&mrb, 10)
+            .to_integer(&mrb, 10, false)
             .and_then(|n| n.to_i64(&mrb))
             .unwrap_or_else(|err| panic!("must parse: {}", err.message(&mrb)))
     };
@@ -569,7 +572,7 @@ fn to_integer_aliases_a_negative_base_to_its_radix_without_raising() {
     assert_eq!(
         mrb.str_new(b"ff")
             .unwrap()
-            .to_integer(&mrb, -16)
+            .to_integer(&mrb, -16, true)
             .expect("a negative base aliases its radix")
             .to_i64(&mrb)
             .ok(),
@@ -578,14 +581,14 @@ fn to_integer_aliases_a_negative_base_to_its_radix_without_raising() {
 }
 
 #[test]
-fn to_inum_parses_leniently_without_raising_on_malformed_content() {
+fn a_lenient_integer_parse_reads_malformed_content_without_raising() {
     let mrb = open_mrb();
 
     // A clean decimal string parses to its value.
     assert_eq!(
         mrb.str_new(b"12345")
             .unwrap()
-            .to_inum(&mrb, 10)
+            .to_integer(&mrb, 10, false)
             .expect("a decimal string parses")
             .to_i64(&mrb)
             .ok(),
@@ -598,7 +601,7 @@ fn to_inum_parses_leniently_without_raising_on_malformed_content() {
     assert_eq!(
         mrb.str_new(b"12abc")
             .unwrap()
-            .to_inum(&mrb, 10)
+            .to_integer(&mrb, 10, false)
             .expect("a malformed-prefix string reads its leading integer")
             .to_i64(&mrb)
             .ok(),
@@ -609,7 +612,7 @@ fn to_inum_parses_leniently_without_raising_on_malformed_content() {
     assert_eq!(
         mrb.str_new(b"hello")
             .unwrap()
-            .to_inum(&mrb, 10)
+            .to_integer(&mrb, 10, false)
             .expect("non-numeric bytes read 0")
             .to_i64(&mrb)
             .ok(),
@@ -620,7 +623,7 @@ fn to_inum_parses_leniently_without_raising_on_malformed_content() {
     assert_eq!(
         mrb.str_new(b"ff")
             .unwrap()
-            .to_inum(&mrb, 16)
+            .to_integer(&mrb, 16, false)
             .expect("a hex string parses")
             .to_i64(&mrb)
             .ok(),
@@ -629,14 +632,14 @@ fn to_inum_parses_leniently_without_raising_on_malformed_content() {
 }
 
 #[test]
-fn to_inum_surfaces_an_illegal_radix_as_err() {
+fn a_lenient_integer_parse_surfaces_an_illegal_radix_as_err() {
     let mrb = open_mrb();
 
     // A radix outside the 2-through-36 / 0-prefix domain is the one input
     // the lenient parse cannot interpret, so it raises ArgumentError even
     // with strict checking off — protect catches it into Err.
     assert!(matches!(
-        mrb.str_new(b"10").unwrap().to_inum(&mrb, 99),
+        mrb.str_new(b"10").unwrap().to_integer(&mrb, 99, false),
         Err(Error::Exception(_))
     ));
 }
@@ -649,7 +652,7 @@ fn to_dbl_parses_a_float_string() {
     assert_eq!(
         mrb.str_new(b"2.5")
             .unwrap()
-            .to_dbl(&mrb)
+            .to_dbl(&mrb, true)
             .expect("a float string parses"),
         2.5
     );
@@ -658,7 +661,7 @@ fn to_dbl_parses_a_float_string() {
     assert_eq!(
         mrb.str_new(b"123.45e1")
             .unwrap()
-            .to_dbl(&mrb)
+            .to_dbl(&mrb, true)
             .expect("a scientific-notation string parses"),
         1234.5
     );
@@ -671,15 +674,37 @@ fn to_dbl_surfaces_invalid_input_as_err() {
     // Trailing junk is rejected by the strict parse — unlike Ruby's
     // lenient String#to_f, which would ignore the trailing characters.
     assert!(matches!(
-        mrb.str_new(b"45.67 degrees").unwrap().to_dbl(&mrb),
+        mrb.str_new(b"45.67 degrees").unwrap().to_dbl(&mrb, true),
         Err(Error::Exception(_))
     ));
 
     // Bytes with no valid float at all raise too.
     assert!(matches!(
-        mrb.str_new(b"thx1138").unwrap().to_dbl(&mrb),
+        mrb.str_new(b"thx1138").unwrap().to_dbl(&mrb, true),
         Err(Error::Exception(_))
     ));
+}
+
+#[test]
+fn a_lenient_float_parse_reads_the_leading_float_without_raising() {
+    let mrb = open_mrb();
+
+    // Ruby's String#to_f reading: trailing characters are ignored, and
+    // bytes no float begins read as zero.
+    assert_eq!(
+        mrb.str_new(b"45.5 degrees")
+            .unwrap()
+            .to_dbl(&mrb, false)
+            .expect("a lenient parse never raises"),
+        45.5
+    );
+    assert_eq!(
+        mrb.str_new(b"thx1138")
+            .unwrap()
+            .to_dbl(&mrb, false)
+            .expect("a lenient parse never raises"),
+        0.0
+    );
 }
 
 #[cfg(feature = "bytes")]

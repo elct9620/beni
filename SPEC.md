@@ -710,28 +710,25 @@ The `String`, `char`, and C-string reads mirror `magnus`'s `RString::to_string`,
 
 ##### Numeric Parses
 
-Rust also parses a string's bytes to a number. Each `Err` carries the
-exception mruby raises for the bytes. An integer parse answers the `Integer`
-handle, so a bigint archive's integer past the configured width arrives whole.
+Rust also parses a string's bytes to a number, strictly or leniently as the
+caller asks. Each `Err` carries the exception mruby raises for the bytes. An
+integer parse answers the `Integer` handle, so a bigint archive's integer past
+the configured width arrives whole.
 
 | Parse | Yields | `Err` when | Anchor |
 |---|---|---|---|
-| strict integer | the integer in a given radix | bytes not a valid integer in that radix; invalid radix; an integer beyond the configured integer width of an archive without bigint | `mrb_str_to_integer` |
-| lenient integer | the leading integer, ignoring trailing characters; `0` when no integer begins the bytes | invalid radix; a leading integer beyond the configured integer width of an archive without bigint | `mrb_str_to_inum` |
-| strict float | the float | bytes not a valid float | `mrb_str_to_dbl` |
+| integer | the integer in a given radix | invalid radix; an integer beyond the configured integer width of an archive without bigint; strict: bytes not a valid integer in that radix | `mrb_str_to_integer` |
+| float | the float | strict: bytes not a valid float | `mrb_str_to_dbl` |
 
 The radix is one of 2 through 36, or 0 to auto-detect a leading base prefix
 (`0x`, `0b`, `0o`) — the radixes Ruby's `String#to_i` accepts. A radix outside
-that domain is invalid input for both integer parses. The lenient parse cannot
-interpret it either, and surfaces an `Err` carrying the same `ArgumentError`.
+that domain is invalid input to either kind of integer parse.
 
-The strict integer parse rejects any non-integer input rather than stopping at
-the first invalid character. It is the strict counterpart of Ruby's lenient
-`String#to_i`, which never raises. The lenient parse reads the way `String#to_i`
-itself does. It returns the best-effort value directly, without an `Err` for
-malformed content. The strict float parse rejects any non-float input rather
-than ignoring trailing characters. It is the strict counterpart of Ruby's lenient
-`String#to_f`, which never raises.
+A strict parse rejects any input that is not a clean number rather than
+stopping at the first invalid character. A lenient parse reads the way Ruby's
+`String#to_i` and `String#to_f` do: the leading number, ignoring trailing
+characters, and `0` when no number begins the bytes. It returns that
+best-effort value without an `Err` for malformed content.
 
 ##### Numeric Conversions
 
@@ -1035,7 +1032,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Reads a named variable that raises on absence: a class-variable read, walking the ancestry | the name resolves to no class variable | `Result` |
 | Converts or computes without dispatching: a `TryConvert` conversion; an instance-variable read, a Range begin / end read, an array element or hash value read or removed, a global-variable read, or the result of a method call, block call, or fiber resume, converted to a requested type; an Integer read out as a Rust integer, a `Fixnum` read into `i64` or `i128` aside; a Float to the Integer it truncates; an arithmetic (add / subtract / multiply) of two numeric values | a `TryConvert` mismatch, as its rule names; an Integer read out beyond its Rust target's range (`RangeError`); either arithmetic operand is non-numeric (`TypeError`); an infinite / NaN float converts to integer (`RangeError`); an integer arithmetic exceeds the configured integer width against an archive other than a bigint archive (`RangeError`); from mruby 4.1, a global-variable read's virtual getter raises | `Result` |
 | Interns a name, creating its symbol: a C-string, byte-slice, String-value, or static-buffer intern; a string interning its own bytes | the name is `UINT16_MAX` bytes or longer (`ArgumentError`); from mruby 4.1, a new dynamic symbol a sweep leaves no room for (`RuntimeError`) | `Result` |
-| Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a strict parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's slice of a collection length; reading an instance-variable holder's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the bytes are not a valid integer in the radix; a parsed integer is beyond the configured integer width of an archive without bigint; the bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`), or its begin falls before the collection start (`RangeError`, whose message renders the Range through its `to_s`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice answers its begin offset and selected length |
+| Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's slice of a collection length; reading an instance-variable holder's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the parse radix is invalid; a strict parse's bytes are not a valid integer in the radix; a parsed integer is beyond the configured integer width of an archive without bigint; a strict parse's bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`), or its begin falls before the collection start (`RangeError`, whose message renders the Range through its `to_s`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice answers its begin offset and selected length |
 | Builds to a caller's length: a string copy, C-string, capacity, or concatenation; an array or hash capacity; an array from a slice; keys / values; a `TryIntoValue` conversion, and each operation taking one | a length past its limit, or a hash capacity past mruby's table (`ArgumentError`) | `Result` |
 | Allocates an instance without dispatching: a class's bare allocation | the class is a singleton class, its default allocator is undefined, or its instances are of an immediate or C-pointer type (`TypeError`) | `Result` |
 | Marks a class so its instances carry Rust data; prepares a `TypedData` type's carrier classes in an interpreter | the class's instances are neither plain objects nor data carriers: a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number (`TypeError`); preparing also when a class path resolves to no class, or to a value that is not a class | `Result` |
