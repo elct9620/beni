@@ -103,7 +103,7 @@ tagged_handle!(
     /// An Integer of the fixed-width tag. Mirrors magnus's `Fixnum`, but
     /// is no `TryConvertOwned`: word boxing allocates a value beyond the
     /// inline range as a collectable object of this same tag
-    /// (`mrb_boxing_int_value`, `vendor/mruby/src/etc.c:458`).
+    /// (`mrb_boxing_int_value`, `vendor/mruby/src/etc.c:493`).
     Fixnum,
     |value| value.tag() == sys::MRB_TT_INTEGER
 );

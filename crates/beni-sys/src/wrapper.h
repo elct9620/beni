@@ -287,7 +287,7 @@ mrb_env_len_func(const struct REnv *e)
  * taking that header in whole would admit every declaration in it.
  * Declaring this one function is what admits it alone, for the
  * `Proc::dump` the beni crate builds on it. Signature copied from
- * `vendor/mruby/include/mruby/internal.h:41`. */
+ * `vendor/mruby/include/mruby/internal.h:71`. */
 int mrb_dump_irep(mrb_state *mrb, const mrb_irep *irep, uint8_t flags, uint8_t **bin, size_t *bin_size);
 
 /* The arbitrary-width Integer conversions between a Bignum and a 64-bit
@@ -297,7 +297,7 @@ int mrb_dump_irep(mrb_state *mrb, const mrb_irep *irep, uint8_t flags, uint8_t *
  * they are declared under the same flag; under `MRB_INT64` the signed
  * read is a macro over the `mrb_int` form, which the `beni` crate
  * reaches through the published API instead. Signatures copied from
- * `vendor/mruby/include/mruby/internal.h:227-271`. */
+ * `vendor/mruby/include/mruby/internal.h:771-815`. */
 #ifdef MRB_USE_BIGINT
 #ifndef MRB_INT64
 int64_t mrb_bint_as_int64(mrb_state *mrb, mrb_value x);

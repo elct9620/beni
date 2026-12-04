@@ -72,7 +72,7 @@ impl Mrb {
         if irep.is_null() {
             // `mrb_read_irep_buf` answers NULL under exactly the
             // condition mruby's own loader reports as a `ScriptError`
-            // (`vendor/mruby/src/load.c:756,764`), so the error carries
+            // (`vendor/mruby/src/load.c:777,764`), so the error carries
             // that class — with the structural check named, which
             // mruby's one flat message does not distinguish.
             let script_error = self.exception_script_error()?;
