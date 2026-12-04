@@ -5,6 +5,7 @@ require "fileutils"
 
 require_relative "beni_coverage/surface"
 require_relative "beni_coverage/aliases"
+require_relative "beni_coverage/release_range"
 require_relative "beni_coverage/coverage"
 require_relative "beni_coverage/frequency"
 require_relative "beni_coverage/ranking"
@@ -41,7 +42,9 @@ require_relative "beni_coverage/report"
 # The manifest also records why a symbol leaves the measure entirely —
 # declined for want of a typed shape, or gated behind a build flag this
 # ABI lacks — so what remains unrecorded is API still owed and nothing
-# else. Beside all of that it records the symbols admitted from a
+# else. A classification may name the mruby releases it holds on
+# (+ReleaseRange+); measured against the staged release, one naming
+# others is set apart rather than applied. Beside all of that it records the symbols admitted from a
 # library-internal header: never embedder API, so never in the ratio,
 # and each named with the typed item it was admitted for.
 #
@@ -76,7 +79,7 @@ module BeniCoverage
   # outside the measure — in the order +Ranking+ puts them.
   def priority
     surface = Surface.parse(INCLUDE_ROOT)
-    coverage = coverage_of(surface, load_manifest, [])
+    coverage = coverage_of(surface, [])
     names = surface.map(&:name)
     Ranking.build(surface, coverage, Frequency.scan(ROOT, names), Frequency.scan_rust(ROOT, names))
   end
@@ -90,17 +93,22 @@ module BeniCoverage
 
   # The hand-authored typed tier, keyed by C symbol.
   def typed_notes
-    load_manifest["typed"] || {}
+    measured_manifest.first["typed"] || {}
+  end
+
+  # The manifest as it stands on the staged release, beside the entries
+  # classified for other releases.
+  def measured_manifest
+    ReleaseRange.split(load_manifest, mruby_version, Coverage::SECTIONS)
   end
 
   # What the measure knows about every scanned symbol, joining the
-  # authored sections to the two tiers nobody writes down.
-  def coverage_of(surface, manifest, sys)
+  # authored sections as they stand on the staged release to the two
+  # tiers nobody writes down.
+  def coverage_of(surface, sys)
+    manifest, others = measured_manifest
     inventory = surface.map(&:name)
-    Coverage.new(
-      manifest:, sys:, equivalents: equivalents(manifest["typed"] || {}, inventory),
-      inventory:
-    )
+    Coverage.new(manifest:, sys:, equivalents: equivalents(manifest["typed"] || {}, inventory), inventory:, others:)
   end
 
   # Symbols an alias covers on a recorded partner's behalf — the tier no
@@ -128,9 +136,8 @@ module BeniCoverage
 
   def build_report(surface)
     bindings = bindings_files
-    manifest = load_manifest
-    coverage = coverage_of(surface, manifest, sys_covered(surface, bindings))
-    Report.new(surface:, manifest:, coverage:, version: mruby_version, linked: !bindings.empty?)
+    coverage = coverage_of(surface, sys_covered(surface, bindings))
+    Report.new(surface:, manifest: load_manifest, coverage:, version: mruby_version, linked: !bindings.empty?)
   end
 
   # Names reachable through the raw FFI: bound functions plus shimmed

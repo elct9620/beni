@@ -3,8 +3,9 @@
 module BeniCoverage
   # The report sections that sit beside the ratio rather than inside it:
   # the +mrb_get_args+ specifier lens, the symbols admitted from a
-  # library-internal header, the Rust-native extensions, and the manifest
-  # entries no scanned symbol matches. Each renders from a manifest
+  # library-internal header, the Rust-native extensions, the entries
+  # classified for other mruby releases, and the manifest entries no
+  # scanned symbol matches. Each renders from a manifest
   # section that is not keyed by the scanned inventory, which is what
   # keeps them out of +Report+'s per-header tables.
   module Appendix
@@ -61,6 +62,24 @@ module BeniCoverage
 
         | Item | Description |
         |------|-------------|
+        #{rows.join("\n")}
+      MD
+    end
+
+    def others_block
+      return nil if @coverage.others.empty?
+
+      rows = @coverage.others.sort_by(&:name).map do |other|
+        "| `#{other.name}` | mruby #{other.range} | #{other.section} | #{other.note.to_s.strip} |"
+      end
+      <<~MD.chomp
+        ## Other mruby releases
+
+        Classified only for releases other than the one measured, so neither
+        counted nor unknown here.
+
+        | Symbol | Holds on | Section | Note |
+        |--------|----------|---------|------|
         #{rows.join("\n")}
       MD
     end

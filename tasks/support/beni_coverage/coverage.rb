@@ -19,8 +19,13 @@ module BeniCoverage
     # rejects the manifest.
     attr_reader :unknown, :conflicting, :unexplained
 
-    def initialize(manifest:, sys:, equivalents:, inventory:)
+    # Entries classified only for other mruby releases, set apart from
+    # this measure.
+    attr_reader :others
+
+    def initialize(manifest:, sys:, equivalents:, inventory:, others:)
       @sections = SECTIONS.to_h { |name| [name, manifest[name] || {}] }
+      @others = others
       @sys = sys
       @equivalents = equivalents
       @unknown = @sections.values.flat_map(&:keys).uniq - inventory

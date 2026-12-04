@@ -1908,7 +1908,7 @@ Rooting keeps its record inside the interpreter. A guest program that enumerates
 
 Neither entry is named as a Ruby global variable, and neither record is an object `ObjectSpace` enumerates, so no guest program can read or write it; the entry's name is visible to enumeration alone.
 
-A consumer reaching mruby's own root registry through `beni::sys` owns an invariant the typed shapes encode. That registry is keyed by value rather than by registration. Removing a value removes every root over it, and a released root cannot be told from another holder's. `GcRoot` supplies the per-root identity that makes independent release well defined.
+A consumer reaching mruby's own root registry through `beni::sys` owns an invariant the typed shapes encode. Before mruby 4.1 that registry is keyed by value rather than by registration: removing a value removes every root over it, and a released root cannot be told from another holder's. From 4.1 it counts registrations, so each removal undoes one. `GcRoot` supplies a per-root identity on every release, which makes independent release well defined.
 
 ##### Lazy values
 
@@ -2467,6 +2467,21 @@ graduation rule above, or the vendored source it reads from — so a
 classification can be reviewed rather than taken on trust. What remains is the
 embedder API a build's ABI intends to carry, so a fully graduated surface
 measures complete.
+
+##### Measured Release
+
+The measure is taken against one mruby release, the one whose headers are
+staged. A classification holds on every supported release unless it names the
+release range it holds on, a version requirement such as `>= 4.1` or `< 4.1`.
+
+| Classification | Against the measured release |
+|---|---|
+| naming no release range | applies |
+| naming a range holding the measured release | applies, its range shown with its reason |
+| naming a range not holding the measured release | does not apply; listed apart with its range |
+
+A classification names a range when its symbol is declared, or the
+classification is true, only on the releases that range holds.
 
 ## Error scenarios
 

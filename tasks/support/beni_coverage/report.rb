@@ -25,7 +25,7 @@ module BeniCoverage
 
     def to_md
       sections = @surface.group_by(&:header).map { |header, entries| header_section(header, entries) }
-      blocks = [head_block, *sections, formats_block, admitted_block, extensions_block, unknown_block]
+      blocks = [head_block, *sections, formats_block, admitted_block, extensions_block, others_block, unknown_block]
       "#{blocks.compact.join("\n")}\n"
     end
 

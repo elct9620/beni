@@ -6,15 +6,16 @@
 //! of any Ruby reference to it.
 //!
 //! `Mrb::gc_register_mark_object` is the shape whose root is never released.
-//! Never releasing is what makes it safe: mruby's registry is keyed by
-//! value rather than by registration, so a removal drops every root over
-//! that value, and a shape that never removes cannot drop another
-//! holder's.
+//! Never releasing is what makes it safe on every release: before mruby
+//! 4.1 the registry is keyed by value rather than by registration, so a
+//! removal drops every root over that value, and a shape that never
+//! removes cannot drop another holder's.
 //!
 //! `Mrb::gc_root` is the releasable shape, and it needs the per-root
-//! identity mruby's registry lacks. Each root is a slot in an array the
-//! interpreter holds, so releasing one clears that slot and leaves every
-//! other slot — including another root over the same value — standing.
+//! identity mruby's registry lacks before 4.1. Each root is a slot in an
+//! array the interpreter holds, so releasing one clears that slot and
+//! leaves every other slot — including another root over the same value
+//! — standing.
 
 use crate::value::Lazy;
 use crate::{sys::AsRawValue, FromValue as _, RArray};
