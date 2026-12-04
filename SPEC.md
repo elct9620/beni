@@ -717,18 +717,19 @@ the configured width arrives whole.
 
 | Parse | Yields | `Err` when | Anchor |
 |---|---|---|---|
-| integer | the integer in a given radix | invalid radix; an integer beyond the configured integer width of an archive without bigint; strict: bytes not a valid integer in that radix | `mrb_str_to_integer` |
-| float | the float | strict: bytes not a valid float | `mrb_str_to_dbl` |
+| integer | the integer in a given radix | invalid radix; past the integer width; strict: not an integer | `mrb_str_to_integer` |
+| float | the float | strict: not a float | `mrb_str_to_dbl` |
 
 The radix is one of 2 through 36, or 0 to auto-detect a leading base prefix
 (`0x`, `0b`, `0o`) — the radixes Ruby's `String#to_i` accepts. A radix outside
-that domain is invalid input to either kind of integer parse.
+that domain is invalid input to either kind of integer parse. An integer past
+the configured integer width of an archive without bigint is an `Err` too.
 
-A strict parse rejects any input that is not a clean number rather than
-stopping at the first invalid character. A lenient parse reads the way Ruby's
-`String#to_i` and `String#to_f` do: the leading number, ignoring trailing
-characters, and `0` when no number begins the bytes. It returns that
-best-effort value without an `Err` for malformed content.
+A strict parse rejects any input that is not a clean number, trailing
+characters included. A lenient parse reads the way Ruby's
+`String#to_i` and `String#to_f` do. It takes the leading number, ignores
+trailing characters, and answers `0` when no number begins the bytes, never an
+`Err` for malformed content.
 
 ##### Numeric Conversions
 
@@ -1291,13 +1292,14 @@ A top-level constant binds on the live `Mrb` handle as a constant assignment on 
 
 A global variable belongs to the interpreter rather than to any value. So it reads, assigns, and removes on the live `Mrb` handle, symbol-or-name keyed; a key without a leading `$` names the global with one:
 
-| Operation | Behavior |
-|---|---|
-| read | the global converted through `TryConvert` into the requested type; an unset global reads as `nil`; fails as the conversion does, or, from mruby 4.1, as a virtual global's getter raises |
-| remove | removing an unset global is a no-op |
-| assign | takes the value through `TryIntoValue`; fails as its key or the value's conversion does, or, from mruby 4.1, as a virtual global's setter raises |
+| Operation | Behavior | `Err` when |
+|---|---|---|
+| read | converted through `TryConvert`; unset reads as `nil` | the conversion fails; a virtual getter raises |
+| remove | removing an unset global is a no-op | never |
+| assign | takes the value through `TryIntoValue` | the key or conversion fails; a virtual setter raises |
 
-The removal neither dispatches Ruby nor raises. A virtual global, from mruby 4.1, is one a C extension backs with its own getter and setter.
+The removal never dispatches Ruby. A virtual global, from mruby 4.1, is one a C
+extension backs with its own getter and setter.
 
 #### Classes, modules, and methods
 
