@@ -18,13 +18,14 @@ module Beni
       raise Error, "unknown toolchain #{name.inspect} (known: #{Vendor::TOOLCHAIN_FACTORIES.keys.join(", ")})"
     end
 
-    # A reference may name any known toolchain except one only a
-    # top-level definition selects.
+    # A reference may name any known toolchain except one completing the
+    # mruby source.
     def assert_referenceable_toolchain!(name)
       assert_known_toolchain!(name)
-      return unless Vendor::SELECTED_BY_DEFINITION.include?(name)
+      return unless Vendor::MRUBY_SOURCE_PARTS.include?(name)
 
-      raise Error, "`toolchain #{name.inspect}` is selected by its top-level definition, never by a reference"
+      raise Error, "`toolchain #{name.inspect}` is selected by the mruby version or its top-level definition, " \
+                   "never by a reference"
     end
   end
 end

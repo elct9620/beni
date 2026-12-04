@@ -150,9 +150,11 @@ cargo build --target wasm32-wasip2
 ### Prism Source
 
 An mruby release whose compiler gem parses with Prism keeps Prism in a
-git submodule, which the release tarball leaves out. Declare the
-`prism` toolchain with that submodule's commit; the definition alone
-selects it, and `beni:vendor:setup` stages it into the mruby tree:
+git submodule, which the release tarball leaves out. beni vendors that
+commit for the releases it ships a pair for, its default among them, and
+stages it into the mruby tree on `beni:vendor:setup`. For any other
+release, declare the `prism` toolchain with that submodule's commit; the
+definition selects it and replaces a vendored one:
 
 ```ruby
 Beni::Tasks.new do

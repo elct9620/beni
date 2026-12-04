@@ -6,6 +6,7 @@ require_relative "vendor/checksum"
 require_relative "vendor/unvendored_checksum"
 require_relative "vendor/tarball"
 require_relative "vendor/toolchain"
+require_relative "vendor/built_in_pairs"
 
 module Beni
   # Vendor toolchain façade. Owns each toolchain's built-in pair and
@@ -19,41 +20,14 @@ module Beni
   #
   # Honors +BENI_VENDOR_BASE_URL+ to move every download to a mirror.
   module Vendor
-    # ---- Built-in pairs ----------------------------------------------------
-    # The version and checksum pair this release vendors per toolchain.
-    # wasi-sdk ships one tarball per build platform, so its checksum is
-    # keyed by +BUILD_PLATFORM+ (values from the GitHub release asset
-    # digests); mruby's source archive is host-agnostic with a single
-    # checksum.
-    #
-    # wasi-sdk: must be >= 26 for native WASI setjmp/longjmp support.
-    # 33's +libc.a+ supplies +__wasi_init_tp+, which Rust's
-    # wasm32-wasip1 +crt1-command.o+ references from 1.96 onward. Keep in
-    # lockstep with the channel in +rust-toolchain.toml+ — in both this
-    # repo and kobako.
-    BUILT_IN_PAIRS = {
-      "mruby" => {
-        version: "4.0.0",
-        sha256: "e2ea271dbed14e9f2b33df773ae447b747dbc242ce2675022c0a57efea85a7b4"
-      },
-      "wasi-sdk" => {
-        version: "33.0",
-        sha256: {
-          "arm64-linux" => "4f98ee738c7abb45c81a94d1461fc53cc569d1cd01498951c8184d841a027844",
-          "arm64-macos" => "85c997a2665ead91673b5bb88b7d0df3fc8900df3bfa244f720d478187bbdc78",
-          "x86_64-linux" => "0ba8b5bfaeb2adf3f29bab5841d76cf5318ab8e1642ea195f88baba1abd47bce",
-          "x86_64-macos" => "18f3f201ba9734e6a4455b0b6410690395a55e9ffa9f6f5066f66083a94b93b3"
-        }
-      }
-    }.freeze
-
     # Transitive toolchain dependencies, folded into the selected set at
     # task-definition time: referencing wasi-sdk implies mruby.
     DEPENDENCIES = { "wasi-sdk" => %w[mruby] }.freeze
 
-    # Toolchains only a top-level definition selects. Each completes the
-    # mruby source rather than serving a target, and has no built-in pair.
-    SELECTED_BY_DEFINITION = %w[prism].freeze
+    # Toolchains completing the mruby source rather than serving a target.
+    # No reference selects one: a top-level definition does, or a built-in
+    # pair the selected mruby version has.
+    MRUBY_SOURCE_PARTS = %w[prism].freeze
 
     # Known toolchain names mapped to their factory methods — the name
     # domain the DSL validates against and +Beni::Tasks+ dispatches on.
@@ -133,6 +107,12 @@ module Beni
     # The version +name+'s built-in pair vendors.
     def built_in_version(name)
       BUILT_IN_PAIRS.fetch(name).fetch(:version)
+    end
+
+    # The built-in pair completing +mruby_version+'s source as +name+, or
+    # +nil+ when that version has none.
+    def source_part_pair(name, mruby_version)
+      MRUBY_SOURCE_PAIRS[name]&.fetch(mruby_version, nil)
     end
 
     # Where +name+ unpacks, relative to the vendor tree.

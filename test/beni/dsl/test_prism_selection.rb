@@ -6,22 +6,48 @@ require_relative "configuring"
 
 module Beni
   module DSL
-    # prism is the toolchain its top-level definition selects: no
-    # reference reaches it, and no built-in pair stands behind it.
+    # prism completes the mruby source: the mruby version's built-in pair
+    # or a top-level definition selects it, and no reference reaches it.
     class TestPrismSelection < Minitest::Test
       include Configuring
 
+      def test_a_version_with_a_built_in_prism_pair_selects_prism_with_it
+        configuration = configure { version "4.1.0" }
+        pair = Vendor.source_part_pair("prism", "4.1.0")
+
+        assert_equal %w[mruby prism], configuration.toolchains.map(&:name)
+        assert_equal [pair.fetch(:version), pair.fetch(:sha256)], pair_of(configuration)
+      end
+
+      def test_a_version_without_a_built_in_prism_pair_leaves_prism_unselected
+        configuration = configure { version "4.0.0" }
+
+        assert_equal %w[mruby], configuration.toolchains.map(&:name)
+      end
+
       def test_a_prism_definition_selects_prism_with_its_own_pair
         configuration = configure do
+          version "4.0.0"
           toolchain "prism" do
             version "abc123"
             sha256 "cafe"
           end
         end
-        prism = configuration.toolchains.find { |toolchain| toolchain.name == "prism" }
 
         assert_equal %w[mruby prism], configuration.toolchains.map(&:name)
-        assert_equal %w[abc123 cafe], [prism.version, prism.sha256]
+        assert_equal %w[abc123 cafe], pair_of(configuration)
+      end
+
+      def test_a_prism_definition_replaces_the_built_in_pair
+        configuration = configure do
+          version "4.1.0"
+          toolchain "prism" do
+            version "abc123"
+            sha256 "cafe"
+          end
+        end
+
+        assert_equal %w[abc123 cafe], pair_of(configuration)
       end
 
       def test_a_toolchain_reference_naming_prism_fails
@@ -39,6 +65,13 @@ module Beni
         end
 
         assert_match(/sha256/, error.message)
+      end
+
+      private
+
+      def pair_of(configuration)
+        prism = configuration.toolchains.find { |toolchain| toolchain.name == "prism" }
+        [prism.version, prism.sha256]
       end
     end
   end

@@ -1,13 +1,10 @@
 module Beni
   module Vendor
-    type built_in_pair = { version: String, sha256: String | Hash[String, String] }
-
-    BUILT_IN_PAIRS: Hash[String, built_in_pair]
     DEPENDENCIES: Hash[String, Array[String]]
     TOOLCHAIN_FACTORIES: Hash[String, Symbol]
     WASI_TOOLCHAIN_MARK: String
     STAGED_DIRS: Hash[String, String]
-    SELECTED_BY_DEFINITION: Array[String]
+    MRUBY_SOURCE_PARTS: Array[String]
 
     def self?.wasi_sdk: (vendor_dir: String, ?version: String?, ?sha256: (String | UnvendoredChecksum)?) -> Toolchain
 
@@ -18,6 +15,8 @@ module Beni
     def self?.base_url_for: (String default) -> String
 
     def self?.built_in_version: (String name) -> String
+
+    def self?.source_part_pair: (String name, String mruby_version) -> { version: String, sha256: String }?
 
     def self?.staged_dir: (String name) -> String
 

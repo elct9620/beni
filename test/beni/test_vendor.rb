@@ -17,10 +17,22 @@ module Beni
       assert(toolchains.all? { |t| t.final_dir.start_with?(VENDOR_DIR) })
     end
 
-    def test_built_in_pairs_cover_every_toolchain_a_definition_does_not_select
-      paired = Vendor::TOOLCHAIN_FACTORIES.keys - Vendor::SELECTED_BY_DEFINITION
+    def test_built_in_pairs_cover_every_toolchain_outside_the_mruby_source
+      paired = Vendor::TOOLCHAIN_FACTORIES.keys - Vendor::MRUBY_SOURCE_PARTS
 
       assert_equal paired.sort, Vendor::BUILT_IN_PAIRS.keys.sort
+      assert_equal Vendor::MRUBY_SOURCE_PARTS.sort, Vendor::MRUBY_SOURCE_PAIRS.keys.sort
+    end
+
+    def test_the_default_mruby_version_has_the_prism_pair_its_compiler_needs
+      pair = Vendor.source_part_pair("prism", Vendor.built_in_version("mruby"))
+
+      assert_equal "c0e37816e97e23e92524a4070e1b99a4025bc63f", pair.fetch(:version)
+    end
+
+    def test_a_version_vendoring_no_source_part_has_no_pair
+      assert_nil Vendor.source_part_pair("prism", "4.0.0")
+      assert_nil Vendor.source_part_pair("wasi-sdk", "4.1.0")
     end
 
     def test_prism_stages_where_the_compiler_gem_reads_its_submodule_from

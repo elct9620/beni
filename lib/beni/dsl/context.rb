@@ -85,22 +85,32 @@ module Beni
         @targets.keys
       end
 
-      # References plus their transitive dependencies, and the toolchains
-      # whose definition selects them; +mruby+ is always selected and
-      # leads the set so it stages first.
+      # References plus their transitive dependencies, and the mruby
+      # source parts a definition or the mruby version's built-in pair
+      # selects; +mruby+ is always selected and leads the set so it stages
+      # first.
       def selected_names
         references = @targets.values.flat_map(&:references)
         dependencies = references.flat_map { |name| Vendor::DEPENDENCIES.fetch(name, []) }
-        defined = @definitions.keys & Vendor::SELECTED_BY_DEFINITION
-        (%w[mruby] + references + dependencies + defined).uniq
+        parts = Vendor::MRUBY_SOURCE_PARTS.select do |name|
+          @definitions.key?(name) || Vendor.source_part_pair(name, mruby_version)
+        end
+        (%w[mruby] + references + dependencies + parts).uniq
       end
 
       def selected_toolchain(name)
         definition = @definitions[name]
         return SelectedToolchain.new(name: name, version: definition.version, sha256: definition.sha256) if definition
 
-        version = (@settings[:version] if name == "mruby") || Vendor.built_in_version(name)
+        part = Vendor.source_part_pair(name, mruby_version)
+        return SelectedToolchain.new(name: name, **part) if part
+
+        version = name == "mruby" ? mruby_version : Vendor.built_in_version(name)
         SelectedToolchain.new(name: name, version: version, sha256: Vendor.built_in_sha256(name, version))
+      end
+
+      def mruby_version
+        @settings[:version] || Vendor.built_in_version("mruby")
       end
     end
   end

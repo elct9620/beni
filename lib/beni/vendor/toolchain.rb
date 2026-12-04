@@ -12,7 +12,7 @@ module Beni
     #
     # A new tarball-based toolchain is a factory method in +Beni::Vendor+
     # registered in +TOOLCHAIN_FACTORIES+, with a built-in pair or a place
-    # in +SELECTED_BY_DEFINITION+; the rake DSL loop in +Beni::Tasks+
+    # in +MRUBY_SOURCE_PARTS+; the rake DSL loop in +Beni::Tasks+
     # picks it up automatically.
     #
     # Fields:
