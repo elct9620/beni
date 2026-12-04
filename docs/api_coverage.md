@@ -37,16 +37,16 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_block_given_p` | fn | ✅ | ✅ | `Mrb::block_given` — whether the current call was passed a block; a total predicate that never raises |
 | `mrb_bug` | fn | ✅ | ✅ | `error::bug` — magnus's process-ending report; a message holding a NUL is written as `panic`, as magnus writes it |
 | `mrb_calloc` | fn | ✅ | 🚫 | declined: VM allocator — see `mrb_malloc` |
-| `mrb_check_array_type` | fn | ✅ | ✅ | subsumed: `FromValue` -> `RArray` — the nil-returning tag check, whose body is `mrb_array_p(ary) ? ary : mrb_nil_value()` (`vendor/mruby/src/object.c:806-810`); the `None` the downcast returns carries the `nil` the C form returns. Unlike CRuby's same-named call it dispatches no `to_ary`, so the tag check is the whole of it |
+| `mrb_check_array_type` | fn | ✅ | ✅ | subsumed: `FromValue` -> `RArray` — the nil-returning tag check, whose body is `mrb_array_p(ary) ? ary : mrb_nil_value()` (`mrb_check_array_type`, `vendor/mruby/src/object.c`); the `None` the downcast returns carries the `nil` the C form returns. Unlike CRuby's same-named call it dispatches no `to_ary`, so the tag check is the whole of it |
 | `mrb_check_convert_type` | macro | ❌ | ❌ |  |
-| `mrb_check_frozen` | fn | ✅ | 🚫 | declined: takes the object as `void*` and casts it to `struct RBasic*` unchecked (`vendor/mruby/src/error.c:683-688`) — see `mrb_str_ptr`; the `mrb_value` form that a typed caller can reach is graduated as `ReprValue::check_frozen` |
+| `mrb_check_frozen` | fn | ✅ | 🚫 | declined: takes the object as `void*` and casts it to `struct RBasic*` unchecked (`mrb_check_frozen`, `vendor/mruby/src/error.c`) — see `mrb_str_ptr`; the `mrb_value` form that a typed caller can reach is graduated as `ReprValue::check_frozen` |
 | `mrb_check_frozen_value` | fn | ✅ | ✅ | `ReprValue::check_frozen` — the frozen-state precondition guard, the `mrb_value` form a typed caller can reach |
-| `mrb_check_hash_type` | fn | ✅ | ✅ | subsumed: `FromValue` -> `RHash` — the nil-returning Hash tag check (`vendor/mruby/src/object.c:837-841`), see `mrb_check_array_type` |
+| `mrb_check_hash_type` | fn | ✅ | ✅ | subsumed: `FromValue` -> `RHash` — the nil-returning Hash tag check (`mrb_check_hash_type`, `vendor/mruby/src/object.c`), see `mrb_check_array_type` |
 | `mrb_check_intern` | fn | ✅ | ✅ | `Mrb::check_symbol` — `mrb_intern_check`'s answer boxed as the Symbol value, `None` where it answers nil |
 | `mrb_check_intern_cstr` | fn | ✅ | ✅ | `Mrb::check_symbol` — a NUL-terminated name is bytes passed to the check this convenience wrapper forwards to |
 | `mrb_check_intern_str` | fn | ✅ | ✅ | `Mrb::check_symbol` — an mruby String value's bytes pass to the check this convenience wrapper forwards to |
-| `mrb_check_string_type` | fn | ✅ | ✅ | subsumed: `FromValue` -> `RString` — the nil-returning String tag check (`vendor/mruby/src/object.c:775-779`), see `mrb_check_array_type` |
-| `mrb_check_type` | fn | ✅ | ✅ | subsumed: the `FromValue` downcasts — the raising assertion over a raw `enum mrb_vtype` (`vendor/mruby/src/object.c:485-490`); every tag a typed caller can name has a downcast whose `None` it raises from, so the assertion tests nothing the typed surface cannot |
+| `mrb_check_string_type` | fn | ✅ | ✅ | subsumed: `FromValue` -> `RString` — the nil-returning String tag check (`mrb_check_string_type`, `vendor/mruby/src/object.c`), see `mrb_check_array_type` |
+| `mrb_check_type` | fn | ✅ | ✅ | subsumed: the `FromValue` downcasts — the raising assertion over a raw `enum mrb_vtype` (`mrb_check_type`, `vendor/mruby/src/object.c`); every tag a typed caller can name has a downcast whose `None` it raises from, so the assertion tests nothing the typed surface cannot |
 | `mrb_class_defined` | fn | ✅ | ✅ | `Mrb::class_defined` with a name key — interns and routes through `mrb_class_defined_id` |
 | `mrb_class_defined_id` | fn | ✅ | ✅ | `Mrb::class_defined` with an `Id` key (the symbol-or-name key) — a total bool predicate, never raises |
 | `mrb_class_defined_under` | fn | ✅ | ✅ | `Module::class_defined` with a name key — interns and routes through `mrb_class_defined_under_id` |
@@ -73,7 +73,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_define_class_under` | fn | ✅ | ✅ | `Module::define_class` with a name key — interns and routes through `mrb_define_class_under_id` |
 | `mrb_define_class_under_id` | fn | ✅ | ✅ | `Module::define_class` with an `Id` key (the symbol-or-name key) — the create path; a bound name is fetched as for `mrb_define_class_id` |
 | `mrb_define_const` | fn | ✅ | 🚫 | declined: the C-string-keyed form of `mrb_define_const_id` — see it |
-| `mrb_define_const_id` | fn | ✅ | 🚫 | declined: binds a constant without running the receiver's `const_added` hook (`vendor/mruby/src/variable.c:1507` sets the ivar directly) — the one way it differs from `mrb_const_set`, whose `Module::const_set` is the binding magnus offers; CRuby's `rb_define_const` itself goes through `rb_const_set` |
+| `mrb_define_const_id` | fn | ✅ | 🚫 | declined: binds a constant without running the receiver's `const_added` hook (`mrb_define_const_id`, `vendor/mruby/src/variable.c`, sets the ivar directly) — the one way it differs from `mrb_const_set`, whose `Module::const_set` is the binding magnus offers; CRuby's `rb_define_const` itself goes through `rb_const_set` |
 | `mrb_define_global_const` | fn | ✅ | 🚫 | declined: `mrb_define_const_id` on `Object` — see it; `Mrb::define_global_const` binds through `mrb_const_set` on `Object`, as magnus's binds through `rb_const_set` |
 | `mrb_define_method` | fn | ✅ | ✅ | `Module::define_method` with a name key — interns and routes through `mrb_define_method_id` |
 | `mrb_define_method_id` | fn | ✅ | ✅ | `Module::define_method` with an `Id` key (the symbol-or-name key) |
@@ -95,7 +95,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_ensure_string_type` | fn | ✅ | ✅ | `TryConvert` for `RString` — the raising String-tag conversion |
 | `mrb_eql` | fn | ✅ | ✅ | `ReprValue::eql` |
 | `mrb_equal` | fn | ✅ | ✅ | `ReprValue::equal` |
-| `mrb_exc_get` | macro | ❌ | ✅ | subsumed: `Mrb::exc_get` — the macro is `mrb_exc_get_id(mrb, mrb_intern_cstr(mrb, name))` (`vendor/mruby/include/mruby.h:868`), and the symbol-or-name key carries the intern it spells out; like `mrb_exc_new_lit` its body makes two calls, so the derived alias tier does not reach it |
+| `mrb_exc_get` | macro | ❌ | ✅ | subsumed: `Mrb::exc_get` — the macro is `mrb_exc_get_id(mrb, mrb_intern_cstr(mrb, name))` (`mrb_exc_get`, `vendor/mruby/include/mruby.h`), and the symbol-or-name key carries the intern it spells out; like `mrb_exc_new_lit` its body makes two calls, so the derived alias tier does not reach it |
 | `mrb_exc_get_id` | fn | ✅ | ✅ | `Mrb::exc_get` (the symbol-or-name key) — fetch a built-in exception class, guaranteed an `Exception` subclass |
 | `mrb_exc_new` | fn | ✅ | ✅ | `Error::new` — builds the exception from a class and Rust bytes, as magnus's `Error::new` does |
 | `mrb_exc_raise` | fn | ✅ | ✅ | raised from `Err` by the dispatch bridge (see Error extension) |
@@ -107,7 +107,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_field_write_barrier_value` | macro | ❌ | 🚫 | declined: the `mrb_value` form of `mrb_field_write_barrier`, still taking the owner as `struct RBasic*` — see `mrb_write_barrier` |
 | `mrb_format` | fn | ✅ | ❌ |  |
 | `mrb_free` | fn | ✅ | 🚫 | declined: VM allocator — see `mrb_malloc` |
-| `mrb_frozen_error` | fn | ✅ | 🚫 | declined: raises what `mrb_check_frozen` checks for, taking the object as `void*` the same way (`vendor/mruby/include/mruby.h:1594`) — see `mrb_check_frozen`; the pointer form cannot express the immediate mruby raises the same `FrozenError` for, which the `mrb_value` form tests before raising (`vendor/mruby/src/error.c:705-711`) |
+| `mrb_frozen_error` | fn | ✅ | 🚫 | declined: raises what `mrb_check_frozen` checks for, taking the object as `void*` the same way (`mrb_frozen_error`, `vendor/mruby/include/mruby.h`) — see `mrb_check_frozen`; the pointer form cannot express the immediate mruby raises the same `FrozenError` for, which the `mrb_value` form tests before raising (`mrb_check_frozen_value`, `vendor/mruby/src/error.c`) |
 | `mrb_full_gc` | fn | ✅ | ✅ | `Mrb::gc_start` — run one complete GC cycle; total (returns nothing, never raises, safe whenever the VM is alive) |
 | `mrb_func_basic_p` | fn | ✅ | ❌ |  |
 | `mrb_funcall` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form, which a Rust caller cannot write at all; the argument slice carries the count `argc` spells out, and `mrb_funcall_argv` is the same dispatch |
@@ -116,10 +116,10 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_funcall_argv2` · 4.1 only | fn | ✅ | ❌ |  |
 | `mrb_funcall_id` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form taking a pre-interned `mrb_sym`; the symbol-or-name key already reaches it, and the argument slice carries `argc` |
 | `mrb_funcall_with_block` | fn | ✅ | ✅ | `ReprValue::funcall_with_block` — dispatch passing an explicit typed `Proc` block |
-| `mrb_garbage_collect` | fn | ✅ | ✅ | subsumed: `Mrb::gc_start` — the body is `mrb_full_gc(mrb);` and nothing else (`vendor/mruby/src/gc.c:1929-1932`), so the two calls are one collection |
+| `mrb_garbage_collect` | fn | ✅ | ✅ | subsumed: `Mrb::gc_start` — the body is `mrb_full_gc(mrb);` and nothing else (`mrb_garbage_collect`, `vendor/mruby/src/gc.c`), so the two calls are one collection |
 | `mrb_gc_arena_restore` | macro | ✅ | ✅ | `ArenaScope::keep`/`drop` (see ArenaScope extension) |
 | `mrb_gc_arena_save` | macro | ✅ | ✅ | `Mrb::arena_scope` (see ArenaScope extension) |
-| `mrb_gc_mark` | fn | ✅ | 🚫 | declined: marks one object during the collector's mark phase — mruby's `mrb_data_type` carries only `struct_name` and `dfree` (`vendor/mruby/include/mruby/data.h:22-28`), so an embedder has no mark hook to write and no typed caller reaches it (contrast magnus's `gc::Marker`, which exists because CRuby's `rb_data_type_t` has `dmark`) |
+| `mrb_gc_mark` | fn | ✅ | 🚫 | declined: marks one object during the collector's mark phase — mruby's `mrb_data_type` carries only `struct_name` and `dfree` (`mrb_data_type`, `vendor/mruby/include/mruby/data.h`), so an embedder has no mark hook to write and no typed caller reaches it (contrast magnus's `gc::Marker`, which exists because CRuby's `rb_data_type_t` has `dmark`) |
 | `mrb_gc_mark_value` | macro | ❌ | 🚫 | declined: the `mrb_value` form of `mrb_gc_mark` — see `mrb_gc_mark` |
 | `mrb_gc_protect` | fn | ✅ | ✅ | `ArenaScope::keep` (see ArenaScope extension) |
 | `mrb_gc_register` | fn | ✅ | ✅ | `Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the GcRoot extension) |
@@ -143,7 +143,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_intern_static` | fn | ✅ | ✅ | `Mrb::intern_static` |
 | `mrb_intern_str` | fn | ✅ | ✅ | `Mrb::intern_str` |
 | `mrb_locale_free` | macro | ❌ | 🚫 | conditional: `_WIN32` — see `mrb_locale_from_utf8` |
-| `mrb_locale_from_utf8` | fn | ❌ | 🚫 | conditional: `_WIN32` — `vendor/mruby/include/mruby.h:1390` makes it an identity macro off Windows, where there is no encoding to convert |
+| `mrb_locale_from_utf8` | fn | ❌ | 🚫 | conditional: `_WIN32` — the header (`mrb_locale_from_utf8`, `vendor/mruby/include/mruby.h`) makes it an identity macro off Windows, where there is no encoding to convert |
 | `mrb_malloc` | fn | ✅ | 🚫 | declined: VM allocator — the graduation rule: a Rust consumer owns memory through Rust's allocator, and `TypedData`'s wraps are the graduated seam between the two |
 | `mrb_malloc_simple` | fn | ✅ | 🚫 | declined: VM allocator, the non-raising variant — see `mrb_malloc` |
 | `mrb_mbs_to_wcs` · 4.1 only | fn | ❌ | ❌ |  |
@@ -153,7 +153,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_module_get_under` | fn | ✅ | ✅ | `Module::module_get` with a name key — interns and routes through `mrb_module_get_under_id` |
 | `mrb_module_get_under_id` | fn | ✅ | ✅ | `Module::module_get` with an `Id` key (the symbol-or-name key) |
 | `mrb_module_new` | fn | ✅ | ✅ | `Mrb::module_new` — create an anonymous module, bound to no constant |
-| `mrb_name_error` | fn | ✅ | ✅ | subsumed: `Class::new_instance` — `NameError` built through its own `initialize(message, name)`, which sets the `@name` the C form writes directly (`vendor/mruby/src/error.c:492`, `vendor/mruby/mrblib/10error.rb:2-9`); the message is the caller's own string on both sides, so `@name` is the whole of what this adds over `mrb_raisef` |
+| `mrb_name_error` | fn | ✅ | ✅ | subsumed: `Class::new_instance` — `NameError` built through its own `initialize(message, name)`, which sets the `@name` the C form writes directly (`mrb_name_error`, `vendor/mruby/src/error.c`; `NameError#initialize`, `vendor/mruby/mrblib/10error.rb`); the message is the caller's own string on both sides, so `@name` is the whole of what this adds over `mrb_raisef` |
 | `mrb_notimplement` | fn | ✅ | ❌ |  |
 | `mrb_notimplement_m` | fn | ✅ | ❌ |  |
 | `mrb_obj_alloc` | fn | ✅ | ✅ | `Class::obj_alloc` — the class's own instance type, checked first as `mrb_instance_alloc` (`vendor/mruby/src/class.c`) checks it for `allocate`, so the raw `mrb_vtype` never reaches a typed caller |
@@ -161,14 +161,14 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_obj_classname` | fn | ✅ | ✅ | `ReprValue::classname` — returns an owned `String`, not a borrow: mruby builds the name into a GC-reclaimable temporary with no VM-lifetime storage to borrow from, so copying it out (magnus's `into_owned`, the default here) is the only sound form |
 | `mrb_obj_clone` | fn | ✅ | 🚫 | declined: Ruby's `clone` on a value — the typed name would be `Value::clone`, which a `Value`'s own `Clone` already holds, and magnus offers no form either; a consumer dispatches `clone` through `ReprValue::funcall`, while `typed_data::Dup::clone` keeps using it inside the crate |
 | `mrb_obj_dup` | fn | ✅ | ✅ | `ReprValue::dup` |
-| `mrb_obj_eq` | fn | ✅ | ✅ | `ReprValue::is_equal` — `mrb_obj_equal` is a forwarding wrapper whose body is `return mrb_obj_eq(mrb, v1, v2)` (`vendor/mruby/src/object.c:68-71`), so the two answer alike for every pair a typed caller can form |
+| `mrb_obj_eq` | fn | ✅ | ✅ | `ReprValue::is_equal` — `mrb_obj_equal` is a forwarding wrapper whose body is `return mrb_obj_eq(mrb, v1, v2)` (`mrb_obj_equal`, `vendor/mruby/src/object.c`), so the two answer alike for every pair a typed caller can form |
 | `mrb_obj_equal` | fn | ✅ | ✅ | `ReprValue::is_equal` |
 | `mrb_obj_freeze` | fn | ✅ | ✅ | `ReprValue::freeze` |
 | `mrb_obj_id` | fn | ✅ | ✅ | `ReprValue::object_id` |
 | `mrb_obj_inspect` | fn | ✅ | ❌ |  |
 | `mrb_obj_is_instance_of` | fn | ✅ | ✅ | `ReprValue::is_instance_of` |
 | `mrb_obj_is_kind_of` | fn | ✅ | ✅ | `ReprValue::is_kind_of`, `Error::is_kind_of` |
-| `mrb_obj_itself` | fn | ✅ | 🚫 | declined: answers its receiver (`vendor/mruby/src/object.c:927-930`), which a typed caller already holds |
+| `mrb_obj_itself` | fn | ✅ | 🚫 | declined: answers its receiver (`mrb_obj_itself`, `vendor/mruby/src/object.c`), which a typed caller already holds |
 | `mrb_obj_new` | fn | ✅ | ✅ | `Class::new_instance` |
 | `mrb_obj_respond_to` | fn | ✅ | ❌ |  |
 | `mrb_obj_to_sym` | fn | ✅ | ✅ | `ReprValue::to_sym` — the raising coercion of an existing value into a typed `Symbol`; `Symbol::new` (interning Rust bytes) is the distinct intern path |
@@ -177,9 +177,9 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_p` | fn | ✅ | ❌ |  |
 | `mrb_prepend_module` | fn | ✅ | ✅ | `Module::prepend_module` |
 | `mrb_print_backtrace` | fn | ✅ | ❌ |  |
-| `mrb_print_error` | fn | ✅ | 🚫 | declined: writes the pending exception and its backtrace to the process's standard error (`vendor/mruby/src/error.c:863-886`) — no typed shape carries a write to the host's stderr, and SPEC holds the same line for the compiler's diagnostics: where a diagnostic is written is the host's choice, not beni's. `Error::message` and `Error::backtrace` hand a Rust caller the same text to write where it chooses |
+| `mrb_print_error` | fn | ✅ | 🚫 | declined: writes the pending exception and its backtrace to the process's standard error (`mrb_print_error`, `vendor/mruby/src/error.c`) — no typed shape carries a write to the host's stderr, and SPEC holds the same line for the compiler's diagnostics: where a diagnostic is written is the host's choice, not beni's. `Error::message` and `Error::backtrace` hand a Rust caller the same text to write where it chooses |
 | `mrb_raise` | fn | ✅ | ✅ | `ExceptionClass::raise` |
-| `mrb_raisef` | fn | ✅ | ✅ | subsumed: `ExceptionClass::raise`, `Error::new` — the formatting variant of `mrb_raise`, whose body builds the message through mruby's own format engine and ends in the same `mrb_exc_raise` (`vendor/mruby/src/error.c:456-468`); a Rust caller formats the message in Rust before handing it over, the magnus-aligned shape SPEC's error contract names, so the engine is a means the Rust shape already carries rather than a capability of its own |
+| `mrb_raisef` | fn | ✅ | ✅ | subsumed: `ExceptionClass::raise`, `Error::new` — the formatting variant of `mrb_raise`, whose body builds the message through mruby's own format engine and ends in the same `mrb_exc_raise` (`mrb_raisef`, `vendor/mruby/src/error.c`); a Rust caller formats the message in Rust before handing it over, the magnus-aligned shape SPEC's error contract names, so the engine is a means the Rust shape already carries rather than a capability of its own |
 | `mrb_realloc` | fn | ✅ | 🚫 | declined: VM allocator — see `mrb_malloc` |
 | `mrb_realloc_simple` | fn | ✅ | 🚫 | declined: VM allocator, the non-raising variant — see `mrb_malloc` |
 | `mrb_recursive_func_p` | fn | ✅ | ❌ |  |
@@ -188,17 +188,17 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_show_copyright` | fn | ✅ | ❌ |  |
 | `mrb_show_version` | fn | ✅ | ❌ |  |
 | `mrb_singleton_class` | fn | ✅ | ✅ | `Object::singleton_class` — the value's per-instance eigenclass (Ruby's `singleton_class`), returning a typed `RClass`; nil/true/false yield their predefined classes and every other immediate raises a TypeError |
-| `mrb_singleton_class_ptr` | fn | ✅ | ✅ | `Object::singleton_class` — `mrb_singleton_class` wraps it, raising where it answers null (`vendor/mruby/src/class.c:2665-2673`); it answers null only for an immediate or an object with no class (`vendor/mruby/src/class.c:2619-2642`), neither of which an `Object` handle holds |
+| `mrb_singleton_class_ptr` | fn | ✅ | ✅ | `Object::singleton_class` — `mrb_singleton_class` wraps it, raising where it answers null (`mrb_singleton_class`, `vendor/mruby/src/class.c`); it answers null only for an immediate or an object with no class (`mrb_singleton_class_ptr`, `vendor/mruby/src/class.c`), neither of which an `Object` handle holds |
 | `mrb_stack_extend` | fn | ✅ | ❌ |  |
 | `mrb_state_atexit` | fn | ✅ | ❌ |  |
 | `mrb_str_new` | fn | ✅ | ✅ | `Mrb::str_new` |
 | `mrb_str_new_cstr` | fn | ✅ | ✅ | `Mrb::str_from_c_str` |
-| `mrb_str_new_cstr_frozen` | macro | ❌ | ✅ | subsumed: `Mrb::str_from_c_str`, `ReprValue::freeze` — the cstr form of `mrb_str_new_frozen` (`vendor/mruby/include/mruby.h:1370`), see it |
-| `mrb_str_new_frozen` | macro | ❌ | ✅ | subsumed: `Mrb::str_new`, `ReprValue::freeze` — the macro is `mrb_obj_freeze(mrb, mrb_str_new(mrb, p, len))` (`vendor/mruby/include/mruby.h:1369`), so the two typed calls in that order are its whole body; like `mrb_exc_new_lit` it makes two calls, so the derived alias tier does not reach it |
+| `mrb_str_new_cstr_frozen` | macro | ❌ | ✅ | subsumed: `Mrb::str_from_c_str`, `ReprValue::freeze` — the cstr form of `mrb_str_new_frozen` (`mrb_str_new_cstr_frozen`, `vendor/mruby/include/mruby.h`), see it |
+| `mrb_str_new_frozen` | macro | ❌ | ✅ | subsumed: `Mrb::str_new`, `ReprValue::freeze` — the macro is `mrb_obj_freeze(mrb, mrb_str_new(mrb, p, len))` (`mrb_str_new_frozen`, `vendor/mruby/include/mruby.h`), so the two typed calls in that order are its whole body; like `mrb_exc_new_lit` it makes two calls, so the derived alias tier does not reach it |
 | `mrb_str_new_lit` | macro | ❌ | ✅ | `Mrb::str_new_static` — the literal macro `mrb_str_new_lit(mrb, lit)` is `mrb_str_new_static` over a string literal; in Rust a `b"..."` static byte literal IS a `&'static [u8]`, so no separate item is needed |
-| `mrb_str_new_lit_frozen` | macro | ❌ | ✅ | subsumed: `Mrb::str_new_static`, `ReprValue::freeze` — the literal form of `mrb_str_new_frozen` over `mrb_str_new_lit` (`vendor/mruby/include/mruby.h:1372`), whose static byte literal `mrb_str_new_lit` records as `Mrb::str_new_static`; see `mrb_str_new_frozen` |
+| `mrb_str_new_lit_frozen` | macro | ❌ | ✅ | subsumed: `Mrb::str_new_static`, `ReprValue::freeze` — the literal form of `mrb_str_new_frozen` over `mrb_str_new_lit` (`mrb_str_new_lit_frozen`, `vendor/mruby/include/mruby.h`), whose static byte literal `mrb_str_new_lit` records as `Mrb::str_new_static`; see `mrb_str_new_frozen` |
 | `mrb_str_new_static` | fn | ✅ | ✅ | `Mrb::str_new_static` |
-| `mrb_str_new_static_frozen` | macro | ❌ | ✅ | subsumed: `Mrb::str_new_static`, `ReprValue::freeze` — the static form of `mrb_str_new_frozen` (`vendor/mruby/include/mruby.h:1371`), see it |
+| `mrb_str_new_static_frozen` | macro | ❌ | ✅ | subsumed: `Mrb::str_new_static`, `ReprValue::freeze` — the static form of `mrb_str_new_frozen` (`mrb_str_new_static_frozen`, `vendor/mruby/include/mruby.h`), see it |
 | `mrb_str_to_str` | macro | ❌ | ✅ | defined as `mrb_obj_as_string` |
 | `mrb_string_type` | macro | ❌ | ✅ | defined as `mrb_ensure_string_type` |
 | `mrb_strlen_lit` | macro | ❌ | ❌ |  |
@@ -231,8 +231,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_vm_run` | fn | ✅ | ❌ |  |
 | `mrb_warn` | fn | ✅ | ✅ | `Mrb::warn` — writes the message through mruby's `%l` format, a pointer and a byte count, so a Rust string is written whole |
 | `mrb_wcs_to_mbs` · 4.1 only | fn | ❌ | ❌ |  |
-| `mrb_write_barrier` | fn | ✅ | 🚫 | declined: repaints an object the collector already marked, needed only when a caller writes an object's fields directly through `struct RBasic*` — a pointer beni does not expose (see `mrb_str_ptr`); every write the typed surface reaches runs its own barrier, as `mrb_ary_set` does at `vendor/mruby/src/array.c:1134` |
-| `mrb_yield` | fn | ✅ | ✅ | subsumed: `Proc::call` — the one-argument form of `mrb_yield_argv` (`vendor/mruby/src/vm.c:2033` passes `1, &arg` to the same `yield_with_attr`); a Rust slice of one carries it |
+| `mrb_write_barrier` | fn | ✅ | 🚫 | declined: repaints an object the collector already marked, needed only when a caller writes an object's fields directly through `struct RBasic*` — a pointer beni does not expose (see `mrb_str_ptr`); every write the typed surface reaches runs its own barrier, as `mrb_ary_set` does (`mrb_ary_set`, `vendor/mruby/src/array.c`) |
+| `mrb_yield` | fn | ✅ | ✅ | subsumed: `Proc::call` — the one-argument form of `mrb_yield_argv` (`mrb_yield`, `vendor/mruby/src/vm.c`, passes `1, &arg` to the same `yield_with_attr`); a Rust slice of one carries it |
 | `mrb_yield_argv` | fn | ✅ | ✅ | `Proc::call` |
 | `mrb_yield_with_class` | fn | ✅ | ❌ |  |
 ## mruby/array.h
@@ -272,7 +272,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 |--------|------|:---:|:-----:|------|
 | `MRB_SET_INSTANCE_TT` | macro | ✅ | ✅ | `RClass::set_instance_data_tt` |
 | `MRB_UNDEF_ALLOCATOR` | macro | ✅ | ✅ | `Class::undef_default_alloc_func` |
-| `mrb_alias_method` | fn | ✅ | ✅ | `Module::define_alias` — `mrb_define_alias_id` is a forwarding wrapper whose body is `mrb_alias_method(mrb, klass, a, b)` (`vendor/mruby/src/class.c:3733-3736`), taking the same arguments |
+| `mrb_alias_method` | fn | ✅ | ✅ | `Module::define_alias` — `mrb_define_alias_id` is a forwarding wrapper whose body is `mrb_alias_method(mrb, klass, a, b)` (`mrb_define_alias_id`, `vendor/mruby/src/class.c`), taking the same arguments |
 | `mrb_class` | fn | ✅ | ❌ |  |
 | `mrb_class_outer` | fn | ✅ | ❌ |  |
 | `mrb_class_ptr` | macro | ✅ | ✅ | `RClass::from_value`, `RModule::from_value`, `ExceptionClass::from_value` — the checked downcast is the typed unbox of a class value; the pointer itself stays the raw binding's to read, as magnus leaves the class struct |
@@ -292,13 +292,13 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_ccontext_free` | fn | ✅ | ✅ | `Ccontext::drop` — carried by the `compiler` capability feature |
 | `mrb_ccontext_new` | fn | ✅ | ✅ | `Ccontext::new` — carried by the `compiler` capability feature |
 | `mrb_ccontext_partial_hook` | fn | ✅ | ❌ |  |
-| `mrb_generate_code` | fn | ✅ | ✅ | subsumed: `Ccontext::compile` — the codegen half alone, taking the parser `mrb_parse_nstring` produced (`vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c:456`); the typed compile drives the parse and the codegen from source, so the parser the C form takes is what the Rust shape already carries, and beni hands a parser to no caller; carried by the `compiler` capability feature |
+| `mrb_generate_code` | fn | ✅ | ✅ | subsumed: `Ccontext::compile` — the codegen half alone, taking the parser `mrb_parse_nstring` produced (`mrb_generate_code`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`); the typed compile drives the parse and the codegen from source, so the parser the C form takes is what the Rust shape already carries, and beni hands a parser to no caller; carried by the `compiler` capability feature |
 | `mrb_load_detect_file_cxt` | fn | ✅ | ❌ |  |
 | `mrb_load_exec` | fn | ✅ | ✅ | `Ccontext::load_nstring` — carried by the `compiler` capability feature |
 | `mrb_load_file` | fn | ✅ | ❌ |  |
 | `mrb_load_file_cxt` | fn | ✅ | ❌ |  |
-| `mrb_load_nstring` | fn | ✅ | ✅ | subsumed: `Mrb::eval` — `mrb_load_nstring_cxt` with a NULL context (`vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c:611-614`); an unnamed context in its place captures the diagnostics, all a fresh context changes for one load; carried by the `compiler` capability feature |
-| `mrb_load_nstring_cxt` | fn | ✅ | ✅ | subsumed: `Ccontext::load_nstring` — the one-call form, whose body is `mrb_load_exec(mrb, mrb_parse_nstring(mrb, s, len, c), c)` and nothing else (`vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c:605-608`); the typed load drives those two calls itself so it can read the parser's diagnostic buffer between them, which the one-call form frees before returning; carried by the `compiler` capability feature |
+| `mrb_load_nstring` | fn | ✅ | ✅ | subsumed: `Mrb::eval` — `mrb_load_nstring_cxt` with a NULL context (`mrb_load_nstring`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`); an unnamed context in its place captures the diagnostics, all a fresh context changes for one load; carried by the `compiler` capability feature |
+| `mrb_load_nstring_cxt` | fn | ✅ | ✅ | subsumed: `Ccontext::load_nstring` — the one-call form, whose body is `mrb_load_exec(mrb, mrb_parse_nstring(mrb, s, len, c), c)` and nothing else (`mrb_load_nstring_cxt`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`); the typed load drives those two calls itself so it can read the parser's diagnostic buffer between them, which the one-call form frees before returning; carried by the `compiler` capability feature |
 | `mrb_load_string` | fn | ✅ | ✅ | `Mrb::eval` — `mrb_load_nstring` over `strlen(s)`, and a Rust `&str` carries its length; carried by the `compiler` capability feature |
 | `mrb_load_string_cxt` | fn | ✅ | ✅ | subsumed: `Ccontext::load_nstring` — the NUL-terminated form of `mrb_load_nstring_cxt` over `strlen`; a Rust byte slice carries its own length, so the length-taking call subsumes it; carried by the `compiler` capability feature |
 | `mrb_parse_file` | fn | ✅ | ❌ |  |
@@ -322,7 +322,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_data_check_and_get` | macro | ❌ | ✅ | defined as `mrb_data_get_ptr` |
 | `mrb_data_check_get_ptr` | fn | ✅ | ✅ | `TryConvert` for `&T` / `Obj<T>` and `RTypedData::get` — the type-checked read of a carrier's payload |
 | `mrb_data_check_type` | fn | ✅ | ✅ | `TryConvert` for `&T` / `Obj<T>` and `RTypedData::get` — a mismatch surfaces the `TypeError` this check raises, protected into an `Err` |
-| `mrb_data_get_ptr` | fn | ✅ | ✅ | `TryConvert` for `&T` / `Obj<T>` and `RTypedData::get` — the raising read, whose body is `mrb_data_check_type` then `DATA_PTR` (`vendor/mruby/src/etc.c:77-81`); the `TypeError` it raises is the `Err` those reads answer |
+| `mrb_data_get_ptr` | fn | ✅ | ✅ | `TryConvert` for `&T` / `Obj<T>` and `RTypedData::get` — the raising read, whose body is `mrb_data_check_type` then `DATA_PTR` (`mrb_data_get_ptr`, `vendor/mruby/src/etc.c`); the `TypeError` it raises is the `Err` those reads answer |
 | `mrb_data_init` | fn | ✅ | ✅ | `RTypedData::init` — installs a payload into a carrier holding none, refusing one that holds a payload; `typed_data::Dup::clone` installs a clone of the payload into the bare carrier `mrb_obj_clone` made |
 | `mrb_data_object_alloc` | fn | ✅ | ✅ | `Mrb::wrap_as`, and `wrap` / `obj_wrap` / `obj_wrap_as` through it — an unmarked class, which breaks `TypedData`'s contract, is refused from its flags before allocating, so the payload is reclaimed and the wrap panics rather than raising across the boundary |
 | `mrb_get_datatype` | macro | ❌ | ✅ | defined as `mrb_data_get_ptr` |
@@ -349,17 +349,17 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_break_value_get` | macro | ✅ | ✅ | `Break::value` |
 | `mrb_break_value_set` | macro | ✅ | ❌ |  |
 | `mrb_check_error` | fn | ✅ | ✅ | `Mrb::clear_exc` |
-| `mrb_clear_error` | fn | ✅ | ✅ | subsumed: `Mrb::clear_exc` — the inner call of `mrb_check_error`, whose body is `if (mrb->exc) { mrb_clear_error(mrb); return TRUE; }` (`vendor/mruby/src/error.c:896-911`); the bool the C form returns is what the Rust shape drops, and clearing the pending exception is the whole of what remains |
-| `mrb_ensure` | fn | ✅ | ✅ | subsumed: `sys::protect` — `mrb_protect_error`, then the cleanup call, then a rethrow of the caught exception (`vendor/mruby/mrbgems/mruby-error/src/exception.c:56-68`). In Rust the cleanup is the code after the call and the rethrow is the `Err` that call answers, a cleanup's own `Err` replacing it through `?`, so the two `mrb_func_t` + `mrb_value` data pairs are Rust control flow. The C form brackets both calls in one arena save to keep the body's result alive across the cleanup; each `mrb_protect_error` re-protects the value it surfaces before returning (`vendor/mruby/src/vm.c:1248-1249`), so the call's result outlives the cleanup's own protected calls |
-| `mrb_exc_new_lit` | macro | ❌ | ✅ | subsumed: `Error::new` — the macro is `mrb_exc_new_str(mrb, c, mrb_str_new_lit(mrb, lit))` (`vendor/mruby/include/mruby/error.h:37`), and a Rust string slice carries the literal together with the length `mrb_str_new_lit` computes. Its body makes two calls, so the derived alias tier does not reach it |
+| `mrb_clear_error` | fn | ✅ | ✅ | subsumed: `Mrb::clear_exc` — the inner call of `mrb_check_error`, whose body is `if (mrb->exc) { mrb_clear_error(mrb); return TRUE; }` (`mrb_check_error`, `vendor/mruby/src/error.c`); the bool the C form returns is what the Rust shape drops, and clearing the pending exception is the whole of what remains |
+| `mrb_ensure` | fn | ✅ | ✅ | subsumed: `sys::protect` — `mrb_protect_error`, then the cleanup call, then a rethrow of the caught exception (`mrb_ensure`, `vendor/mruby/mrbgems/mruby-error/src/exception.c`). In Rust the cleanup is the code after the call and the rethrow is the `Err` that call answers, a cleanup's own `Err` replacing it through `?`, so the two `mrb_func_t` + `mrb_value` data pairs are Rust control flow. The C form brackets both calls in one arena save to keep the body's result alive across the cleanup; each `mrb_protect_error` re-protects the value it surfaces before returning (`mrb_protect_error`, `vendor/mruby/src/vm.c`), so the call's result outlives the cleanup's own protected calls |
+| `mrb_exc_new_lit` | macro | ❌ | ✅ | subsumed: `Error::new` — the macro is `mrb_exc_new_str(mrb, c, mrb_str_new_lit(mrb, lit))` (`mrb_exc_new_lit`, `vendor/mruby/include/mruby/error.h`), and a Rust string slice carries the literal together with the length `mrb_str_new_lit` computes. Its body makes two calls, so the derived alias tier does not reach it |
 | `mrb_exc_new_str` | fn | ✅ | ✅ | `ExceptionClass::new_str` — an `Exception` carrying an existing mruby `RString` as-is; the static String tag means the underlying type guard never fires |
 | `mrb_exc_ptr` | macro | ❌ | ❌ |  |
-| `mrb_no_method_error` | fn | ✅ | ✅ | subsumed: `Class::new_instance` — `NoMethodError#initialize(message, name, args)` sets the same `@name` and `@args` the C form writes directly (`vendor/mruby/src/error.c:646-647`, `vendor/mruby/mrblib/10error.rb:11-19`); see `mrb_name_error` |
-| `mrb_protect` | fn | ✅ | ✅ | subsumed: `sys::protect` — the older `mrb_func_t` + `mrb_value data` form, whose body is `mrb_protect_error(mrb, protect_body, &protect_data, state)` and nothing else (`vendor/mruby/mrbgems/mruby-error/src/exception.c:34-37`); a Rust closure carries the body-and-data pair the C form spells out as two arguments |
+| `mrb_no_method_error` | fn | ✅ | ✅ | subsumed: `Class::new_instance` — `NoMethodError#initialize(message, name, args)` sets the same `@name` and `@args` the C form writes directly (`mrb_no_method_error`, `vendor/mruby/src/error.c`; `NoMethodError#initialize`, `vendor/mruby/mrblib/10error.rb`); see `mrb_name_error` |
+| `mrb_protect` | fn | ✅ | ✅ | subsumed: `sys::protect` — the older `mrb_func_t` + `mrb_value data` form, whose body is `mrb_protect_error(mrb, protect_body, &protect_data, state)` and nothing else (`mrb_protect`, `vendor/mruby/mrbgems/mruby-error/src/exception.c`); a Rust closure carries the body-and-data pair the C form spells out as two arguments |
 | `mrb_protect_error` | fn | ✅ | ✅ | `sys::protect` |
-| `mrb_rescue` | fn | ✅ | ✅ | subsumed: `sys::protect`, `Error::is_kind_of` — the StandardError form of `mrb_rescue_exceptions`, whose body passes `1, &mrb->eStandardError_class` (`vendor/mruby/mrbgems/mruby-error/src/exception.c:86-89`); a `match` guard naming `StandardError` reaches it |
-| `mrb_rescue_exceptions` | fn | ✅ | ✅ | subsumed: `sys::protect`, `Error::is_kind_of` — `mrb_protect_error` followed by an `mrb_obj_is_kind_of` walk of the class array (`vendor/mruby/mrbgems/mruby-error/src/exception.c:109-133`). In Rust that walk and the handler are Rust control flow: a `match` on the `Err` a call answers, guarded by `Error::is_kind_of`, carries the class array and both `mrb_func_t` + `mrb_value` data pairs the C form spells out, and a typed operation answers that `Err` with no protection of the caller's own. The arena restore and exception clear that bracket the C form are `mrb_protect_error`'s own (`vendor/mruby/src/vm.c:1230,566-567`), so every protected call already performs them |
-| `mrb_sys_fail` | fn | ✅ | 🚫 | declined: declared `mrb_noreturn` (`vendor/mruby/src/error.c:592`) and raises through `SystemCallError`, so it never returns to a typed caller — SPEC's error contract builds an exception from an exception class and a message, which `ExceptionClass::raise` already reaches from a Rust `std::io::Error` |
+| `mrb_rescue` | fn | ✅ | ✅ | subsumed: `sys::protect`, `Error::is_kind_of` — the StandardError form of `mrb_rescue_exceptions`, whose body passes `1, &mrb->eStandardError_class` (`mrb_rescue`, `vendor/mruby/mrbgems/mruby-error/src/exception.c`); a `match` guard naming `StandardError` reaches it |
+| `mrb_rescue_exceptions` | fn | ✅ | ✅ | subsumed: `sys::protect`, `Error::is_kind_of` — `mrb_protect_error` followed by an `mrb_obj_is_kind_of` walk of the class array (`mrb_rescue_exceptions`, `vendor/mruby/mrbgems/mruby-error/src/exception.c`). In Rust that walk and the handler are Rust control flow: a `match` on the `Err` a call answers, guarded by `Error::is_kind_of`, carries the class array and both `mrb_func_t` + `mrb_value` data pairs the C form spells out, and a typed operation answers that `Err` with no protection of the caller's own. The arena restore and exception clear that bracket the C form are `mrb_protect_error`'s own (`mrb_protect_error`, `vendor/mruby/src/vm.c`), so every protected call already performs them |
+| `mrb_sys_fail` | fn | ✅ | 🚫 | declined: declared `mrb_noreturn` (`mrb_sys_fail`, `vendor/mruby/src/error.c`) and raises through `SystemCallError`, so it never returns to a typed caller — SPEC's error contract builds an exception from an exception class and a message, which `ExceptionClass::raise` already reaches from a Rust `std::io::Error` |
 ## mruby/gc.h
 
 | Symbol | Kind | sys | typed | Note |
@@ -431,15 +431,15 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_closure_new_cfunc` | fn | ✅ | ❌ |  |
 | `mrb_load_proc` | fn | ✅ | ❌ |  |
 | `mrb_proc_cfunc_env_get` | fn | ✅ | ❌ |  |
-| `mrb_proc_new_cfunc` | fn | ✅ | ✅ | subsumed: `Mrb::proc_new` — a proc whose body is a bare C function with no environment (`vendor/mruby/src/proc.c:146-157`); a Rust function carries the body the C function pointer would |
-| `mrb_proc_new_cfunc_with_env` | fn | ✅ | ✅ | `Mrb::proc_new`, `Mrb::proc_from_fn` — the Rust body rides in a data carrier held in the proc's one environment slot, which the proc and its copies share (`vendor/mruby/src/proc.c:171-199`, `:296`), so the collector drops the body with the last of them |
+| `mrb_proc_new_cfunc` | fn | ✅ | ✅ | subsumed: `Mrb::proc_new` — a proc whose body is a bare C function with no environment (`mrb_proc_new_cfunc`, `vendor/mruby/src/proc.c`); a Rust function carries the body the C function pointer would |
+| `mrb_proc_new_cfunc_with_env` | fn | ✅ | ✅ | `Mrb::proc_new`, `Mrb::proc_from_fn` — the Rust body rides in a data carrier held in the proc's one environment slot, which the proc and its copies share (`mrb_proc_new_cfunc_with_env`, `mrb_proc_copy`, `vendor/mruby/src/proc.c`), so the collector drops the body with the last of them |
 | `mrb_proc_ptr` | macro | ❌ | 🚫 | declined: unchecked cast to `struct RProc*` — see `mrb_str_ptr` |
 | `mrb_vm_ci_env_clear` | fn | ✅ | ❌ |  |
 ## mruby/range.h
 
 | Symbol | Kind | sys | typed | Note |
 |--------|------|:---:|:-----:|------|
-| `mrb_gc_free_range` | macro | ❌ | 🚫 | conditional: `MRB_RANGE_EMBED` — beni's ABI names no boxing mode, and mruby then defaults to `MRB_WORD_BOXING` (`vendor/mruby/include/mrbconf.h:63-65`), which embeds a Range's bounds and expands the macro to `((void)0)` (`vendor/mruby/include/mruby/range.h:28`) |
+| `mrb_gc_free_range` | macro | ❌ | 🚫 | conditional: `MRB_RANGE_EMBED` — beni's ABI names no boxing mode, and mruby then defaults to `MRB_WORD_BOXING` (`MRB_WORD_BOXING`, `vendor/mruby/include/mrbconf.h`), which embeds a Range's bounds and expands the macro to `((void)0)` (`mrb_gc_free_range`, `vendor/mruby/include/mruby/range.h`) |
 | `mrb_range_beg` | macro | ✅ | ✅ | `Range::beg` |
 | `mrb_range_beg_len` | fn | ✅ | ✅ | `Range::beg_len` — the normalized slice a Range covers of a collection of a given length (Ruby's `Array#[range]` / `String#[range]`); returns the three-way `RangeBegLen` outcome (in-range, out-of-range, non-Range mismatch), raising TypeError on a non-integer bound, caught by exception protection into `Err` |
 | `mrb_range_end` | macro | ✅ | ✅ | `Range::end` |
@@ -503,22 +503,22 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_break_p` | macro | ✅ | ✅ | `ReprValue::as_break` |
 | `mrb_class_p` | macro | ❌ | ✅ | `RClass::from_value` with `RClass::is_singleton` false — the downcast accepts the class and singleton-class tags alike |
 | `mrb_cptr_p` | macro | ❌ | ✅ | `RCptr::from_value`, the downcast reading the value tag |
-| `mrb_cptr_value` | fn | ✅ | 🚫 | declined: boxes a bare `void*` into a value — the graduation rule: a raw pointer crossing into the typed domain, and reading it back answers the same untyped pointer, so no typed shape carries more than the raw call. mruby uses it as the context an `mrb_ensure` callback reads (`vendor/mruby/mrbgems/mruby-socket/src/socket.c:254`), which a Rust closure carries; Rust data an object owns crosses through `TypedData` |
+| `mrb_cptr_value` | fn | ✅ | 🚫 | declined: boxes a bare `void*` into a value — the graduation rule: a raw pointer crossing into the typed domain, and reading it back answers the same untyped pointer, so no typed shape carries more than the raw call. mruby uses it as the context an `mrb_ensure` callback reads (`mrb_addrinfo_getaddrinfo`, `vendor/mruby/mrbgems/mruby-socket/src/socket.c`), which a Rust closure carries; Rust data an object owns crosses through `TypedData` |
 | `mrb_data_p` | macro | ❌ | ✅ | `RTypedData::from_value`, the downcast reading the value tag |
-| `mrb_env_p` | macro | ❌ | 🚫 | declined: tests for the environment tag, which only the VM's captured local-variable frames carry (`vendor/mruby/src/gc.c:854`) — see `mrb_iclass_p` |
+| `mrb_env_p` | macro | ❌ | 🚫 | declined: tests for the environment tag, which only the VM's captured local-variable frames carry (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`) — see `mrb_iclass_p` |
 | `mrb_exception_p` | macro | ❌ | ✅ | `Exception::from_value`, the downcast reading the value tag |
 | `mrb_false_p` | macro | ✅ | ✅ | `Qfalse::from_value` — false apart from nil, which shares its tag |
 | `mrb_false_value` | fn | ✅ | ✅ | `value::qfalse` |
 | `mrb_fiber_p` | macro | ❌ | ✅ | `Fiber::from_value`, the downcast reading the value tag |
-| `mrb_fixnum_p` | macro | ❌ | 🚫 | declined: tests whether an Integer sits inline in the word (`vendor/mruby/include/mruby/boxing_word.h:204`) — a boxing fact, not the fixed-width-or-arbitrary split magnus's `Fixnum` draws; `Integer::from_value` discriminates the type |
+| `mrb_fixnum_p` | macro | ❌ | 🚫 | declined: tests whether an Integer sits inline in the word (`mrb_fixnum_p`, `vendor/mruby/include/mruby/boxing_word.h`) — a boxing fact, not the fixed-width-or-arbitrary split magnus's `Fixnum` draws; `Integer::from_value` discriminates the type |
 | `mrb_fixnum_value` | fn | ✅ | ❌ |  |
 | `mrb_float_p` | macro | ❌ | ✅ | `Float::from_value`, the downcast reading the value tag |
 | `mrb_float_read` | fn | ✅ | ❌ |  |
 | `mrb_float_value` | fn | ✅ | ✅ | `IntoValue` for a Rust float — the boxing a Rust float reaches the value domain through; which floats it offers follows the configured float width, as the integer conversions follow the integer width |
-| `mrb_free_p` | macro | ❌ | 🚫 | declined: tests for the freed-slot tag the collector paints a reclaimed object with (`vendor/mruby/src/gc.c:480`) — a typed `Value` names a live object or it is not one; see `mrb_object_dead_p` |
+| `mrb_free_p` | macro | ❌ | 🚫 | declined: tests for the freed-slot tag the collector paints a reclaimed object with (`init_heap_page`, `vendor/mruby/src/gc.c`) — a typed `Value` names a live object or it is not one; see `mrb_object_dead_p` |
 | `mrb_hash_p` | macro | ❌ | ✅ | `RHash::from_value`, the downcast reading the value tag |
-| `mrb_iclass_p` | macro | ❌ | 🚫 | declined: tests for the include-class tag, which no value a typed caller holds carries — mruby keeps include classes internal, filtering them out of `ObjectSpace` (`vendor/mruby/mrbgems/mruby-objectspace/src/mruby_objectspace.c:131-135`) and answering the included module in their place from `Module#ancestors` (`vendor/mruby/src/class.c:2456-2457`) |
-| `mrb_immediate_p` | macro | ✅ | 🚫 | declined: tests how the configured boxing stores a value (`vendor/mruby/include/mruby/boxing_word.h:179`), not which type it is — type discrimination is the handle downcasts, and the conversion errors reproduce the wording `mrb_check_type` takes from it (`vendor/mruby/src/object.c:502`) |
+| `mrb_iclass_p` | macro | ❌ | 🚫 | declined: tests for the include-class tag, which no value a typed caller holds carries — mruby keeps include classes internal, filtering them out of `ObjectSpace` (`os_each_object_cb`, `vendor/mruby/mrbgems/mruby-objectspace/src/mruby_objectspace.c`) and answering the included module in their place from `Module#ancestors` (`mrb_mod_ancestors`, `vendor/mruby/src/class.c`) |
+| `mrb_immediate_p` | macro | ✅ | 🚫 | declined: tests how the configured boxing stores a value (`mrb_immediate_p`, `vendor/mruby/include/mruby/boxing_word.h`), not which type it is — type discrimination is the handle downcasts, and the conversion errors reproduce the wording `mrb_check_type` takes from it (`mrb_check_type`, `vendor/mruby/src/object.c`) |
 | `mrb_int_read` | fn | ✅ | ❌ |  |
 | `mrb_int_value` | fn | ✅ | ✅ | `IntoValue` for a Rust integer — boxes every integer type the configured integer width holds, so the configured-width integer never reaches a signature (see convert extension) |
 | `mrb_integer_p` | macro | ❌ | ✅ | `Fixnum::from_value` — the fixed-width tag, magnus's `Fixnum` |
@@ -535,7 +535,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_range_p` | macro | ❌ | ✅ | `Range::from_value`, the downcast reading the value tag |
 | `mrb_read_float` | fn | ✅ | ❌ |  |
 | `mrb_read_int` | fn | ✅ | ❌ |  |
-| `mrb_ro_data_p` | macro | ✅ | 🚫 | declined: tests whether a C pointer falls in the binary's read-only section (`vendor/mruby/include/mruby/value.h:494-524`), mruby's own string-literal optimisation — it takes a pointer, not a value, and no typed caller holds one to ask about |
+| `mrb_ro_data_p` | macro | ✅ | 🚫 | declined: tests whether a C pointer falls in the binary's read-only section (`mrb_ro_data_p`, `vendor/mruby/include/mruby/value.h`), mruby's own string-literal optimisation — it takes a pointer, not a value, and no typed caller holds one to ask about |
 | `mrb_sclass_p` | macro | ❌ | ✅ | `RClass::is_singleton` on a `RClass::from_value` handle — the downcast accepts the class and singleton-class tags alike, and mruby keeps `singleton_class?` in the class-ext gem |
 | `mrb_string_p` | macro | ❌ | ✅ | `RString::from_value`, the downcast reading the value tag |
 | `mrb_symbol_p` | macro | ❌ | ✅ | `Symbol::from_value`, the downcast reading the value tag |
@@ -569,10 +569,10 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_iv_name_sym_p` | fn | ✅ | ❌ |  |
 | `mrb_iv_remove` | fn | ✅ | ✅ | `Object::ivar_remove` — the value-level instance-variable removal; yields the former value as an `Option`, the absent case as `None` |
 | `mrb_iv_set` | fn | ✅ | ✅ | `Object::ivar_set` |
-| `mrb_mod_cv_set` | fn | ✅ | ✅ | `Module::cvar_set` — `mrb_cv_set` is a forwarding wrapper whose body is `mrb_mod_cv_set(mrb, mrb_class_ptr(mod), sym, v)` (`vendor/mruby/src/variable.c:1170-1173`), so the two write alike for every class handle |
-| `mrb_obj_iv_defined` | fn | ✅ | ✅ | `Object::ivar_defined` — `mrb_iv_defined` forwards to it once `obj_iv_p` holds (`vendor/mruby/src/variable.c:783-787`), and every `Object` handle carries a tag `obj_iv_p` accepts |
-| `mrb_obj_iv_get` | fn | ✅ | ✅ | `Object::ivar_get` — `mrb_iv_get` forwards to it once `obj_iv_p` holds (`vendor/mruby/src/variable.c:611-617`), see `mrb_obj_iv_defined` |
-| `mrb_obj_iv_set` | fn | ✅ | ✅ | `Object::ivar_set` — `mrb_iv_set` forwards to it once `obj_iv_p` holds (`vendor/mruby/src/variable.c:733-741`), see `mrb_obj_iv_defined` |
+| `mrb_mod_cv_set` | fn | ✅ | ✅ | `Module::cvar_set` — `mrb_cv_set` is a forwarding wrapper whose body is `mrb_mod_cv_set(mrb, mrb_class_ptr(mod), sym, v)` (`mrb_cv_set`, `vendor/mruby/src/variable.c`), so the two write alike for every class handle |
+| `mrb_obj_iv_defined` | fn | ✅ | ✅ | `Object::ivar_defined` — `mrb_iv_defined` forwards to it once `obj_iv_p` holds (`mrb_iv_defined`, `vendor/mruby/src/variable.c`), and every `Object` handle carries a tag `obj_iv_p` accepts |
+| `mrb_obj_iv_get` | fn | ✅ | ✅ | `Object::ivar_get` — `mrb_iv_get` forwards to it once `obj_iv_p` holds (`mrb_iv_get`, `vendor/mruby/src/variable.c`), see `mrb_obj_iv_defined` |
+| `mrb_obj_iv_set` | fn | ✅ | ✅ | `Object::ivar_set` — `mrb_iv_set` forwards to it once `obj_iv_p` holds (`mrb_iv_set`, `vendor/mruby/src/variable.c`), see `mrb_obj_iv_defined` |
 ## get_args format specifiers
 
 `mrb_get_args`' format string is a specifier vocabulary — one symbol,
@@ -610,11 +610,11 @@ admitted for, which is the only thing that admits one.
 
 | Symbol | Admitted for |
 |--------|--------------|
-| `mrb_bint_as_int64` | `RBignum::to_i64` under a 32-bit `mrb_int` — the only call reading an arbitrary-width Integer into 64 bits there; `mrb_ensure_int_type` stops at the configured width. Declared at `vendor/mruby/include/mruby/internal.h:804`, copied into `crates/beni-sys/src/wrapper.h` under `MRB_USE_BIGINT` |
-| `mrb_bint_as_uint64` | `RBignum::to_u64` — no published call reads an arbitrary-width Integer as unsigned. Declared at `vendor/mruby/include/mruby/internal.h:806`, copied as `mrb_bint_as_int64` is |
-| `mrb_bint_new_uint64` | `Mrb::integer_from_u64` and the constructions built on it — no published call builds an arbitrary-width Integer from a machine integer; `mrb_str_to_integer` reaches one only through text. Declared at `vendor/mruby/include/mruby/internal.h:771`, copied as `mrb_bint_as_int64` is |
-| `mrb_bint_sign` | `RBignum::is_positive` / `is_negative` — no published call reads an arbitrary-width Integer's sign without rendering or comparing it. Declared at `vendor/mruby/include/mruby/internal.h:815`, copied as `mrb_bint_as_int64` is |
-| `mrb_dump_irep` | `Proc::dump` — the only call that renders an IREP as the bytecode `mrb_read_irep_buf` reads back; `mrb_dump_irep_binary` is the published counterpart but writes to a `FILE*` and is compiled only outside `MRB_NO_STDIO`, so it delivers neither the buffer nor the availability. Declared at `vendor/mruby/include/mruby/internal.h:71`, reached through the single declaration `crates/beni-sys/src/wrapper.h` copies rather than by including that header |
+| `mrb_bint_as_int64` | `RBignum::to_i64` under a 32-bit `mrb_int` — the only call reading an arbitrary-width Integer into 64 bits there; `mrb_ensure_int_type` stops at the configured width. Declared in mruby's internal header (`mrb_bint_as_int64`, `vendor/mruby/include/mruby/internal.h`), copied into `crates/beni-sys/src/wrapper.h` under `MRB_USE_BIGINT` |
+| `mrb_bint_as_uint64` | `RBignum::to_u64` — no published call reads an arbitrary-width Integer as unsigned. Declared in mruby's internal header (`mrb_bint_as_uint64`, `vendor/mruby/include/mruby/internal.h`), copied as `mrb_bint_as_int64` is |
+| `mrb_bint_new_uint64` | `Mrb::integer_from_u64` and the constructions built on it — no published call builds an arbitrary-width Integer from a machine integer; `mrb_str_to_integer` reaches one only through text. Declared in mruby's internal header (`mrb_bint_new_uint64`, `vendor/mruby/include/mruby/internal.h`), copied as `mrb_bint_as_int64` is |
+| `mrb_bint_sign` | `RBignum::is_positive` / `is_negative` — no published call reads an arbitrary-width Integer's sign without rendering or comparing it. Declared in mruby's internal header (`mrb_bint_sign`, `vendor/mruby/include/mruby/internal.h`), copied as `mrb_bint_as_int64` is |
+| `mrb_dump_irep` | `Proc::dump` — the only call that renders an IREP as the bytecode `mrb_read_irep_buf` reads back; `mrb_dump_irep_binary` is the published counterpart but writes to a `FILE*` and is compiled only outside `MRB_NO_STDIO`, so it delivers neither the buffer nor the availability. Declared in mruby's internal header (`mrb_dump_irep`, `vendor/mruby/include/mruby/internal.h`), reached through the single declaration `crates/beni-sys/src/wrapper.h` copies rather than by including that header |
 ## Rust extensions
 
 Rust-native surface with no 1:1 mruby C API — not part of the ratio.
@@ -649,5 +649,5 @@ measured.
 |--------|----------|--------|------|
 | `mrb_debug_info_alloc` | 4.0 only | declined | the compiler's line-table writer (`mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table |
 | `mrb_debug_info_append_file` | 4.0 only | declined | the compiler's line-table writer — see `mrb_debug_info_alloc` |
-| `mrb_gc_unregister` | 4.0 only | declined | removes a root by value, so it drops every registration of that value at once (mruby 4.0's `src/gc.c:537-553`) — no typed shape can release one holder's root without releasing another's. The releasable root is the GcRoot extension, whose slot supplies the identity this call lacks; the never-released half is `Mrb::gc_register_mark_object`. From 4.1 the registry counts registrations, so the call is owed there |
+| `mrb_gc_unregister` | 4.0 only | declined | removes a root by value, so it drops every registration of that value at once (mruby 4.0's `mrb_gc_unregister`, `vendor/mruby/src/gc.c`) — no typed shape can release one holder's root without releasing another's. The releasable root is the GcRoot extension, whose slot supplies the identity this call lacks; the never-released half is `Mrb::gc_register_mark_object`. From 4.1 the registry counts registrations, so the call is owed there |
 | `mrb_str_modify_keep_ascii` | 4.0 only | owed |  |

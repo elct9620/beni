@@ -125,7 +125,7 @@ Two rules keep that from becoming a way to inflate the ratio. The first is one q
 or a shape nobody has scoped — the symbol is not declined and stays unrecorded, as the
 work it is. Only where no typed shape can carry the value at all does it leave the
 measure. The second is that a reason unable to name what settles it — a SPEC statement,
-the graduation rule, or a vendored source line — is not ready to record.
+the graduation rule, or a vendored source symbol — is not ready to record.
 
 ### 4. Choose the one, by what a wrong binding costs the consumer
 
@@ -223,7 +223,7 @@ Gate: `bundle exec rake` <green|red> · Survey: <N> candidates · Eligible: <N>
 |---|---|---|
 | `mrb_foo_bar` | taken | SPEC.md §… "the wrapper reads it through a carrier" — described, not implemented |
 | `mrb_ci_baz` | declined | graduation rule — call-frame index, no carrier to add |
-| `mrb_win_thing` | conditional | `_WIN32` — `mruby.h:1248` makes it an identity macro elsewhere |
+| `mrb_locale_from_utf8` | conditional | `_WIN32` — (`mrb_locale_from_utf8`, `vendor/mruby/include/mruby.h`) makes it an identity macro elsewhere |
 | `mrb_bar_argv` | subsumed | `Value::bar` — the slice carries the count the C form spells out |
 | `mrb_baz` | awaiting a carrier | a borrow carrier could encode it; stays owed, recorded nowhere |
 | `mrb_qux` | withdrawn | `d04fb52` "withdraw owned rest-arg format projections" |

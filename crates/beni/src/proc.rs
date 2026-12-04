@@ -118,7 +118,7 @@ impl Mrb {
     fn proc_with_body(&self, body: Box<dyn ProcBody>) -> Proc {
         let ptr = Box::into_raw(Box::new(body));
         // SAFETY: `self` is alive; `Object` accepts a data carrier
-        // (`vendor/mruby/src/gc.c:865`), and `PROC_BODY` is `'static`
+        // (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`), and `PROC_BODY` is `'static`
         // and frees exactly the box handed over here.
         let carrier = unsafe {
             sys::mrb_data_object_alloc(

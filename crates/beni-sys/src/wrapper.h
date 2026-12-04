@@ -287,7 +287,7 @@ mrb_env_len_func(const struct REnv *e)
  * taking that header in whole would admit every declaration in it.
  * Declaring this one function is what admits it alone, for the
  * `Proc::dump` the beni crate builds on it. Signature copied from
- * `vendor/mruby/include/mruby/internal.h:71`. */
+ * (`mrb_dump_irep`, `vendor/mruby/include/mruby/internal.h`). */
 int mrb_dump_irep(mrb_state *mrb, const mrb_irep *irep, uint8_t flags, uint8_t **bin, size_t *bin_size);
 
 /* The arbitrary-width Integer conversions between a Bignum and a 64-bit
@@ -297,7 +297,8 @@ int mrb_dump_irep(mrb_state *mrb, const mrb_irep *irep, uint8_t flags, uint8_t *
  * they are declared under the same flag; under `MRB_INT64` the signed
  * read is a macro over the `mrb_int` form, which the `beni` crate
  * reaches through the published API instead. Signatures copied from
- * `vendor/mruby/include/mruby/internal.h:771-815`. */
+ * (`mrb_bint_new_uint64`, `mrb_bint_as_int64`, `mrb_bint_as_uint64`,
+ * `mrb_bint_sign`, `vendor/mruby/include/mruby/internal.h`). */
 #ifdef MRB_USE_BIGINT
 #ifndef MRB_INT64
 int64_t mrb_bint_as_int64(mrb_state *mrb, mrb_value x);
@@ -477,9 +478,10 @@ mrb_set_instance_tt_func(struct RClass *c, enum mrb_vtype tt)
 
 /* The type a class allocates its instances as — the counterpart read of
  * `mrb_set_instance_tt_func`. A class takes its superclass's type when
- * defined (src/class.c:3219), and `mrb_obj_alloc` refuses to allocate any
- * other type for it (src/gc.c:571-577). Reads the `MRB_INSTANCE_TT(c)`
- * flag bits, which bindgen cannot expand. */
+ * defined (`mrb_class_new`, `vendor/mruby/src/class.c`), and
+ * `mrb_obj_alloc` refuses to allocate any other type for it
+ * (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`). Reads the
+ * `MRB_INSTANCE_TT(c)` flag bits, which bindgen cannot expand. */
 static inline enum mrb_vtype
 mrb_instance_tt_func(struct RClass *c)
 {
@@ -515,8 +517,9 @@ mrb_cptr_func(mrb_value o)
  * `MRB_UNDEF_ALLOCATOR(c)` macro in <mruby/class.h>, which sets the
  * class's `MRB_FL_UNDEF_ALLOCATE` flag bit that bindgen cannot expand.
  * A class takes the flag from its superclass when defined
- * (src/class.c:3220), and `new` / `allocate` raise on it
- * (src/class.c:2828) while `mrb_data_object_alloc` does not look at it.
+ * (`mrb_class_new`, `vendor/mruby/src/class.c`), and `new` / `allocate`
+ * raise on it (`mrb_instance_alloc`, `vendor/mruby/src/class.c`) while
+ * `mrb_data_object_alloc` does not look at it.
  * The macro asserts `c` is a plain class (`MRB_TT_CLASS`). */
 static inline void
 mrb_undef_allocator_func(struct RClass *c)

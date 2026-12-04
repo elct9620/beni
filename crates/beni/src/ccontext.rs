@@ -136,7 +136,7 @@ impl<'mrb> Ccontext<'mrb> {
         let value = self.mrb.outcome(self.generate(parser))?;
         // SAFETY: under `no_exec` a successful `mrb_load_exec` answers
         // `mrb_obj_value(proc)` for the Proc it generated
-        // (`vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c:532`), and
+        // (`mrb_load_exec`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`), and
         // the codegen failure that would answer otherwise left the
         // exception `outcome` has already returned.
         let program = unsafe { Proc::from_value_unchecked(value) };

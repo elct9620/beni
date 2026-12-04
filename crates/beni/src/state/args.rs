@@ -210,7 +210,7 @@ pub(crate) fn argv_from_slice(args: &[Value]) -> (sys::mrb_int, *const sys::mrb_
 /// lands in `*out`. Paired with the `:` specifier, mruby routes every
 /// keyword pair to `rest` and fills `*out` with an empty Hash — never nil
 /// — when the call passed none, so a caller reads `*out` as a Hash
-/// unconditionally (`vendor/mruby/src/class.c:1853`).
+/// unconditionally (`get_args_v`, `vendor/mruby/src/class.c`).
 #[inline]
 pub(crate) fn capture_all_kwargs(out: *mut sys::mrb_value) -> sys::mrb_kwargs {
     sys::mrb_kwargs {
