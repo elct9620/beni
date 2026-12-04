@@ -562,12 +562,13 @@ mrb_as_float_func(mrb_state *mrb, mrb_value val)
 
 /* Whether a Range-tagged mrb_value has been initialized: `Range.allocate`
  * hands out a Range before `initialize` sets its ends, and every
- * `mrb_range_ptr` read of one raises. Newer headers publish the flag
- * test; a release that keeps it in src/range.c tests the same bit. */
+ * `mrb_range_ptr` read of one raises. mruby 4.1 publishes the flag test
+ * in <mruby/range.h>; 4.0 keeps the same test on the same bit inside
+ * src/range.c (`RANGE_INITIALIZED_P`). */
 static inline mrb_bool
 mrb_range_initialized_p_func(mrb_value range)
 {
-#ifdef RANGE_INITIALIZED_P
+#if MRUBY_RELEASE_NO >= 40100
   return RANGE_INITIALIZED_P(mrb_range_raw_ptr(range)) != 0;
 #else
   return (mrb_range_raw_ptr(range)->flags & 1) != 0;
