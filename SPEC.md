@@ -1861,7 +1861,7 @@ Arenas and roots govern which values stay reachable. Collection timing governs w
 | Concern | Typed surface |
 |---|---|
 | Arena scope | `Mrb::arena_scope` |
-| Root | `Mrb::gc_register_mark_object`, `Mrb::gc_root` |
+| Root | `Mrb::gc_register_mark_object`, `BoxValue` |
 | Lazy value | `Lazy`, `Mrb::get_inner` |
 | Collection timing | `Mrb::gc_start`, `Mrb::incremental_gc` |
 | Heap region | `Mrb::gc_add_region` |
@@ -1897,35 +1897,35 @@ A **root** keeps a value reachable independently of the arena and of any Ruby re
 | Shape | Answers | Root released |
 |---|---|---|
 | `Mrb::gc_register_mark_object` | nothing | never |
-| `Mrb::gc_root` | `Result` of a `GcRoot` guard | when that guard drops |
+| `BoxValue::new` | a `BoxValue` guard | when that guard drops |
 
 `Mrb::gc_register_mark_object` roots a value for the interpreter's remaining lifetime, so the value is never reclaimed. It is the shape for a value an embedder holds as long as the VM itself, such as a cached class handle. Rooting an immediate value is a no-op, immediates being values the collector never reclaims.
 
 ##### Releasable roots
 
-`Mrb::gc_root` is the shape for a value held across a round trip out of the VM and released afterwards.
+`BoxValue` is the shape for a value held across a round trip out of the VM and released afterwards, mirroring `magnus`'s `BoxValue`. The guard dereferences to the value it roots and never replaces it.
 
 | Event | Effect |
 |---|---|
-| take fails | `Err`; no root taken |
-| drop one `GcRoot` | releases that root alone |
-| last `GcRoot` over the value drops | value no longer rooted |
-| mruby refuses a release | value rooted for the interpreter's remaining lifetime |
+| drop one `BoxValue` | releases that root alone |
+| last root over the value released | value no longer rooted |
+| mruby refuses to record or release a root | value rooted for the interpreter's remaining lifetime |
 
-Each guard owns one root, so roots over the same value are independent and no drop affects another. The value stays rooted while any `GcRoot` over it lives. Reachability from the arena or from Ruby is a separate matter, and neither depends on a root. Taking a root grows the record of roots, so it is fallible. Releasing one cannot fail into an unrooted value. The failure a consumer can meet is over-retention, never a value collected while still held.
+Each guard owns one root, so roots over the same value are independent and no drop affects another, a never-released root included. The value stays rooted while any root over it lives. Reachability from the arena or from Ruby is a separate matter, and neither depends on a root. Taking a root answers the guard without a `Result`, and neither taking nor releasing one can fail into an unrooted value. The failure a consumer can meet is over-retention, never a value collected while still held.
 
 ##### Root records
 
-Rooting keeps its record inside the interpreter. A guest program that enumerates globals sees one entry per owner in use.
+Rooting keeps its record inside the interpreter. A guest program that enumerates globals sees at most one entry per owner, and an owner whose record is no global shows none.
 
-| Holds | Entry owner |
-|---|---|
-| never-released roots | mruby's own |
-| releasable roots, lazy values, and carrier records | beni's, one entry for all three |
+| Holds | Before mruby 4.1 | From mruby 4.1 |
+|---|---|---|
+| never-released roots | mruby's entry | mruby's registry, no entry |
+| releasable roots | beni's entry | mruby's registry, no entry |
+| lazy values and carrier records | beni's entry | beni's entry |
 
 Neither entry is named as a Ruby global variable, and neither record is an object `ObjectSpace` enumerates, so no guest program can read or write it; the entry's name is visible to enumeration alone.
 
-A consumer reaching mruby's own root registry through `beni::sys` owns an invariant the typed shapes encode. Before mruby 4.1 that registry is keyed by value rather than by registration: removing a value removes every root over it, and a released root cannot be told from another holder's. From 4.1 it counts registrations, so each removal undoes one. `GcRoot` supplies a per-root identity on every release, which makes independent release well defined.
+A consumer reaching mruby's own root registry through `beni::sys` owns an invariant the typed shapes encode. Before mruby 4.1 that registry is keyed by value rather than by registration: removing a value removes every root over it, and a released root cannot be told from another holder's. From 4.1 it counts registrations, so each removal undoes one.
 
 ##### Lazy values
 

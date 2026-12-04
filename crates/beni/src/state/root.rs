@@ -11,15 +11,12 @@
 //! removal drops every root over that value, and a shape that never
 //! removes cannot drop another holder's.
 //!
-//! `Mrb::gc_root` is the releasable shape, and it needs the per-root
-//! identity mruby's registry lacks before 4.1. Each root is a slot in an
-//! array the interpreter holds, so releasing one clears that slot and
-//! leaves every other slot — including another root over the same value
-//! — standing.
+//! `BoxValue` is the releasable shape. From mruby 4.1 the registry counts
+//! registrations, so each guard registers once and removes once. Before
+//! 4.1 the guard takes a slot in an array the interpreter holds instead,
+//! the per-root identity the registry lacks there.
 
-use crate::value::Lazy;
-use crate::{sys::AsRawValue, FromValue as _, RArray};
-use crate::{Error, Mrb, ReprValue, Value};
+use crate::{sys::AsRawValue, Mrb, ReprValue};
 use beni_sys as sys;
 
 impl Mrb {
@@ -37,138 +34,74 @@ impl Mrb {
         // value, and this shape never removes it again.
         unsafe { sys::mrb_gc_register(self.as_ptr(), value.as_value().as_raw()) };
     }
-
-    /// Root `v` until the returned guard is dropped, so it stays
-    /// reachable for the collector however the arena moves and whether
-    /// or not Ruby references it. Each guard owns one root: dropping it
-    /// releases that root alone, leaving any other root over the same
-    /// value standing. Fallible because taking a root grows the record
-    /// of roots — no root is taken when it fails.
-    pub fn gc_root(&self, v: Value) -> Result<GcRoot<'_>, Error> {
-        let table = RootTable(self.get_inner(&ROOT_TABLE));
-        let slot = table.claim(self, v)?;
-        Ok(GcRoot {
-            mrb: self,
-            table,
-            slot,
-            value: v,
-        })
-    }
 }
 
-/// The record of releasable roots, created on first use and held as a
-/// lazy value for the interpreter's lifetime: slot 0 heads the list of
-/// free slots, every other slot holds a root or the next free slot.
-static ROOT_TABLE: Lazy<RArray> = Lazy::new(|mrb| {
-    let table = mrb.hidden_ary_new_capa(1);
-    table
-        .push(mrb, Value::from_int(mrb, 0))
-        .expect("a fresh Array accepts a push");
-    table
-});
-
-#[derive(Clone, Copy)]
-struct RootTable(RArray);
-
-impl RootTable {
-    /// Store `v` in a free slot, reusing a released one when the free
-    /// list has any and growing the table when it does not.
-    fn claim(&self, mrb: &Mrb, v: Value) -> Result<usize, Error> {
-        match self.free_head(mrb) {
-            0 => {
-                self.0.push(mrb, v)?;
-                Ok(self.0.len() - 1)
-            }
-            head => {
-                let next = self.0.entry_value(mrb, head as isize);
-                self.0.store(mrb, 0, next)?;
-                self.0.store(mrb, head as isize, v)?;
-                Ok(head)
-            }
-        }
-    }
-
-    /// Clear `slot` and thread it onto the front of the free list.
-    fn release(&self, mrb: &Mrb, slot: usize) -> Result<(), Error> {
-        let head = self.0.entry_value(mrb, 0);
-        self.0.store(mrb, slot as isize, head)?;
-        self.0
-            .store(mrb, 0, Value::from_int(mrb, slot as sys::mrb_int))
-    }
-
-    /// The first free slot, or zero when there is none. Slot 0 always
-    /// holds the integer this type wrote there, so a read that does not
-    /// answer one means the table is unusable — reported as "no free
-    /// slot", which grows the table instead of reusing a wrong one.
-    fn free_head(&self, mrb: &Mrb) -> usize {
-        i64::from_value(self.0.entry_value(mrb, 0))
-            .and_then(|head| usize::try_from(head).ok())
-            .unwrap_or(0)
-    }
-}
-
-/// One root over one value, released when dropped. Roots over the same
-/// value are independent: each owns its own slot, so no drop releases
-/// another's. The guard holds the table and the value it rooted, so
-/// reading it back and releasing it need no lookup.
+/// A value rooted until this guard drops, so it stays reachable for the
+/// collector however the arena moves and whether or not Ruby references
+/// it. Each guard owns one root: dropping it releases that root alone,
+/// leaving any other root over the same value standing. Mirrors magnus's
+/// `value::BoxValue`, taking the interpreter its root lives in, since an
+/// mruby process runs many. It dereferences to the value but never
+/// replaces it: mruby roots a value, not a place a value is stored.
 ///
 /// The guard borrows the interpreter, so it stays on the thread that
 /// made it:
 ///
 /// ```compile_fail
 /// fn carried<T: Send>() {}
-/// carried::<beni::GcRoot<'static>>();
+/// carried::<beni::value::BoxValue<'static, beni::Value>>();
 /// ```
-pub struct GcRoot<'mrb> {
+pub struct BoxValue<'mrb, T: ReprValue> {
     mrb: &'mrb Mrb,
-    table: RootTable,
+    value: T,
+    #[cfg(mruby_lt_4_1)]
     slot: usize,
-    value: Value,
 }
 
-impl GcRoot<'_> {
-    /// The value this root holds. Its slot changes only when the root
-    /// is released, which consumes the guard, so this stays what was
-    /// rooted for as long as the guard lives.
-    pub fn value(&self) -> Value {
-        self.value
+impl<'mrb, T: ReprValue> BoxValue<'mrb, T> {
+    /// Root `value` in `mrb` until the guard drops.
+    pub fn new(mrb: &'mrb Mrb, value: T) -> Self {
+        #[cfg(not(mruby_lt_4_1))]
+        // SAFETY: `mrb` is alive by the borrow and `value` originates from
+        // the same VM; the guard's drop removes this one registration.
+        unsafe {
+            sys::mrb_gc_register(mrb.as_ptr(), value.as_value().as_raw())
+        };
+        BoxValue {
+            mrb,
+            value,
+            #[cfg(mruby_lt_4_1)]
+            slot: slots::claim(mrb, value.as_value()),
+        }
     }
 }
 
-impl Drop for GcRoot<'_> {
+impl<T: ReprValue> core::ops::Deref for BoxValue<'_, T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T: ReprValue> AsRef<T> for BoxValue<'_, T> {
+    fn as_ref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T: ReprValue> Drop for BoxValue<'_, T> {
     fn drop(&mut self) {
-        // A refused release leaves the value rooted for the
-        // interpreter's remaining lifetime — over-retention, never a
-        // value collected while a holder still names it.
-        let _ = self.table.release(self.mrb, self.slot);
+        #[cfg(not(mruby_lt_4_1))]
+        // SAFETY: `self.mrb` is alive by the borrow, and this guard made
+        // exactly one registration of the value, which this undoes.
+        unsafe {
+            sys::mrb_gc_unregister(self.mrb.as_ptr(), self.value.as_value().as_raw())
+        };
+        #[cfg(mruby_lt_4_1)]
+        slots::release(self.mrb, self.slot);
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{FromValue, RString, ReprValue};
-
-    #[test]
-    fn a_released_slot_is_reused_by_the_next_root() {
-        let mrb = Mrb::open().expect("Mrb::open needs a staged mruby archive");
-        let first = mrb.str_new(b"first").as_value();
-        let second = mrb.str_new(b"second").as_value();
-
-        let root = mrb.gc_root(first).expect("taking a root must succeed");
-        let slot = root.slot;
-        drop(root);
-
-        let reused = mrb.gc_root(second).expect("taking a root must succeed");
-        assert_eq!(
-            reused.slot, slot,
-            "a released slot must be reused rather than left to grow the table"
-        );
-        assert_eq!(
-            RString::from_value(reused.value())
-                .expect("the reused slot holds the second value")
-                .copy_bytes(),
-            b"second"
-        );
-    }
-}
+#[cfg(mruby_lt_4_1)]
+mod slots;

@@ -17,7 +17,7 @@ pub enum Error {
     /// `Value` is the exception object, meaningful only while the
     /// originating VM is open; it crosses out arena-protected, so its
     /// message and backtrace read without rooting it first, while
-    /// holding it past that arena scope needs a `GcRoot`.
+    /// holding it past that arena scope needs a `BoxValue`.
     Exception(Value),
     /// Source that did not parse, carrying the compiler's first
     /// recorded diagnostic. Distinct from `Exception` because a

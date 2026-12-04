@@ -13,6 +13,7 @@ use crate::{sys::AsRawValue, Error, Module, Mrb, RClass};
 use crate::{FromValue, IntoValue, RString};
 
 pub use crate::state::lazy::Lazy;
+pub use crate::state::root::BoxValue;
 
 // --------------------------------------------------------------------
 // Immediates cache.

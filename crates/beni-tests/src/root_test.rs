@@ -1,5 +1,6 @@
 use crate::support::open_mrb;
 use beni::prelude::*;
+use beni::value::BoxValue;
 use beni::{Mrb, RClass, ReprValue, TryConvert, TypedData};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
@@ -117,7 +118,7 @@ fn a_guard_holds_its_value_until_it_is_dropped() {
     let root = {
         let scope = mrb.arena_scope();
         let obj = mrb.wrap_as(GuardedProbe, class).as_value();
-        let root = mrb.gc_root(obj).expect("taking a root must succeed");
+        let root = BoxValue::new(&mrb, obj);
         drop(scope);
         root
     };
@@ -129,7 +130,7 @@ fn a_guard_holds_its_value_until_it_is_dropped() {
         "the guard must hold its value across a full collection"
     );
     assert!(
-        beni::RTypedData::try_convert(root.value(), &mrb)
+        beni::RTypedData::try_convert(*root, &mrb)
             .and_then(|obj| obj.get::<GuardedProbe>(&mrb).map(|_| ()))
             .is_ok(),
         "the guard must read back the value it rooted"
@@ -153,11 +154,11 @@ fn roots_over_one_value_release_independently() {
     let survivor = {
         let scope = mrb.arena_scope();
         let obj = mrb.wrap_as(SharedProbe, class).as_value();
-        let first = mrb.gc_root(obj).expect("taking a root must succeed");
-        let second = mrb.gc_root(obj).expect("taking a second root must succeed");
+        let first = BoxValue::new(&mrb, obj);
+        let second = BoxValue::new(&mrb, obj);
         drop(scope);
-        // Releasing one root of two is where mruby's own registry
-        // would drop both: it removes by value, not by registration.
+        // Before mruby 4.1 mruby's own registry removes by value, so a
+        // release there is where one root could take the other with it.
         drop(first);
         second
     };
@@ -178,6 +179,39 @@ fn roots_over_one_value_release_independently() {
     );
 }
 
+static PERMANENT_DROPS: AtomicUsize = AtomicUsize::new(0);
+
+#[beni::wrap(class = "BeniPermanentHolder", name = "BeniPermanentProbe")]
+struct PermanentProbe;
+impl Drop for PermanentProbe {
+    fn drop(&mut self) {
+        PERMANENT_DROPS.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn releasing_a_root_leaves_a_permanent_root_over_the_value() {
+    PERMANENT_DROPS.store(0, Ordering::SeqCst);
+    let mrb = open_mrb();
+    let class = carrier::<PermanentProbe>(&mrb, c"BeniPermanentHolder");
+
+    {
+        let scope = mrb.arena_scope();
+        let obj = mrb.wrap_as(PermanentProbe, class).as_value();
+        let root = BoxValue::new(&mrb, obj);
+        mrb.gc_register_mark_object(obj);
+        drop(scope);
+        drop(root);
+    }
+
+    mrb.gc_start();
+    assert_eq!(
+        PERMANENT_DROPS.load(Ordering::SeqCst),
+        0,
+        "releasing a root must leave the never-released root holding the value"
+    );
+}
+
 static HIDDEN_DROPS: AtomicUsize = AtomicUsize::new(0);
 
 #[beni::wrap(class = "BeniHiddenHolder", name = "BeniHiddenProbe")]
@@ -195,9 +229,7 @@ fn a_hidden_instance_variable_holds_its_value_until_overwritten() {
     let class = carrier::<HiddenProbe>(&mrb, c"BeniHiddenHolder");
     // The holder is itself a carrier, the place a payload keeps a value.
     let holder = mrb.wrap_as(HiddenProbe, class);
-    let _root = mrb
-        .gc_root(holder.as_value())
-        .expect("rooting the holder must succeed");
+    let _root = BoxValue::new(&mrb, holder.as_value());
 
     {
         let scope = mrb.arena_scope();

@@ -1,5 +1,6 @@
 use crate::support::open_mrb;
 use beni::prelude::*;
+use beni::value::BoxValue;
 use beni::{Error, Inline, InlineStruct, InlineType, IntoValue, Mrb, RClass, TryConvert, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -75,9 +76,7 @@ fn the_payload_lives_inside_the_object_across_a_collection() {
     let mrb = open_mrb();
     prepared(&mrb);
     let inline = Inline::new(&mrb, Vector2D { x: 3.0, y: 4.0 });
-    let _root = mrb
-        .gc_root(inline.as_value())
-        .expect("rooting must succeed");
+    let _root = BoxValue::new(&mrb, inline.as_value());
 
     mrb.gc_start();
 

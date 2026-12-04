@@ -9,9 +9,9 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 
 | Category | Measured | sys | typed |
 |----------|---------:|----:|------:|
-| function | 334 | 331 (99%) | 254 (76%) |
+| function | 334 | 331 (99%) | 255 (76%) |
 | macro | 108 | 31 (29%) | 87 (81%) |
-| total | 442 | 362 (82%) | 341 (77%) |
+| total | 442 | 362 (82%) | 342 (77%) |
 
 ## mruby.h
 
@@ -122,8 +122,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_gc_mark` | fn | ✅ | 🚫 | declined: marks one object during the collector's mark phase — mruby's `mrb_data_type` carries only `struct_name` and `dfree` (`mrb_data_type`, `vendor/mruby/include/mruby/data.h`), so an embedder has no mark hook to write and no typed caller reaches it (contrast magnus's `gc::Marker`, which exists because CRuby's `rb_data_type_t` has `dmark`) |
 | `mrb_gc_mark_value` | macro | ❌ | 🚫 | declined: the `mrb_value` form of `mrb_gc_mark` — see `mrb_gc_mark` |
 | `mrb_gc_protect` | fn | ✅ | ✅ | `ArenaScope::keep` (see ArenaScope extension) |
-| `mrb_gc_register` | fn | ✅ | ✅ | `Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the GcRoot extension) |
-| `mrb_gc_unregister` | fn | ✅ | ❌ |  |
+| `mrb_gc_register` | fn | ✅ | ✅ | `Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the BoxValue extension) |
+| `mrb_gc_unregister` | fn | ✅ | ✅ | 4.1 only · `BoxValue`'s drop — undoes the one registration its `BoxValue::new` took, the registry counting registrations (`mrb_gc_unregister`, `vendor/mruby/src/gc.c`) |
 | `mrb_get_arg1` | fn | ✅ | ✅ | `Mrb::arg1` — the single required argument, or the keyword hash when the call passed keywords alone; any other count comes back as the `ArgumentError` `Err` |
 | `mrb_get_argc` | fn | ✅ | ✅ | `method!(f, -1)`'s argument slice — its length is the call's argument count, a non-empty keyword hash counted as one trailing value as magnus's slice holds it; the positionals alone are a `scan_args` splat beside its keyword part; a fixed- or optional-arity `method!` reads a keyword-less call of a count its arity accepts by this count, with no format parse |
 | `mrb_get_args` | fn | ✅ | ✅ | scan_args — the magnus-shaped frame read; the format string's specifier vocabulary is measured in the get_args_formats lens below, not by this single symbol |
@@ -622,11 +622,11 @@ Rust-native surface with no 1:1 mruby C API — not part of the ratio.
 | Item | Description |
 |------|-------------|
 | `ArenaScope` | RAII GC-arena bracket over `mrb_gc_arena_save`/`mrb_gc_arena_restore` with a `mrb_gc_protect` keep — a safety guard with no single C API. |
+| `BoxValue` | The releasable root, mirroring magnus's `value::BoxValue`: a guard released when it drops. From mruby 4.1 it takes and undoes one counted `mrb_gc_register`. Before 4.1 `mrb_gc_unregister` removes by value, so the guard holds a slot of a table the interpreter keeps instead — the per-root identity that registry lacks — and a write mruby refuses there roots the value permanently: over-retention, never a value collected while a guard holds it. |
 | `DataType` | Typed CDATA carrier over `mrb_data_type` + `mrb_data_object_alloc`, reached through `TypedData`, magnus's shape: a Rust type names its own `DataType` and class, so a wrap and a read take no descriptor. The class mark is a separate class-setup step (`RClass::set_instance_data_tt`) that magnus has no counterpart for, since mruby allocates a carrier only from a marked class; `TypedData`'s unsafe contract makes every class it names a marked one, which keeps wrapping infallible. The mark is refused unless the class allocates plain objects or is already a carrier, so no built-in layout is read as a carrier. The `DataType::dfree` release hook wraps the payload drop in `catch_unwind` so a panicking `T::drop` cannot unwind across the C frame of mruby's GC sweep, where unwinding is undefined. |
 | `Error` | Result-based error model: a handler's `Err(Error)` is raised into the VM by the dispatch bridge (`mrb_exc_raise`), and a VM raise is caught back into `Err` by exception protection (`mrb_protect_error`), which `sys::protect` offers a raw call. `Error::is_kind_of` asks the carried exception Ruby's `is_a?` (`mrb_obj_is_kind_of`). `Error::new` builds an exception error from a class and a message (via `mrb_exc_new`) for a handler to raise its own exception, and `Error::argnum` builds the canonical wrong-argument-count `ArgumentError` (via `mrb_argnum_error`) for a handler validating its own arity. |
 | `Error::backtrace` | An exception's frames as rendered strings. Composes the already-graduated `ReprValue::funcall`, `TryConvert` for `RArray`, and the String-tag read rather than binding a C symbol — `mrb_exc_backtrace` is declared in `include/mruby/internal.h`, outside the embedder API the measure covers. Whatever holds no frames answers an empty list. |
 | `ExceptionClass` | Typed handle on an exception class, magnus's `ExceptionClass`: only it builds or raises an exception, so `mrb_exc_new` / `mrb_exc_new_str` never meet a class whose instances are not exceptions. `Mrb::define_error` and `Module::define_error` compose `mrb_define_class_id` / `mrb_define_class_under_id` with an exception-class superclass. Binds no new C symbol. |
-| `GcRoot` | The releasable root: a guard holding one slot of a table the interpreter keeps, released when the guard drops. Binds no new C symbol — it composes the already-graduated array and global-variable primitives — because the C pair it would otherwise wrap cannot carry it before mruby 4.1: `mrb_gc_unregister` removes by value there, so one holder's release would drop every other root over the same value. A slot is the per-root identity mruby's registry lacks, the same role the storage address plays for CRuby's `rb_gc_register_address`. Released slots go on an intrusive free list so a long-running consumer's table stops growing. A refused release leaves the value rooted for the interpreter's remaining lifetime — over-retention, never a value collected while a holder still names it. |
 | `Id` | The interned id as its own typed form, magnus's `Id`, beside the `Symbol` value handle: the two convert with `From`, boxing through `mrb_symbol_value` and unboxing through the `mrb_symbol` shim. It compares and hashes by the id — mruby publishes no C comparison to bind, interning being canonical — and a `Symbol` compares by the id it boxes. |
 | `Immediates` | Cached qnil/qtrue/qfalse/qundef singletons over `mrb_nil_value` / `mrb_true_value` / `mrb_false_value` / `mrb_undef_value`. |
 | `IntoId` | The symbol-or-name key, magnus's `IntoId`: resolves a `&CStr`, a Rust string, an `Id`, or a `Symbol` to the `Id` every name-keyed operation routes through mruby's `_id`-suffixed C variant with. Binds no C symbol of its own — it composes the interns — and is what keeps the raw id out of those operations' signatures. |
@@ -649,5 +649,5 @@ measured.
 |--------|----------|--------|------|
 | `mrb_debug_info_alloc` | 4.0 only | declined | the compiler's line-table writer (`mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table |
 | `mrb_debug_info_append_file` | 4.0 only | declined | the compiler's line-table writer — see `mrb_debug_info_alloc` |
-| `mrb_gc_unregister` | 4.0 only | declined | removes a root by value, so it drops every registration of that value at once (mruby 4.0's `mrb_gc_unregister`, `vendor/mruby/src/gc.c`) — no typed shape can release one holder's root without releasing another's. The releasable root is the GcRoot extension, whose slot supplies the identity this call lacks; the never-released half is `Mrb::gc_register_mark_object`. From 4.1 the registry counts registrations, so the call is owed there |
+| `mrb_gc_unregister` | 4.0 only | declined | removes a root by value, so it drops every registration of that value at once (mruby 4.0's `mrb_gc_unregister`, `vendor/mruby/src/gc.c`) — no typed shape can release one holder's root without releasing another's; the releasable root there is the BoxValue extension's slot table |
 | `mrb_str_modify_keep_ascii` | 4.0 only | owed |  |

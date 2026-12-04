@@ -139,6 +139,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = beni::value::Lazy::<RClass>::new;
     let _ = beni::value::Lazy::<RClass>::force;
     let _ = beni::value::Lazy::<RClass>::try_get_inner;
+    let _ = beni::value::BoxValue::<Value>::new;
     {
         #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
         #[repr(C)]
@@ -309,7 +310,6 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RArray::unshift::<Value>;
     let _ = DataType::<u8>::new;
     let _ = Error::new;
-    let _ = GcRoot::value;
     let _ = RHash::clear;
     let _ = RHash::contains_key::<Value>;
     let _ = RHash::delete::<Value, Value>;
@@ -370,7 +370,6 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::gc_start;
     let _ = Mrb::gc_add_region;
     let _ = Mrb::gc_register_mark_object::<Value>;
-    let _ = Mrb::gc_root;
     let _ = Mrb::gv_remove::<&core::ffi::CStr>;
     let _ = Mrb::hash_new_capa;
     let _ = Mrb::incremental_gc;

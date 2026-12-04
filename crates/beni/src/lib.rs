@@ -112,7 +112,6 @@ pub mod prelude {
 }
 
 pub use state::arena::ArenaScope;
-pub use state::root::GcRoot;
 pub use state::{Mrb, MrbOpenError};
 
 #[cfg(feature = "compiler")]

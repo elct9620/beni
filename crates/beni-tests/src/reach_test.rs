@@ -4,6 +4,7 @@
 
 use crate::support::open_mrb;
 use beni::prelude::*;
+use beni::value::BoxValue;
 use beni::value::Lazy;
 use beni::{ForEach, IntoValue, Mrb, RObject, RString, ReprValue, TypedData, Value};
 use core::sync::atomic::{AtomicUsize, Ordering};
@@ -44,9 +45,7 @@ fn an_array_entry_outlives_the_array_clearing() {
     static DROPS: AtomicUsize = AtomicUsize::new(0);
     let mrb = open_mrb();
     let ary = mrb.ary_new();
-    let _root = mrb
-        .gc_root(ary.as_value())
-        .expect("rooting the array must succeed");
+    let _root = BoxValue::new(&mrb, ary.as_value());
     stored_carrier(&mrb, &DROPS, |obj| {
         ary.push(&mrb, obj).expect("push must succeed")
     });
@@ -68,9 +67,7 @@ fn an_instance_variable_outlives_its_overwrite() {
         .class_object()
         .new_instance(&mrb, ())
         .expect("an Object constructs without raising");
-    let _root = mrb
-        .gc_root(holder)
-        .expect("rooting the holder must succeed");
+    let _root = BoxValue::new(&mrb, holder);
     let holder = RObject::from_value(holder).expect("Object.new answers a plain object");
     stored_carrier(&mrb, &DROPS, |obj| {
         holder
@@ -115,9 +112,7 @@ fn a_walked_hash_value_outlives_the_hash_clearing() {
     static DROPS: AtomicUsize = AtomicUsize::new(0);
     let mrb = open_mrb();
     let hash = mrb.hash_new();
-    let _root = mrb
-        .gc_root(hash.as_value())
-        .expect("rooting the hash must succeed");
+    let _root = BoxValue::new(&mrb, hash.as_value());
     stored_carrier(&mrb, &DROPS, |obj| {
         hash.aset(&mrb, true.into_value(&mrb), obj)
             .expect("set must succeed")
@@ -197,7 +192,7 @@ fn a_root_outlives_a_program_clearing_every_array() {
     let mrb = open_mrb();
     let mut root = None;
     stored_carrier(&mrb, &DROPS, |obj| {
-        root = Some(mrb.gc_root(obj).expect("taking a root must succeed"));
+        root = Some(BoxValue::new(&mrb, obj));
     });
 
     clear_every_reachable_array(&mrb);

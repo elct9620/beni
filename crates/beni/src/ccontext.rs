@@ -130,7 +130,7 @@ impl<'mrb> Ccontext<'mrb> {
     /// starts without the context's top-level local variables: those
     /// reach a program the context itself runs. The program is a value
     /// like any other, so carrying it past the arena scope that
-    /// produced it needs a `GcRoot`.
+    /// produced it needs a `BoxValue`.
     pub fn compile(&self, source: &[u8]) -> Result<Proc, Error> {
         let parser = self.parse(source)?;
         let value = self.mrb.outcome(self.generate(parser))?;

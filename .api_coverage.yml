@@ -217,7 +217,10 @@ typed:
   mrb_gc_arena_restore: "`ArenaScope::keep`/`drop` (see ArenaScope extension)"
   mrb_gc_arena_save: "`Mrb::arena_scope` (see ArenaScope extension)"
   mrb_gc_protect: "`ArenaScope::keep` (see ArenaScope extension)"
-  mrb_gc_register: "`Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the GcRoot extension)"
+  mrb_gc_register: "`Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the BoxValue extension)"
+  mrb_gc_unregister:
+    mruby: ">= 4.1"
+    note: "`BoxValue`'s drop — undoes the one registration its `BoxValue::new` took, the registry counting registrations (`mrb_gc_unregister`, `vendor/mruby/src/gc.c`)"
   mrb_get_arg1: "`Mrb::arg1` — the single required argument, or the keyword hash when the call passed keywords alone; any other count comes back as the `ArgumentError` `Err`"
   mrb_get_argc: "`method!(f, -1)`'s argument slice — its length is the call's argument count, a non-empty keyword hash counted as one trailing value as magnus's slice holds it; the positionals alone are a `scan_args` splat beside its keyword part; a fixed- or optional-arity `method!` reads a keyword-less call of a count its arity accepts by this count, with no format parse"
   mrb_get_args: "scan_args — the magnus-shaped frame read; the format string's specifier vocabulary is measured in the get_args_formats lens below, not by this single symbol"
@@ -388,18 +391,14 @@ extensions:
   ArenaScope: >-
     RAII GC-arena bracket over `mrb_gc_arena_save`/`mrb_gc_arena_restore`
     with a `mrb_gc_protect` keep — a safety guard with no single C API.
-  GcRoot: >-
-    The releasable root: a guard holding one slot of a table the interpreter
-    keeps, released when the guard drops. Binds no new C symbol — it composes
-    the already-graduated array and global-variable primitives — because the
-    C pair it would otherwise wrap cannot carry it before mruby 4.1:
-    `mrb_gc_unregister` removes by value there, so one holder's release
-    would drop every other root over the same value. A slot is the per-root identity mruby's registry
-    lacks, the same role the storage address plays for CRuby's
-    `rb_gc_register_address`. Released slots go on an intrusive free list so
-    a long-running consumer's table stops growing. A refused release leaves
-    the value rooted for the interpreter's remaining lifetime —
-    over-retention, never a value collected while a holder still names it.
+  BoxValue: >-
+    The releasable root, mirroring magnus's `value::BoxValue`: a guard
+    released when it drops. From mruby 4.1 it takes and undoes one counted
+    `mrb_gc_register`. Before 4.1 `mrb_gc_unregister` removes by value, so
+    the guard holds a slot of a table the interpreter keeps instead — the
+    per-root identity that registry lacks — and a write mruby refuses
+    there roots the value permanently: over-retention, never a value
+    collected while a guard holds it.
   Immediates: >-
     Cached qnil/qtrue/qfalse/qundef singletons over `mrb_nil_value` /
     `mrb_true_value` / `mrb_false_value` / `mrb_undef_value`.
@@ -577,7 +576,7 @@ declined:
   DATA_TYPE: "reads `RDATA(d)->type` with no type check — see `DATA_PTR`"
   mrb_gc_unregister:
     mruby: "< 4.1"
-    note: "removes a root by value, so it drops every registration of that value at once (mruby 4.0's `mrb_gc_unregister`, `vendor/mruby/src/gc.c`) — no typed shape can release one holder's root without releasing another's. The releasable root is the GcRoot extension, whose slot supplies the identity this call lacks; the never-released half is `Mrb::gc_register_mark_object`. From 4.1 the registry counts registrations, so the call is owed there"
+    note: "removes a root by value, so it drops every registration of that value at once (mruby 4.0's `mrb_gc_unregister`, `vendor/mruby/src/gc.c`) — no typed shape can release one holder's root without releasing another's; the releasable root there is the BoxValue extension's slot table"
   mrb_gc_mark: "marks one object during the collector's mark phase — mruby's `mrb_data_type` carries only `struct_name` and `dfree` (`mrb_data_type`, `vendor/mruby/include/mruby/data.h`), so an embedder has no mark hook to write and no typed caller reaches it (contrast magnus's `gc::Marker`, which exists because CRuby's `rb_data_type_t` has `dmark`)"
   mrb_gc_mark_value: "the `mrb_value` form of `mrb_gc_mark` — see `mrb_gc_mark`"
   mrb_write_barrier: "repaints an object the collector already marked, needed only when a caller writes an object's fields directly through `struct RBasic*` — a pointer beni does not expose (see `mrb_str_ptr`); every write the typed surface reaches runs its own barrier, as `mrb_ary_set` does (`mrb_ary_set`, `vendor/mruby/src/array.c`)"

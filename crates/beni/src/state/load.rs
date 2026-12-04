@@ -50,7 +50,7 @@ impl Mrb {
     /// raise from it comes back from that call, never from this read.
     ///
     /// The program is a value like any other, so carrying it past the
-    /// arena scope that produced it needs a `GcRoot`.
+    /// arena scope that produced it needs a `BoxValue`.
     ///
     /// # Safety
     ///
@@ -106,7 +106,7 @@ impl Mrb {
     /// pending exception cleared from the handle.
     ///
     /// The result is a value like any other, so carrying it past the
-    /// arena scope that produced it needs a `GcRoot`.
+    /// arena scope that produced it needs a `BoxValue`.
     ///
     /// # Safety
     ///

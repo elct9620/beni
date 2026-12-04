@@ -1,5 +1,6 @@
 use crate::support::{open_mrb, OwnedBytes};
 use beni::prelude::*;
+use beni::value::BoxValue;
 use beni::{
     ConstId, CvarId, Error, FromValue, GvarId, Id, IntoValue, IvarId, Mrb, RObject, Symbol, Value,
 };
@@ -149,9 +150,7 @@ fn the_lazy_record_survives_its_name_given_to_a_global_operation() {
     // Rooted inside a scope, so only the record keeps the string and the
     // record's own global keeps the record.
     let scope = mrb.arena_scope();
-    let root = mrb
-        .gc_root(mrb.str_new(b"rooted").as_value())
-        .expect("rooting succeeds");
+    let root = BoxValue::new(&mrb, mrb.str_new(b"rooted").as_value());
     drop(scope);
 
     mrb.gv_set(c"beni_lazy", 1i32.into_value(&mrb))
@@ -160,7 +159,7 @@ fn the_lazy_record_survives_its_name_given_to_a_global_operation() {
     mrb.gc_start();
 
     assert_eq!(
-        beni::RString::from_value(root.value())
+        beni::RString::from_value(*root)
             .expect("the rooted value is still a String")
             .owned_bytes(),
         b"rooted"

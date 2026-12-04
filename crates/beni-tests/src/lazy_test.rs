@@ -2,6 +2,7 @@
 //! held for that interpreter's lifetime.
 
 use crate::support::open_mrb;
+use beni::value::BoxValue;
 use beni::value::Lazy;
 use beni::{RString, ReprValue, TryConvert, TypedData};
 use core::sync::atomic::{AtomicUsize, Ordering};
@@ -88,9 +89,7 @@ fn every_record_beni_keeps_shares_one_global() {
     Probe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
     Lazy::force(&FORCED, &mrb);
     let wrapped = mrb.wrap(Probe(&ROOTED_DROPS));
-    let _root = mrb
-        .gc_root(wrapped.as_value())
-        .expect("rooting the carrier must succeed");
+    let _root = BoxValue::new(&mrb, wrapped.as_value());
 
     let added: Vec<String> = enumerated_globals(&mrb)
         .into_iter()
