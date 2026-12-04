@@ -1,5 +1,7 @@
+use crate::support::open_mrb;
 use crate::support::OwnedBytes;
-use crate::support::{open_mrb, sweep_lock, SWEEPING_INTERNS};
+#[cfg(mruby_gte_4_1)]
+use crate::support::{sweep_lock, SWEEPING_INTERNS};
 use beni::prelude::*;
 use beni::{FromValue, Id, IntoValue, Symbol};
 
@@ -230,7 +232,8 @@ fn an_id_keys_a_named_operation_like_its_name() {
 }
 
 /// Intern `SWEEPING_INTERNS` fresh dynamic names, enough to run the
-/// symbol sweep on a release that has one.
+/// symbol sweep.
+#[cfg(mruby_gte_4_1)]
 fn sweep_symbols(mrb: &beni::Mrb) {
     for i in 0..SWEEPING_INTERNS {
         mrb.intern(format!("swept_{i}").as_bytes())
@@ -238,6 +241,7 @@ fn sweep_symbols(mrb: &beni::Mrb) {
     }
 }
 
+#[cfg(mruby_gte_4_1)]
 #[test]
 fn a_static_name_outlives_a_symbol_sweep() {
     let _sweep = sweep_lock();
