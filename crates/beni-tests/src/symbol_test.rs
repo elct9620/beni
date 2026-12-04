@@ -1,5 +1,5 @@
-use crate::support::open_mrb;
 use crate::support::OwnedBytes;
+use crate::support::{open_mrb, sweep_lock, SWEEPING_INTERNS};
 use beni::prelude::*;
 use beni::{FromValue, Id, IntoValue, Symbol};
 
@@ -227,4 +227,52 @@ fn an_id_keys_a_named_operation_like_its_name() {
 
     assert_eq!(String::from_value(by_id), Some("BENI".to_owned()));
     assert_eq!(String::from_value(by_id), String::from_value(by_name));
+}
+
+/// Intern `SWEEPING_INTERNS` fresh dynamic names, enough to run the
+/// symbol sweep on a release that has one.
+fn sweep_symbols(mrb: &beni::Mrb) {
+    for i in 0..SWEEPING_INTERNS {
+        mrb.intern(format!("swept_{i}").as_bytes())
+            .expect("a short name interns");
+    }
+}
+
+#[test]
+fn a_static_name_outlives_a_symbol_sweep() {
+    let _sweep = sweep_lock();
+    let mrb = open_mrb();
+    // A heap buffer, so only the static intern keeps the name alive: a
+    // literal in read-only data mruby keeps whichever intern took it.
+    let name: &'static [u8] = Box::leak(Box::from(&b"kept_through_the_sweep"[..]));
+    let kept = mrb.intern_static(name).expect("the name interns");
+
+    sweep_symbols(&mrb);
+
+    assert_eq!(
+        kept.name(&mrb).ok().as_deref(),
+        Some("kept_through_the_sweep")
+    );
+    assert_eq!(
+        mrb.intern(b"kept_through_the_sweep").ok(),
+        Some(kept),
+        "interning the kept name again answers the same id"
+    );
+}
+
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn a_dynamic_name_only_rust_holds_is_swept() {
+    let _sweep = sweep_lock();
+    let mrb = open_mrb();
+    // Built at run time, so not a literal mruby may take as read-only data.
+    let name = String::from("held_only_by_rust");
+    let held = mrb.intern(name.as_bytes()).expect("the name interns");
+
+    sweep_symbols(&mrb);
+
+    assert!(held.name(&mrb).is_err(), "a swept id names nothing");
+    let again = mrb.intern(name.as_bytes()).expect("the name interns");
+    assert_ne!(again, held, "a swept id is never reused for its name");
+    assert_eq!(again.name(&mrb).ok().as_deref(), Some("held_only_by_rust"));
 }

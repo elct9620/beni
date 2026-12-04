@@ -19,6 +19,18 @@ pub const SWEEPING_INTERNS: usize = beni_sys::MRB_SYMBOL_MAX as usize + 1;
 #[cfg(not(mruby_gte_4_1))]
 pub const SWEEPING_INTERNS: usize = 0;
 
+/// Held by every test that sweeps symbols, so no two sweep at once.
+/// mruby 4.1 guards its sweep with one process-wide flag
+/// (`mrb_symbol_gc`, `vendor/mruby/src/symbol.c`): a sweep on one
+/// thread makes another interpreter's sweep return without freeing,
+/// and that interpreter's intern then raises "symbol table overflow".
+pub fn sweep_lock() -> std::sync::MutexGuard<'static, ()> {
+    static SWEEP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    SWEEP
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Whether two handles name the same object — identity through the
 /// values they stand for, the comparison a consumer has for handles
 /// that carry no raw pointer of their own.

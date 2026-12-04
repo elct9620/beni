@@ -331,9 +331,10 @@ crate::value::value_backed_repr!(Symbol);
 
 crate::try_convert::tagged_conversions!(Symbol, sys::MRB_TT_SYMBOL => "Symbol");
 
-// SAFETY: a symbol value is immediate, and mruby frees no symbol before the
-// interpreter closes (`mrb_free_symtbl`, `vendor/mruby/src/symbol.c`),
-// so every symbol carries the guarantee magnus's `StaticSymbol` marks owned.
+// SAFETY: a symbol value is an immediate under every boxing, holding its
+// symbol's id and no heap reference, so the collector frees nothing it
+// holds. A symbol mruby 4.1 sweeps leaves the id naming nothing, never
+// another symbol (`sym_intern_common`, `vendor/mruby/src/symbol.c`).
 unsafe impl crate::TryConvertOwned for Symbol {}
 
 /// An `Id` boxes into the symbol value it names.

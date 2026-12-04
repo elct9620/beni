@@ -194,8 +194,8 @@ impl<'a> TraceArg<'a> {
 
     /// The name of the method running the instruction, or nothing at the
     /// top level. An `Id` where magnus answers a `StaticSymbol`: mruby
-    /// keeps every symbol until the interpreter closes (`mrb_free_symtbl`,
-    /// `vendor/mruby/src/symbol.c`), so no symbol is dynamic.
+    /// has no symbol object to pin, and a running method's frame keeps
+    /// its name alive (`mrb_symbol_gc`, `vendor/mruby/src/symbol.c`).
     pub fn method_id(self) -> Option<Id> {
         self.debug_inspector().frame_method_id(0)
     }

@@ -47,7 +47,10 @@ impl Mrb {
     /// a NUL or is not NUL-terminated interns whole where `intern_cstr`
     /// would stop at the first NUL. mruby copies the bytes, so the borrow
     /// need not outlive the call (unlike `intern_static`). Too long a
-    /// name surfaces as `Err`, as `Mrb::intern_cstr` describes.
+    /// name surfaces as `Err`, as `Mrb::intern_cstr` describes. From mruby
+    /// 4.1 a new name is a dynamic symbol the symbol sweep frees once Ruby
+    /// no longer references it, leaving the `Id` naming nothing; a name a
+    /// Rust holder keeps belongs to `intern_static`.
     #[inline]
     pub fn intern(&self, name: &[u8]) -> Result<Id, Error> {
         self.protect(|mrb| {

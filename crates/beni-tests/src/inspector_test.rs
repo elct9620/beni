@@ -1,4 +1,4 @@
-use crate::support::{open_mrb, SWEEPING_INTERNS};
+use crate::support::{open_mrb, sweep_lock, SWEEPING_INTERNS};
 use beni::prelude::*;
 use beni::{Ccontext, Error, FromValue, IntoValue, Mrb, Proc, RArray, RString, Value};
 
@@ -177,6 +177,7 @@ fn caller_path_across_a_sweep(mrb: &Mrb, _self: Value) -> Result<RArray, Error> 
 
 #[test]
 fn a_file_name_read_outlasts_a_symbol_sweep() {
+    let _sweep = sweep_lock();
     let mrb = open_mrb();
     mrb.class_object()
         .define_method(

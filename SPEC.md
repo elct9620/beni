@@ -875,7 +875,7 @@ The interns and the existence checks behave as follows. None dispatches.
 
 | Operation | Yields | `Err` |
 |---|---|---|
-| intern | the `Id` the name interns to, creating the symbol when none exists yet | the `ArgumentError` mruby raises for a name of `UINT16_MAX` bytes or more |
+| intern | the `Id` the name interns to, creating the symbol when none exists yet | the `ArgumentError` mruby raises for a name of `UINT16_MAX` bytes or more; from mruby 4.1, for a new name through any intern but the static one, the `RuntimeError` "symbol table overflow" mruby raises when a sweep leaves the interpreter at its limit of dynamic symbols |
 | id existence check | the `Id` the name already interns to, or nothing | never raises |
 | symbol existence check | the `Symbol` boxing the `Id` the name already interns to, or nothing | never raises |
 
@@ -896,8 +896,25 @@ An `Id` and a `Symbol` compare and hash as follows — the equality and hashing
 | `Symbol` with `Symbol` | the id it boxes | keys no map itself |
 | `Symbol` with `Id` | the id | — |
 
-Interning is canonical, so two ids are equal exactly when they name the same
-bytes. All of them are total, dispatch nothing, and never raise.
+Interning is canonical while a symbol lives, so two ids of live symbols are
+equal exactly when they name the same bytes. All of them are total, dispatch
+nothing, and never raise.
+
+##### Symbol Lifetime
+
+How long a symbol lives depends on how it was interned and on the release:
+
+| Symbol | mruby 4.0 | from mruby 4.1 |
+|---|---|---|
+| interned by the static intern, preallocated by the build, or short enough to pack into its id | until the interpreter closes | until the interpreter closes |
+| any other, a dynamic symbol | until the interpreter closes | while Ruby references it; once the interpreter holds its limit of dynamic symbols, the build's `MRB_SYMBOL_MAX`, the next intern of a new name may sweep it |
+
+Ruby references a symbol through a method or variable name, a value it holds,
+a frame, or code it can still run. An `Id` or `Symbol` held only by Rust keeps
+no symbol alive. Once a symbol is swept, an `Id` of it names nothing: every name
+read surfaces the `RangeError` below, and interning the same name again yields
+a different id. No id is ever reused, so a swept id never names another symbol.
+The static intern is the form for a name a Rust holder keeps.
 
 ##### Value Coercion
 
@@ -926,8 +943,8 @@ placement and shape. All are non-dispatching reads answering a `Result`.
 | dump form | the name's symbol-literal representation, quoted and escaped when the name is not a plain identifier — Ruby's `Symbol#inspect` without the leading colon | — |
 
 Every read also surfaces the `RangeError` "symbol id out of range" for an id the
-interpreter holds no name for, which only an id breaking the interpreter pairing
-reaches.
+interpreter holds no name for: an id breaking the interpreter pairing, or the id
+of a swept symbol.
 
 mruby has no storage a short symbol name can be borrowed from stably: a short
 name unpacks into a buffer that the next name read overwrites. The typed surface
@@ -1037,7 +1054,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Dispatches Ruby: a method call; `==` / `eql?`; a `<=>` comparison; an object `dup`; string coercion; a splat coercion to an array running a non-array's `to_a`; an array join rendering each element via `to_s`; an instance construction running `initialize`; a constant fetch running a `const_missing` hook; a constant assignment running a `const_added` hook; a hash read / assignment / fetch / key test / deletion / merge running a key's `hash` / `eql?`; a hash read running a `default` lookup for an absent key; a range construction comparing its two bounds; a current-fiber read running `Fiber.current` | the dispatched code raises; a splat coercion also when a `to_a` responder returns a non-array non-`nil` value; a constant fetch also when the name resolves to no constant; a range construction also when its two bounds cannot be compared; a current-fiber read also when `Fiber` names no class, or `Fiber.current` answers anything but a Fiber (`TypeError`) | `Result`; a `<=>` comparison yields nothing when the two values are incomparable |
 | Reads a named variable that raises on absence: a class-variable read, walking the ancestry | the name resolves to no class variable | `Result` |
 | Converts or computes without dispatching: a `TryConvert` conversion; an instance-variable read, a Range begin / end read, an array element or hash value read or removed, a global-variable read, or the result of a method call, block call, or fiber resume, converted to a requested type; an Integer read out as a Rust integer, a `Fixnum` read into `i64` or `i128` aside; a Float to the Integer it truncates; an arithmetic (add / subtract / multiply) of two numeric values | a `TryConvert` mismatch, as its rule names; an Integer read out beyond its Rust target's range (`RangeError`); either arithmetic operand is non-numeric (`TypeError`); an infinite / NaN float converts to integer (`RangeError`); an integer arithmetic exceeds the configured integer width against an archive other than a bigint archive (`RangeError`) | `Result` |
-| Interns a name, creating its symbol: a C-string, byte-slice, String-value, or static-buffer intern; a string interning its own bytes | the name is `UINT16_MAX` bytes or longer (`ArgumentError`) | `Result` |
+| Interns a name, creating its symbol: a C-string, byte-slice, String-value, or static-buffer intern; a string interning its own bytes | the name is `UINT16_MAX` bytes or longer (`ArgumentError`); from mruby 4.1, a new dynamic symbol a sweep leaves no room for (`RuntimeError`) | `Result` |
 | Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a strict parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's normalized slice of a collection length; reading an instance-variable holder's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the bytes are not a valid integer in the radix; a parsed integer is beyond what the configured integer width or `i64` holds; the bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice that does not raise returns its three-way outcome: in-range with begin offset and length, out-of-range, or a non-Range mismatch |
 | Allocates an instance without dispatching: a class's bare allocation | the class is a singleton class, its default allocator is undefined, or its instances are of an immediate or C-pointer type (`TypeError`) | `Result` |
 | Marks a class so its instances carry Rust data; prepares a `TypedData` type's carrier classes in an interpreter | the class's instances are neither plain objects nor data carriers: a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number (`TypeError`); preparing also when a class path resolves to no class, or to a value that is not a class | `Result` |
@@ -2084,7 +2101,7 @@ A `TraceArg` reads the instruction about to run.
 | Read | Answers |
 |---|---|
 | `lineno` | its line, or nothing for code that carries no line numbers |
-| `path` | its file name, which no later read changes, or nothing for code that carries no line numbers |
+| `path` | its file name, which nothing done later changes, or nothing for code that carries no line numbers or whose file name a symbol sweep freed |
 | `method_id` | the name of the method running it, or nothing at the top level |
 | `tracearg_self` | the `self` of the code running it |
 | `defined_class` | the class or module defining the method running it, or nothing at the top level |
@@ -2531,6 +2548,7 @@ as `>= 4.1` or `< 4.1`.
 | A Ruby method invoked through a value's dispatch, an object `dup` running `initialize_copy` or string coercion running `to_s`, an array join rendering an element via `to_s`, an instance construction running `initialize`, a constant fetch running a `const_missing` hook or resolving to no constant, a constant assignment running a `const_added` hook, a hash read / assignment / fetch / key test / deletion / merge running a key's `hash`/`eql?`, or a hash read running an absent-key `default` lookup, raising; a current-fiber read finding `Fiber` naming no class, or `Fiber.current` raising or answering anything but a Fiber | surfaced as a Rust `Err`, never unwinds across FFI |
 | A numeric conversion of a non-numeric value, or of an infinite / NaN float to integer, or a String-tag coercion of a value carrying no String tag | surfaced as a Rust `Err`, never unwinds across FFI |
 | A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as a symbol-or-name key | surfaced as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure answers instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
+| From mruby 4.1, a new name given to a creating intern other than the static one while a sweep leaves the interpreter at its limit of dynamic symbols | surfaced as a Rust `Err` carrying the `RuntimeError` "symbol table overflow", never unwinds across FFI |
 | A name the instance-variable, class-variable, or constant namespace does not admit, given to an operation in it | surfaced as a Rust `Err` carrying the namespace's `NameError`, without acting; a total predicate answers `false` |
 | A class whose instances are neither plain objects nor data carriers — a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number — marked to carry Rust data | surfaced as a Rust `Err` carrying a `TypeError`; the class stays unmarked |
 | A `TypedData` value wrapped as an instance of a class that cannot carry data — one never marked, breaking the `TypedData` contract | the payload not yet handed to a carrier is reclaimed, never leaked, and the wrap panics; nothing unwinds across FFI |
@@ -2622,7 +2640,7 @@ as `>= 4.1` or `< 4.1`.
 | documentation bindings | `bindings_docs.rs`, the bindings a documentation build reads in place of a discovered archive's. Generated from an mruby built with the upstream default configuration, and carrying what the generating host decides alongside it — type widths, the form of `va_list`, the constants its headers define. Never hand-written and never tracked by the repository: the published package carries the copy a release generated, and every other copy is generated where it is read |
 | lazy value | a value a `Lazy` names, which each interpreter computes once and holds for its own lifetime |
 | native type | a Rust type whose values hold no `Value`, so a Rust heap structure of them converts into Ruby: Rust numbers, `bool`, `()`, `String`, `&str`, `CString`, `&CStr`, `char`, `PathBuf`, `&Path`, and an `Option`, `Vec`, map, or tuple of native types; a consumer marks its own type as one only when the type holds no `Value` |
-| owned type | a type whose values hold nothing the collector can free, so a Rust heap structure may store them past the arena: Rust numbers, `bool`, `String`, `CString`, `char`, `PathBuf`, `Bytes`, a non-zero integer, the payload copy a macro-implemented inline struct converts to, the `Qnil` / `Qtrue` / `Qfalse` handles, whose values are immediate under every boxing, the `Flonum` handle, the `Symbol` handle, whose symbol lives until the interpreter closes, and an `Option`, `Vec`, map, tuple, or fixed-length array of owned types; a consumer marks its own type as one only when the type holds no collectable `Value` |
+| owned type | a type whose values hold nothing the collector can free, so a Rust heap structure may store them past the arena: Rust numbers, `bool`, `String`, `CString`, `char`, `PathBuf`, `Bytes`, a non-zero integer, the payload copy a macro-implemented inline struct converts to, the `Qnil` / `Qtrue` / `Qfalse` handles, whose values are immediate under every boxing, the `Flonum` handle, the `Symbol` handle, an immediate under every boxing that holds its symbol's id alone, and an `Option`, `Vec`, map, tuple, or fixed-length array of owned types; a consumer marks its own type as one only when the type holds no collectable `Value` |
 | root | a hold that keeps a value reachable for the collector independently of the arena and of any Ruby reference to it — released when its holder is dropped, or never when registered for the interpreter's lifetime |
 | heap region | a caller-owned byte buffer handed to the collector to carve into heap pages, owned by the caller for the process's lifetime and never freed by mruby |
 | capability feature | a cargo feature on the `beni` crate carrying a capability mruby keeps in a gem rather than its core — declared by the consumer rather than probed from the archive, enabled by default, and additive, so enabling one only adds surface |
