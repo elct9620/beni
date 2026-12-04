@@ -9,9 +9,9 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 
 | Category | Measured | sys | typed |
 |----------|---------:|----:|------:|
-| function | 333 | 330 (99%) | 255 (77%) |
+| function | 333 | 330 (99%) | 258 (77%) |
 | macro | 108 | 31 (29%) | 87 (81%) |
-| total | 441 | 361 (82%) | 342 (78%) |
+| total | 441 | 361 (82%) | 345 (78%) |
 
 ## mruby.h
 
@@ -112,8 +112,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_func_basic_p` | fn | ✅ | ❌ |  |
 | `mrb_funcall` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form, which a Rust caller cannot write at all; the argument slice carries the count `argc` spells out, and `mrb_funcall_argv` is the same dispatch |
 | `mrb_funcall_argv` | fn | ✅ | ✅ | `ReprValue::funcall` — the symbol-or-name key reaches this dispatch whether the caller holds a name or an already-interned `Id` or `Symbol` |
-| `mrb_funcall_argv1` · 4.1 only | fn | ✅ | ❌ |  |
-| `mrb_funcall_argv2` · 4.1 only | fn | ✅ | ❌ |  |
+| `mrb_funcall_argv1` · 4.1 only | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — `mrb_funcall_argv` with one argument spelled out (`mrb_funcall_argv1`, `vendor/mruby/include/mruby.h`); the argument slice carries the count |
+| `mrb_funcall_argv2` · 4.1 only | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — `mrb_funcall_argv` with two arguments spelled out, see `mrb_funcall_argv1` |
 | `mrb_funcall_id` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form taking a pre-interned `mrb_sym`; the symbol-or-name key already reaches it, and the argument slice carries `argc` |
 | `mrb_funcall_with_block` | fn | ✅ | ✅ | `ReprValue::funcall_with_block` — dispatch passing an explicit typed `Proc` block |
 | `mrb_garbage_collect` | fn | ✅ | ✅ | subsumed: `Mrb::gc_start` — the body is `mrb_full_gc(mrb);` and nothing else (`mrb_garbage_collect`, `vendor/mruby/src/gc.c`), so the two calls are one collection |
@@ -472,7 +472,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_str_cmp` | fn | ✅ | ✅ | `RString::cmp` |
 | `mrb_str_concat` | fn | ✅ | ✅ | `RString::concat` |
 | `mrb_str_dup` | fn | ✅ | ✅ | `RString::dup` |
-| `mrb_str_dup_frozen` · 4.1 only | fn | ✅ | ❌ |  |
+| `mrb_str_dup_frozen` · 4.1 only | fn | ✅ | ✅ | `RString::new_frozen` |
 | `mrb_str_equal` | fn | ✅ | ✅ | `RString::eq` — total byte equality of two strings (length check then memcmp); dispatches nothing and never raises |
 | `mrb_str_index` | fn | ✅ | ✅ | `RString::index` — byte index of the first substring match at or after an offset, or None when absent; never raises |
 | `mrb_str_index_lit` | macro | ❌ | ✅ | `RString::index` — the literal macro `mrb_str_index_lit(mrb, str, lit, off)` is `mrb_str_index` over a string literal; in Rust a `b"..."` static byte literal IS a `&'static [u8]`, so no separate item is needed |

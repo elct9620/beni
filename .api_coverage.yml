@@ -319,6 +319,7 @@ typed:
   mrb_str_cmp: RString::cmp
   mrb_str_concat: RString::concat
   mrb_str_dup: RString::dup
+  mrb_str_dup_frozen: RString::new_frozen
   mrb_str_equal: "`RString::eq` — total byte equality of two strings (length check then memcmp); dispatches nothing and never raises"
   mrb_str_index: "`RString::index` — byte index of the first substring match at or after an offset, or None when absent; never raises"
   mrb_str_index_lit: "`RString::index` — the literal macro `mrb_str_index_lit(mrb, str, lit, off)` is `mrb_str_index` over a string literal; in Rust a `b\"...\"` static byte literal IS a `&'static [u8]`, so no separate item is needed"
@@ -520,6 +521,8 @@ subsumed:
   mrb_debug_get_position: "`DebugInspector::frame_lineno` with `DebugInspector::frame_path` — both reads in one call"
   mrb_istruct_copy: "`Inline::set` with `Inline::get` — the payload copied between two inline structs of the same type, whose layout the type already carries"
   mrb_funcall: "`ReprValue::funcall` — the varargs form, which a Rust caller cannot write at all; the argument slice carries the count `argc` spells out, and `mrb_funcall_argv` is the same dispatch"
+  mrb_funcall_argv1: "`ReprValue::funcall` — `mrb_funcall_argv` with one argument spelled out (`mrb_funcall_argv1`, `vendor/mruby/include/mruby.h`); the argument slice carries the count"
+  mrb_funcall_argv2: "`ReprValue::funcall` — `mrb_funcall_argv` with two arguments spelled out, see `mrb_funcall_argv1`"
   mrb_funcall_id: "`ReprValue::funcall` — the varargs form taking a pre-interned `mrb_sym`; the symbol-or-name key already reaches it, and the argument slice carries `argc`"
   mrb_yield: "`Proc::call` — the one-argument form of `mrb_yield_argv` (`mrb_yield`, `vendor/mruby/src/vm.c`, passes `1, &arg` to the same `yield_with_attr`); a Rust slice of one carries it"
   mrb_load_irep_buf: "`Mrb::load_irep` — the read-and-run form, split to name the failed check"
