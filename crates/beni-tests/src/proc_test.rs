@@ -79,7 +79,7 @@ fn a_dumped_program_loads_back_as_bytecode() {
     // immediate result would read back the same whether or not the
     // load left its value arena-protected.
     let program = cxt
-        .compile(b"$dumped = 41 + 1; 'answer'.dup")
+        .generate_code(b"$dumped = 41 + 1; 'answer'.dup")
         .expect("plain source must compile");
 
     let bytes = program
@@ -116,7 +116,7 @@ fn asking_for_debug_info_carries_more_than_the_instructions() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"proc_test.rb");
     let program = cxt
-        .compile(b"a = 1\nb = 2\na + b\n")
+        .generate_code(b"a = 1\nb = 2\na + b\n")
         .expect("plain source must compile");
 
     let bare = program

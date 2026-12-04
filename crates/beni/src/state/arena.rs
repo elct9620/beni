@@ -13,7 +13,7 @@
 //! counts as crossing out where the scope was opened. The type system
 //! does not enforce the rule; the consumer upholds it.
 
-use crate::{sys::AsRawValue, Mrb, Value};
+use crate::{sys::AsRawValue, Mrb, ReprValue, Value};
 use beni_sys as sys;
 
 /// RAII guard over a GC arena region. Dropping it restores the
@@ -64,7 +64,7 @@ impl ArenaScope<'_> {
     /// re-protect `v` so it stays alive past the scope — restoring
     /// first is what frees the slot the survivor is re-protected
     /// into.
-    pub fn keep(self, v: Value) -> Value {
+    pub fn keep<T: ReprValue>(self, v: T) -> T {
         let mrb = self.mrb;
         let idx = self.idx;
         // The release below replaces the one Drop would run.
@@ -72,7 +72,7 @@ impl ArenaScope<'_> {
         release_to(mrb, idx);
         // SAFETY: `v` originates from the same VM; the arena has
         // a free slot after the restore.
-        unsafe { sys::mrb_gc_protect(mrb.as_ptr(), v.as_raw()) };
+        unsafe { sys::mrb_gc_protect(mrb.as_ptr(), v.as_value().as_raw()) };
         v
     }
 }

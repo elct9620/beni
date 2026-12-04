@@ -147,6 +147,22 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// A conversion into `Error`, for a registered method body whose `Err`
+/// is an error type of its own. It takes the interpreter, which an
+/// `Error` carrying an exception is built in. Mirrors magnus's
+/// `error::IntoError`.
+pub trait IntoError {
+    /// Convert `self` into an `Error` raised in `mrb`.
+    fn into_error(self, mrb: &Mrb) -> Error;
+}
+
+impl IntoError for Error {
+    #[inline]
+    fn into_error(self, _: &Mrb) -> Error {
+        self
+    }
+}
+
 impl Mrb {
     /// Write `warning: `, the message, and a newline to the process's
     /// standard error, mirroring mruby's `mrb_warn`. magnus's

@@ -192,7 +192,7 @@ fn dumped(mrb: &Mrb, source: &[u8]) -> Vec<u8> {
     Ccontext::new(mrb)
         .expect("allocating the context must succeed")
         .filename(c"dumped.rb")
-        .compile(source)
+        .generate_code(source)
         .expect("the source must compile")
         .dump(mrb, DumpOptions::default())
         .expect("a Proc compiled from source must dump")

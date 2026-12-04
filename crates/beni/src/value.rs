@@ -179,7 +179,7 @@ pub trait ReprValue: private::ReprValue {
     /// coercion protocol, which mruby has no counterpart to, so this anchors on
     /// mruby's own `mrb_num_add` (the obsolete macro `mrb_num_plus` aliases it).
     #[inline]
-    fn add(self, mrb: &Mrb, other: Value) -> Result<Value, Error> {
+    fn add<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<Value, Error> {
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self` and
             // `other` originate from the same VM. `mrb_num_add` raises
@@ -187,7 +187,7 @@ pub trait ReprValue: private::ReprValue {
             // integer result past the configured width — both caught by
             // `protect` into `Err`.
             Value::from_raw_unchecked(unsafe {
-                sys::mrb_num_add(mrb.as_ptr(), self.as_value().0, other.0)
+                sys::mrb_num_add(mrb.as_ptr(), self.as_value().0, other.as_value().0)
             })
         })
     }
@@ -201,13 +201,13 @@ pub trait ReprValue: private::ReprValue {
     /// exception protection. Anchors on mruby's own `mrb_num_sub` (the
     /// obsolete macro `mrb_num_minus` aliases it).
     #[inline]
-    fn sub(self, mrb: &Mrb, other: Value) -> Result<Value, Error> {
+    fn sub<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<Value, Error> {
         mrb.protect(|mrb| {
             // SAFETY: as `ReprValue::add`. `mrb_num_sub` raises `TypeError` on
             // a non-numeric operand and `RangeError` on an integer result
             // past the configured width — both caught by `protect`.
             Value::from_raw_unchecked(unsafe {
-                sys::mrb_num_sub(mrb.as_ptr(), self.as_value().0, other.0)
+                sys::mrb_num_sub(mrb.as_ptr(), self.as_value().0, other.as_value().0)
             })
         })
     }
@@ -220,13 +220,13 @@ pub trait ReprValue: private::ReprValue {
     /// arbitrary-width Integer against a bigint archive), both caught by
     /// exception protection. Anchors on mruby's own `mrb_num_mul`.
     #[inline]
-    fn mul(self, mrb: &Mrb, other: Value) -> Result<Value, Error> {
+    fn mul<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<Value, Error> {
         mrb.protect(|mrb| {
             // SAFETY: as `ReprValue::add`. `mrb_num_mul` raises `TypeError` on
             // a non-numeric operand and `RangeError` on an integer result
             // past the configured width — both caught by `protect`.
             Value::from_raw_unchecked(unsafe {
-                sys::mrb_num_mul(mrb.as_ptr(), self.as_value().0, other.0)
+                sys::mrb_num_mul(mrb.as_ptr(), self.as_value().0, other.as_value().0)
             })
         })
     }
@@ -575,12 +575,12 @@ pub trait ReprValue: private::ReprValue {
     /// exception protection: `Ok(bool)` for the comparison, or `Err` when the
     /// dispatched method raises.
     #[inline]
-    fn equal(self, mrb: &Mrb, other: Value) -> Result<bool, Error> {
+    fn equal<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<bool, Error> {
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive; `self` and `other` share the
             // VM. `mrb_equal` may dispatch `==` and raise, which
             // `protect` catches into `Err`.
-            let eq = unsafe { sys::mrb_equal(mrb.as_ptr(), self.as_value().0, other.0) };
+            let eq = unsafe { sys::mrb_equal(mrb.as_ptr(), self.as_value().0, other.as_value().0) };
             eq.into_value(mrb)
         })
         .map(|v| v.to_bool())
@@ -590,11 +590,11 @@ pub trait ReprValue: private::ReprValue {
     /// `Hash` keys use. May run a user-defined `eql?`, so like `equal`
     /// it runs under protection: `Ok(bool)` or `Err` on a raise.
     #[inline]
-    fn eql(self, mrb: &Mrb, other: Value) -> Result<bool, Error> {
+    fn eql<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<bool, Error> {
         mrb.protect(|mrb| {
             // SAFETY: as `equal`; `mrb_eql` may dispatch `eql?` and
             // raise, caught by `protect`.
-            let eq = unsafe { sys::mrb_eql(mrb.as_ptr(), self.as_value().0, other.0) };
+            let eq = unsafe { sys::mrb_eql(mrb.as_ptr(), self.as_value().0, other.as_value().0) };
             eq.into_value(mrb)
         })
         .map(|v| v.to_bool())
@@ -609,7 +609,7 @@ pub trait ReprValue: private::ReprValue {
     /// when the dispatched comparison raises. Distinct from `equal` /
     /// `eql`, which test sameness rather than rank.
     #[inline]
-    fn cmp(self, mrb: &Mrb, other: Value) -> Result<Option<core::cmp::Ordering>, Error> {
+    fn cmp<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<Option<core::cmp::Ordering>, Error> {
         // `mrb_cmp` reserves -2 to flag two incomparable values.
         const INCOMPARABLE: i64 = -2;
         mrb.protect(|mrb| {
@@ -620,7 +620,7 @@ pub trait ReprValue: private::ReprValue {
             // `<=>` result through unnormalized otherwise, reserving -2
             // as the incomparable sentinel; the result re-boxes
             // losslessly through `from_int`.
-            let n = unsafe { sys::mrb_cmp(mrb.as_ptr(), self.as_value().0, other.0) };
+            let n = unsafe { sys::mrb_cmp(mrb.as_ptr(), self.as_value().0, other.as_value().0) };
             Value::from_int(mrb, n)
         })
         // SAFETY: the `Ok` value was boxed by `Value::from_int` just

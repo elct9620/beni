@@ -49,7 +49,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::gv_set::<&core::ffi::CStr, Value>;
     let _ = Mrb::gv_get::<&core::ffi::CStr, Value>;
     let _ = Mrb::arena_scope;
-    let _ = ArenaScope::keep;
+    let _ = ArenaScope::keep::<Value>;
     let _ = Mrb::str_new;
     let _ = Mrb::str_from_c_str;
     let _ = Mrb::str_buf_new;
@@ -326,6 +326,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::assoc_new::<Value, Value>;
     let _ = Mrb::block_given;
     let _ = Mrb::block_proc;
+    let _ = Mrb::check_arity::<core::ops::Range<usize>>;
     let _ = Mrb::mid;
     let _: fn(&Mrb, value::Opaque<RClass>) -> RClass = Mrb::get_inner;
     let _: for<'a> fn(&Mrb, &'a value::Opaque<RClass>) -> &'a RClass = Mrb::get_inner_ref;
@@ -398,7 +399,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RString::to_inum;
     let _ = Symbol::dump;
     let _ = Symbol::name_bytes;
-    let _ = <Value as ReprValue>::add;
+    let _ = <Value as ReprValue>::add::<Value>;
     let _ = Float::to_f64;
     let _ = Integer::to_i64;
     let _ = Integer::to_i8;
@@ -426,15 +427,15 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = beni::Fixnum::to_usize;
     let _ = <Value as ReprValue>::check_frozen;
     let _ = <Value as ReprValue>::class;
-    let _ = <Value as ReprValue>::cmp;
+    let _ = <Value as ReprValue>::cmp::<Value>;
     let _ = <RClass as Module>::const_defined_at::<&core::ffi::CStr>;
     let _ = <RClass as Module>::const_remove::<&core::ffi::CStr>;
     let _ = <RClass as Module>::const_set::<&core::ffi::CStr, Value>;
     let _ = <RClass as Module>::cvar_defined::<&core::ffi::CStr>;
     let _ = <RClass as Module>::cvar_set::<&core::ffi::CStr, Value>;
     let _ = <RObject as Object>::ivar_foreach::<fn(Symbol, Value) -> ForEach>;
-    let _ = <Value as ReprValue>::eql;
-    let _ = <Value as ReprValue>::equal;
+    let _ = <Value as ReprValue>::eql::<Value>;
+    let _ = <Value as ReprValue>::equal::<Value>;
     let _ = Float::to_integer;
     let _ = <Value as ReprValue>::freeze;
     let _ = <Value as sys::FromRawValue>::from_raw;
@@ -444,11 +445,11 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = <Value as ReprValue>::is_instance_of::<RClass>;
     let _ = <Value as ReprValue>::is_kind_of::<RClass>;
     let _ = <RObject as Object>::ivar_remove::<&core::ffi::CStr>;
-    let _ = <Value as ReprValue>::mul;
+    let _ = <Value as ReprValue>::mul::<Value>;
     let _ = <Value as ReprValue>::is_equal;
     let _ = <Value as ReprValue>::object_id;
     let _ = <RObject as Object>::singleton_class;
-    let _ = <Value as ReprValue>::sub;
+    let _ = <Value as ReprValue>::sub::<Value>;
     let _ = RArray::to_ary;
     let _ = <Value as ReprValue>::to_bool;
     let _ = <Value as ReprValue>::to_sym;
@@ -488,7 +489,7 @@ fn compiler_surface_is_reachable_from_outside() {
     let _ = Ccontext::new;
     let _ = Ccontext::filename;
     let _ = Ccontext::load_nstring::<Value>;
-    let _ = Ccontext::compile;
+    let _ = Ccontext::generate_code;
     let _ = Ccontext::warnings;
     let _ = Mrb::eval::<Value>;
 }

@@ -66,10 +66,10 @@ impl MethodDef {
 
 /// Return seam for registered methods — magnus's `ReturnValue`.
 /// Implemented for every `TryIntoValue` type and for
-/// `Result<TryIntoValue, Error>` (fallible bodies), the `Err` or a
-/// failed conversion raised to the Ruby caller, and with the `fiber`
-/// feature for `FiberYield`
-/// and its `Result`. Sealed: the set of return kinds is closed.
+/// `Result<TryIntoValue, E>` with `E: IntoError` (fallible bodies), the
+/// `Err` or a failed conversion raised to the Ruby caller, and with the
+/// `fiber` feature for `FiberYield` and its `Result`. Sealed: the set of
+/// return kinds is closed.
 ///
 /// ```compile_fail
 /// struct Custom;
@@ -105,7 +105,9 @@ impl<T> BlockReturn for T where T: private::BlockReturn {}
 
 /// Return seam for a code fetch hook — magnus's `InitReturn`: nothing,
 /// or a `Result` whose `Err` is raised in place of the instruction about
-/// to run. Sealed.
+/// to run. Sealed. The `Err` is an `Error` where magnus's is any
+/// `IntoError`: the hook runs without the interpreter handle an
+/// `IntoError` conversion takes.
 #[cfg(mrb_debug_hook)]
 pub trait InitReturn: private::InitReturn {}
 
@@ -113,7 +115,7 @@ pub trait InitReturn: private::InitReturn {}
 impl<T> InitReturn for T where T: private::InitReturn {}
 
 pub(crate) mod private {
-    use crate::{Error, Mrb, TryIntoValue, Value};
+    use crate::{error::IntoError, Error, Mrb, TryIntoValue, Value};
 
     /// The projection sealing `InitReturn` to this crate.
     #[cfg(mrb_debug_hook)]
@@ -151,13 +153,15 @@ pub(crate) mod private {
         fn into_return_value(self, mrb: &Mrb, bridge: Bridge) -> Result<Value, Error>;
     }
 
-    impl<T> ReturnValue for Result<T, Error>
+    impl<T, E> ReturnValue for Result<T, E>
     where
         T: TryIntoValue,
+        E: IntoError,
     {
         #[inline]
         fn into_return_value(self, mrb: &Mrb, _: Bridge) -> Result<Value, Error> {
-            self.and_then(|val| val.try_into_value(mrb))
+            self.map_err(|err| err.into_error(mrb))
+                .and_then(|val| val.try_into_value(mrb))
         }
     }
 

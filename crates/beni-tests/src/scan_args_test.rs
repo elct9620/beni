@@ -332,3 +332,43 @@ fn a_name_list_that_differs_from_its_part_panics() {
 
     assert_eq!(raise_of(&mrb, "mismatched").0, "RuntimeError");
 }
+
+#[test]
+fn check_arity_answers_mrubys_count_error_outside_its_bounds() {
+    let mrb = open_mrb();
+    assert!(mrb.check_arity(2, 2..=4).is_ok());
+    assert!(mrb.check_arity(7, 1..).is_ok());
+    let cases = [
+        (
+            1,
+            mrb.check_arity(1, 2..=4),
+            "wrong number of arguments (given 1, expected 2..4)",
+        ),
+        (
+            5,
+            mrb.check_arity(5, 2..5),
+            "wrong number of arguments (given 5, expected 2..4)",
+        ),
+        (
+            0,
+            mrb.check_arity(0, 1..),
+            "wrong number of arguments (given 0, expected 1+)",
+        ),
+        (
+            3,
+            mrb.check_arity(3, ..=2),
+            "wrong number of arguments (given 3, expected 0..2)",
+        ),
+        (
+            1,
+            mrb.check_arity(1, 0..1),
+            "wrong number of arguments (given 1, expected 0)",
+        ),
+    ];
+    let argument_error = mrb.exc_get(c"ArgumentError").unwrap();
+    for (given, result, message) in cases {
+        let err = result.expect_err("a count outside the bounds");
+        assert!(err.is_kind_of(&mrb, argument_error), "given {given}");
+        assert_eq!(err.message(&mrb), message);
+    }
+}

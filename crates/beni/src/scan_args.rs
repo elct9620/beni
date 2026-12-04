@@ -417,6 +417,42 @@ pub(crate) fn read_raw<'a>(mrb: &'a Mrb, keywords: bool) -> RawFrame<'a> {
 
 /// The `ArgumentError` mruby raises for `given` positionals against `min`
 /// and at most `max` of them.
+impl Mrb {
+    /// `Ok` when `len` lies within `bounds`, else an `Err` carrying the
+    /// `ArgumentError` mruby raises for a wrong argument count. Mirrors
+    /// magnus's `Ruby::check_arity`, for a method of arity `-1` or `-2`
+    /// that counts its own arguments.
+    ///
+    /// ```
+    /// # use beni::{Error, Mrb, Value};
+    /// fn between_two_and_four(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<usize, Error> {
+    ///     mrb.check_arity(args.len(), 2..=4)?;
+    ///     Ok(args.len())
+    /// }
+    /// ```
+    pub fn check_arity<T: core::ops::RangeBounds<usize>>(
+        &self,
+        len: usize,
+        bounds: T,
+    ) -> Result<(), Error> {
+        use core::ops::Bound;
+        if bounds.contains(&len) {
+            return Ok(());
+        }
+        let min = match bounds.start_bound() {
+            Bound::Included(&min) => min,
+            Bound::Excluded(&min) => min + 1,
+            Bound::Unbounded => 0,
+        };
+        let max = match bounds.end_bound() {
+            Bound::Included(&max) => Some(max),
+            Bound::Excluded(&max) => Some(max.saturating_sub(1)),
+            Bound::Unbounded => None,
+        };
+        Err(argnum_error(self, len, min, max))
+    }
+}
+
 pub(crate) fn argnum_error(mrb: &Mrb, given: usize, min: usize, max: Option<usize>) -> Error {
     Error::argnum(mrb, given, min as i32, max.map_or(-1, |max| max as i32))
 }

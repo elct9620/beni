@@ -60,7 +60,7 @@ fn bytecode_dumped_without_its_lines_has_no_place_and_no_locals() {
     let bytes = Ccontext::new(&mrb)
         .expect("allocating the compile context must succeed")
         .filename(c"debug_test.rb")
-        .compile(b"a = 1\nb = a + 1\n")
+        .generate_code(b"a = 1\nb = a + 1\n")
         .expect("the source compiles")
         .dump(&mrb, DumpOptions::default())
         .expect("a compiled proc dumps");

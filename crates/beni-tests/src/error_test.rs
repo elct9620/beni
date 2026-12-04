@@ -192,7 +192,7 @@ fn a_bytecode_load_error_keeps_its_exception_through_a_collection() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"collected.rb");
     let bytes = cxt
-        .compile(b"raise 'boom'")
+        .generate_code(b"raise 'boom'")
         .expect("the source must compile")
         .dump(&mrb, DumpOptions::default())
         .expect("a Proc compiled from source must dump");

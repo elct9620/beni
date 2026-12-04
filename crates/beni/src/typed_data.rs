@@ -322,6 +322,107 @@ impl<T: Clone + TypedData> Dup for T {
     }
 }
 
+/// A Ruby `hash` method from Rust's `Hash`. Mirrors magnus's
+/// `typed_data::Hash`, answering `i32` where magnus answers `i64`: mruby
+/// folds the code to 32 bits (`mrb_obj_hash_code`,
+/// `vendor/mruby/src/hash.c`), and an `i64` converts only in a 64-bit
+/// integer build. Register it beside `IsEql`:
+///
+/// ```
+/// # use beni::prelude::*;
+/// # use beni::{method, typed_data, Error, Mrb, RClass};
+/// # #[beni::wrap(class = "Point")]
+/// # #[derive(Hash, PartialEq, Eq)]
+/// # struct Point(i32);
+/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
+/// class.define_method(mrb, c"hash", method!(<Point as typed_data::Hash>::hash, 0))?;
+/// class.define_method(mrb, c"eql?", method!(<Point as typed_data::IsEql>::is_eql, 1))?;
+/// # Ok(())
+/// # }
+/// ```
+pub trait Hash {
+    /// The receiver's hash code.
+    fn hash(mrb: &Mrb, rb_self: &Self) -> i32;
+}
+
+impl<T: core::hash::Hash> Hash for T {
+    fn hash(_mrb: &Mrb, rb_self: &Self) -> i32 {
+        use core::hash::Hasher;
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        rb_self.hash(&mut hasher);
+        hasher.finish() as i32
+    }
+}
+
+/// A Ruby `eql?` method from Rust's `Eq`: `false` for an argument that
+/// is not a `T`. Mirrors magnus's `typed_data::IsEql`.
+pub trait IsEql {
+    /// Whether `other` is a `T` equal to the receiver.
+    fn is_eql(mrb: &Mrb, rb_self: &Self, other: Value) -> bool;
+}
+
+impl<T: Eq + TypedData> IsEql for T {
+    fn is_eql(mrb: &Mrb, rb_self: &Self, other: Value) -> bool {
+        <&T>::try_convert(other, mrb).is_ok_and(|other| rb_self == other)
+    }
+}
+
+/// A Ruby `<=>` method from Rust's `PartialOrd`: `nil` for an argument
+/// that is not a `T` or does not order against the receiver. Mirrors
+/// magnus's `typed_data::Cmp`, answering `i32` where magnus answers
+/// `i64`, which converts only in a 64-bit integer build.
+///
+/// ```
+/// # use beni::prelude::*;
+/// # use beni::{method, typed_data, Error, Mrb, RClass};
+/// # #[beni::wrap(class = "Point")]
+/// # #[derive(PartialEq, PartialOrd)]
+/// # struct Point(i32);
+/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
+/// class.define_method(mrb, c"<=>", method!(<Point as typed_data::Cmp>::cmp, 1))?;
+/// # Ok(())
+/// # }
+/// ```
+pub trait Cmp {
+    /// `-1`, `0`, or `1` as the receiver orders before, with, or after
+    /// `other`.
+    fn cmp(mrb: &Mrb, rb_self: &Self, other: Value) -> Option<i32>;
+}
+
+impl<T: PartialOrd + TypedData> Cmp for T {
+    fn cmp(mrb: &Mrb, rb_self: &Self, other: Value) -> Option<i32> {
+        <&T>::try_convert(other, mrb)
+            .ok()
+            .and_then(|other| rb_self.partial_cmp(other))
+            .map(|ordering| ordering as i32)
+    }
+}
+
+/// A Ruby `inspect` method from Rust's `Debug`. Mirrors magnus's
+/// `typed_data::Inspect`.
+///
+/// ```
+/// # use beni::prelude::*;
+/// # use beni::{method, typed_data, Error, Mrb, RClass};
+/// # #[beni::wrap(class = "Point")]
+/// # #[derive(Debug)]
+/// # struct Point(i32);
+/// # fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
+/// class.define_method(mrb, c"inspect", method!(<Point as typed_data::Inspect>::inspect, 0))?;
+/// # Ok(())
+/// # }
+/// ```
+pub trait Inspect {
+    /// The receiver's `Debug` rendering.
+    fn inspect(mrb: &Mrb, rb_self: &Self) -> String;
+}
+
+impl<T: core::fmt::Debug> Inspect for T {
+    fn inspect(_mrb: &Mrb, rb_self: &Self) -> String {
+        format!("{rb_self:?}")
+    }
+}
+
 fn typed<T: TypedData>(inner: RTypedData) -> Obj<T> {
     Obj {
         inner,

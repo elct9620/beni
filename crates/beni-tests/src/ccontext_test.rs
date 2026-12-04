@@ -172,7 +172,7 @@ fn compile_yields_a_program_that_has_not_run_yet() {
     cxt.filename(c"ccontext_test.rb");
 
     let program = cxt
-        .compile(b"$ran = true; 7")
+        .generate_code(b"$ran = true; 7")
         .expect("plain source must compile");
 
     let ran = mrb.intern(b"$ran").expect("the name interns");
@@ -198,7 +198,7 @@ fn compile_and_call_in_compiler(mrb: &Mrb, _self: Value) -> Value {
     Ccontext::new(mrb)
         .expect("allocating the compile context must succeed")
         .filename(c"top.rb")
-        .compile(b"TOP_LEVEL_COMPILED = 42\ndef top_level_compiled; TOP_LEVEL_COMPILED; end")
+        .generate_code(b"TOP_LEVEL_COMPILED = 42\ndef top_level_compiled; TOP_LEVEL_COMPILED; end")
         .expect("the source must compile")
         .call(mrb, ())
         .unwrap_or_else(|_| panic!("the program must run when called"))
@@ -234,7 +234,7 @@ fn compile_surfaces_a_parse_failure_the_way_a_load_does() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
-    let Err(err) = cxt.compile(b"def broken\n") else {
+    let Err(err) = cxt.generate_code(b"def broken\n") else {
         panic!("source that does not parse must surface as Err");
     };
 
@@ -253,7 +253,7 @@ fn compile_leaves_the_context_running_its_next_load() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
-    cxt.compile(b"1").expect("plain source must compile");
+    cxt.generate_code(b"1").expect("plain source must compile");
     let got = cxt
         .load_nstring(b"$after = 3")
         .expect("the next load must run rather than compile");
@@ -276,7 +276,8 @@ fn compile_records_the_warnings_it_produced() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
-    cxt.compile(b"a = 1\na = 2\n").expect("source must compile");
+    cxt.generate_code(b"a = 1\na = 2\n")
+        .expect("source must compile");
 
     assert!(
         cxt.warnings().iter().all(|w| !w.message().is_empty()),
@@ -295,7 +296,9 @@ fn a_compiled_program_starts_without_the_contexts_top_level_locals() {
     let seen_by_a_load = cxt
         .load_nstring(b"x")
         .expect("a load through the same context sees the local");
-    let program = cxt.compile(b"x").expect("the same source must compile");
+    let program = cxt
+        .generate_code(b"x")
+        .expect("the same source must compile");
     let seen_by_the_program = program
         .call::<_, beni::Value>(&mrb, ())
         .unwrap_or_else(|_| panic!("the program must run when called"));
@@ -356,7 +359,7 @@ fn a_filename_too_long_to_be_a_symbol_fails_each_load_with_argument_error() {
             "a load of source that does not parse",
             cxt.load_nstring::<beni::Value>(b"1 +").err(),
         ),
-        ("a compile", cxt.compile(b"1 + 1").err()),
+        ("a compile", cxt.generate_code(b"1 + 1").err()),
     ];
 
     for (what, err) in attempts {
@@ -459,7 +462,7 @@ fn compile_surfaces_a_raise_while_generating_as_err() {
     let cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
 
     let err = cxt
-        .compile(b"beni_never_interned_before(1)")
+        .generate_code(b"beni_never_interned_before(1)")
         .err()
         .expect("generating the program interns a name no slot is left for");
 

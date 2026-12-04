@@ -285,7 +285,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_ccontext_free` | fn | ✅ | ✅ | `Ccontext::drop` — carried by the `compiler` capability feature |
 | `mrb_ccontext_new` | fn | ✅ | ✅ | `Ccontext::new` — carried by the `compiler` capability feature |
 | `mrb_ccontext_partial_hook` | fn | ✅ | ❌ |  |
-| `mrb_generate_code` | fn | ✅ | ✅ | subsumed: `Ccontext::compile` — the codegen half alone, taking the parser `mrb_parse_nstring` produced (`mrb_generate_code`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`); the typed compile drives the parse and the codegen from source, so the parser the C form takes is what the Rust shape already carries, and beni hands a parser to no caller; carried by the `compiler` capability feature |
+| `mrb_generate_code` | fn | ✅ | ✅ | subsumed: `Ccontext::generate_code` — the codegen half alone, taking the parser `mrb_parse_nstring` produced (`mrb_generate_code`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`); the typed form drives the parse and the codegen from source, so the parser the C form takes is what the Rust shape already carries, and beni hands a parser to no caller; carried by the `compiler` capability feature |
 | `mrb_load_detect_file_cxt` | fn | ✅ | ❌ |  |
 | `mrb_load_exec` | fn | ✅ | ✅ | `Ccontext::load_nstring` — carried by the `compiler` capability feature |
 | `mrb_load_file` | fn | ✅ | ❌ |  |

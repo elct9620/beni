@@ -626,3 +626,63 @@ fn read_ledger(mrb: &Mrb, obj: Value) -> i32 {
     let n = obj.funcall(mrb, c"n", ()).expect("n reads the payload");
     i32::try_convert(n, mrb).expect("n is an Integer")
 }
+
+#[beni::wrap(class = "BeniVersion")]
+#[derive(Debug, Hash, PartialEq, Eq, PartialOrd)]
+struct Version(i32, i32);
+
+fn define_version(mrb: &Mrb) {
+    use beni::typed_data::{Cmp, Hash, Inspect, IsEql};
+    let class = define_marked(mrb, c"BeniVersion");
+    Version::mark_carriers(mrb).expect("marking the version's carrier must succeed");
+    class
+        .define_singleton_method(
+            mrb,
+            c"new",
+            beni::function!(|_mrb: &Mrb, a: i32, b: i32| Version(a, b), 2),
+        )
+        .expect("registering new must succeed");
+    for (name, def) in [
+        (c"hash", beni::method!(<Version as Hash>::hash, 0)),
+        (c"eql?", beni::method!(<Version as IsEql>::is_eql, 1)),
+        (c"<=>", beni::method!(<Version as Cmp>::cmp, 1)),
+        (c"inspect", beni::method!(<Version as Inspect>::inspect, 0)),
+    ] {
+        class
+            .define_method(mrb, name, def)
+            .expect("registering the helper must succeed");
+    }
+}
+
+#[test]
+fn the_helper_traits_key_a_hash_and_order_and_render_a_payload() {
+    let mrb = open_mrb();
+    define_version(&mrb);
+
+    let found: String = mrb
+        .eval("{ BeniVersion.new(1, 2) => 'found' }[BeniVersion.new(1, 2)]")
+        .expect("an equal payload keys the same entry");
+    assert_eq!(found, "found");
+    let missing: Value = mrb
+        .eval("{ BeniVersion.new(1, 2) => 'found' }[BeniVersion.new(2, 1)]")
+        .expect("a different payload misses");
+    assert!(missing.is_nil());
+    let eql: bool = mrb
+        .eval("BeniVersion.new(1, 2).eql?(:other)")
+        .expect("eql? answers for any argument");
+    assert!(!eql);
+
+    let ordered: Vec<i32> = mrb
+        .eval("[BeniVersion.new(1, 2) <=> BeniVersion.new(1, 3), BeniVersion.new(2, 0) <=> BeniVersion.new(1, 9), BeniVersion.new(1, 2) <=> BeniVersion.new(1, 2)]")
+        .expect("<=> orders two payloads");
+    assert_eq!(ordered, [-1, 1, 0]);
+    let unordered: Value = mrb
+        .eval("BeniVersion.new(1, 2) <=> 1")
+        .expect("<=> answers for any argument");
+    assert!(unordered.is_nil());
+
+    let inspected: String = mrb
+        .eval("BeniVersion.new(1, 2).inspect")
+        .expect("inspect renders the payload");
+    assert_eq!(inspected, "Version(1, 2)");
+}

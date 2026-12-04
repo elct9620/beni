@@ -281,3 +281,45 @@ fn a_carriers_iteration_visits_its_hidden_instance_variables() {
         [mrb.intern(b"held").expect("a short name interns")]
     );
 }
+
+static CONVERTED_DROPS: AtomicUsize = AtomicUsize::new(0);
+
+#[beni::wrap(class = "BeniConvertedHolder", name = "BeniConvertedProbe")]
+struct ConvertedProbe;
+impl Drop for ConvertedProbe {
+    fn drop(&mut self) {
+        CONVERTED_DROPS.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn a_guard_converted_into_a_value_leaves_it_held_by_the_arena() {
+    use beni::IntoValue;
+    let mrb = open_mrb();
+    let class = carrier::<ConvertedProbe>(&mrb, c"BeniConvertedHolder");
+
+    let root = {
+        let scope = mrb.arena_scope();
+        let obj = mrb.wrap_as(ConvertedProbe, class).as_value();
+        let root = BoxValue::new(&mrb, obj);
+        drop(scope);
+        root
+    };
+    let scope = mrb.arena_scope();
+    let value = root.into_value(&mrb);
+
+    mrb.gc_start();
+    assert_eq!(
+        CONVERTED_DROPS.load(Ordering::SeqCst),
+        0,
+        "the converted value must stay held after the guard releases its root"
+    );
+    assert!(value.is_kind_of(&mrb, class));
+    drop(scope);
+    mrb.gc_start();
+    assert_eq!(
+        CONVERTED_DROPS.load(Ordering::SeqCst),
+        1,
+        "the arena is the converted value's only hold"
+    );
+}

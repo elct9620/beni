@@ -120,7 +120,9 @@ impl<'mrb> Ccontext<'mrb> {
     }
 
     /// Compile `source` under this context without running it, yielding
-    /// the compiled program.
+    /// the compiled program — mruby's parse and `mrb_generate_code` in
+    /// one call, named for the codegen half as `load_nstring` is for
+    /// mruby's load.
     ///
     /// The failures are the ones a load answers, for the same reasons:
     /// source that does not parse comes back `Err(Error::Syntax)`
@@ -134,7 +136,7 @@ impl<'mrb> Ccontext<'mrb> {
     /// reach a program the context itself runs. The program is a value
     /// like any other, so carrying it past the arena scope that
     /// produced it needs a `BoxValue`.
-    pub fn compile(&self, source: &[u8]) -> Result<Proc, Error> {
+    pub fn generate_code(&self, source: &[u8]) -> Result<Proc, Error> {
         let parser = self.parse(source)?;
         let value = self.generate(parser)?;
         // SAFETY: under `no_exec` a successful `mrb_load_exec` answers

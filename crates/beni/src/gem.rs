@@ -14,6 +14,12 @@ use crate::{Error, Mrb};
 /// define their classes, modules, and methods against the live
 /// interpreter handle; Ruby-level rejections arrive as `Err` from
 /// the definition APIs and propagate out of `init` naturally.
+///
+/// It takes the place of magnus's `#[magnus::init]`, which exports the
+/// `Init_` function CRuby's `require` loads an extension through. mruby
+/// loads no extension at run time: `mrb_open` initializes the gems the
+/// build compiled in (`mrb_init_mrbgems`, `vendor/mruby/src/state.c`),
+/// so the embedder installs a Rust gem itself.
 pub trait Gem {
     /// Install this gem's Ruby surface. Invoked by the embedder via
     /// `Mrb::init_gem` during interpreter setup; an `Err` aborts the

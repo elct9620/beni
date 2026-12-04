@@ -103,5 +103,15 @@ impl<T: ReprValue> Drop for BoxValue<'_, T> {
     }
 }
 
+/// The guarded value, held in the converting frame's arena before the
+/// guard releases its root. Mirrors magnus's `IntoValue` for `BoxValue`,
+/// whose value the conservative stack scan keeps instead.
+impl<T: ReprValue> crate::IntoValue for BoxValue<'_, T> {
+    #[inline]
+    fn into_value(self, _: &Mrb) -> crate::Value {
+        self.mrb.hold(self.value.as_value())
+    }
+}
+
 #[cfg(mruby_lt_4_1)]
 mod slots;

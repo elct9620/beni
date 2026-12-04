@@ -173,3 +173,24 @@ fn a_range_nothing_initialized_is_no_range_handle() {
     let range = Range::from_value(set_up).expect("an initialized Range downcasts");
     assert_eq!(range.end::<i32>(&mrb).ok(), Some(2));
 }
+
+#[test]
+fn a_rust_range_converts_into_a_ruby_range() {
+    use beni::TryIntoValue;
+    let mrb = open_mrb();
+    let render = |value: beni::Value| value.inspect(&mrb);
+
+    assert_eq!(render((1..3).try_into_value(&mrb).unwrap()), "1...3");
+    assert_eq!(render((1..=3).try_into_value(&mrb).unwrap()), "1..3");
+    assert_eq!(render((1..).try_into_value(&mrb).unwrap()), "1..");
+    assert_eq!(render((..3).try_into_value(&mrb).unwrap()), "...3");
+    assert_eq!(render((..=3).try_into_value(&mrb).unwrap()), "..3");
+    assert_eq!(render((..).try_into_value(&mrb).unwrap()), "..");
+
+    let one = 1.into_value(&mrb);
+    let text = mrb.str_new(b"a").unwrap().as_value();
+    let err = (one..text)
+        .try_into_value(&mrb)
+        .expect_err("an Integer and a String do not compare");
+    assert_eq!(err.message(&mrb), "bad value for range");
+}

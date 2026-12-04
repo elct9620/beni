@@ -678,3 +678,29 @@ fn block_proc_reads_the_passed_block_or_raises_without_one() {
     assert!(err.is_kind_of(&mrb, argument_error));
     assert_eq!(err.message(&mrb), "no block given");
 }
+
+struct Refusal(&'static str);
+
+impl beni::error::IntoError for Refusal {
+    fn into_error(self, mrb: &Mrb) -> Error {
+        Error::new(mrb, mrb.exc_get(c"RuntimeError").unwrap(), self.0)
+    }
+}
+
+fn refuse(_mrb: &Mrb, _self: Value) -> Result<i32, Refusal> {
+    Err(Refusal("refused by its own error type"))
+}
+
+#[test]
+fn a_body_error_of_its_own_type_raises_through_into_error() {
+    let mrb = open_mrb();
+    let class = fresh_class(&mrb, c"BeniRefuser");
+    class
+        .define_method(&mrb, c"refuse", beni::method!(refuse, 0))
+        .expect("registering the method must succeed");
+
+    let err = mrb
+        .eval::<Value>("BeniRefuser.new.refuse")
+        .expect_err("the body's error raises");
+    assert_eq!(err.message(&mrb), "refused by its own error type");
+}

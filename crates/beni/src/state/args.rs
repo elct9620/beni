@@ -32,7 +32,7 @@ impl Mrb {
     /// Whether the current call was passed a block. A plain boolean
     /// question about the current call — `true` when a block was given,
     /// `false` otherwise. Total: it never raises. Mirrors magnus's
-    /// `Ruby::block_given_p`.
+    /// `Ruby::block_given`.
     #[inline]
     pub fn block_given(&self) -> bool {
         // SAFETY: `self` is alive by the `&self` borrow; the read is
@@ -44,6 +44,12 @@ impl Mrb {
     /// `ArgumentError` "no block given" mruby's required-block read
     /// raises when it was passed none. Mirrors magnus's
     /// `Ruby::block_proc`.
+    ///
+    /// A block is yielded to through this read and `Proc::call`, where
+    /// magnus offers `yield_value`, `yield_values`, and `yield_splat`:
+    /// those yield to CRuby's implicit current block, and mruby's yield
+    /// takes the block as an argument (`mrb_yield_argv`,
+    /// `vendor/mruby/src/vm.c`).
     #[inline]
     pub fn block_proc(&self) -> Result<crate::Proc, Error> {
         let mut block = sys::mrb_value::zeroed();

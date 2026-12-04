@@ -186,3 +186,53 @@ impl TryConvert for Range {
         Err(crate::try_convert::not_convertible(val, mrb, "Range"))
     }
 }
+
+/// A Rust range converts into a new `Range`, an open end as `nil`, through
+/// `Mrb::range_new`; bounds mruby cannot compare refuse with its
+/// `ArgumentError`. Mirrors magnus's `IntoValue` for the std ranges,
+/// which unwraps that refusal.
+macro_rules! range_into_value {
+    ($(($range:ty, $self_:ident => $begin:expr, $end:expr, $excl:expr)),+ $(,)?) => {$(
+        impl<T: crate::TryIntoValue> crate::TryIntoValue for $range {
+            #[inline]
+            fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+                let $self_ = self;
+                mrb.range_new($begin, $end, $excl).map(|range| range.0)
+            }
+        }
+
+        // SAFETY: the range holds only its bounds, native by `T`'s bound.
+        unsafe impl<T: crate::IntoValueFromNative> crate::IntoValueFromNative for $range {}
+    )+};
+}
+
+range_into_value!(
+    (core::ops::Range<T>, r => r.start, r.end, true),
+    (core::ops::RangeFrom<T>, r => r.start, (), false),
+    (core::ops::RangeTo<T>, r => (), r.end, true),
+    (core::ops::RangeToInclusive<T>, r => (), r.end, false),
+);
+
+impl<T: crate::TryIntoValue> crate::TryIntoValue for core::ops::RangeInclusive<T> {
+    #[inline]
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        let (begin, end) = self.into_inner();
+        mrb.range_new(begin, end, false).map(|range| range.0)
+    }
+}
+
+// SAFETY: the range holds only its bounds, native by `T`'s bound.
+unsafe impl<T: crate::IntoValueFromNative> crate::IntoValueFromNative
+    for core::ops::RangeInclusive<T>
+{
+}
+
+impl crate::TryIntoValue for core::ops::RangeFull {
+    #[inline]
+    fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
+        mrb.range_new((), (), false).map(|range| range.0)
+    }
+}
+
+// SAFETY: the range holds no value.
+unsafe impl crate::IntoValueFromNative for core::ops::RangeFull {}

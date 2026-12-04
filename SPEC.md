@@ -441,7 +441,8 @@ holds values no `isize` does. An `RBignum` answers its sign, `is_positive` and
 
 `IntoValue` converts a Rust value or typed handle into a `Value` and cannot
 fail. `TryIntoValue` refuses a value past the string length limit or the array
-length limit with an `Err` carrying `ArgumentError`. Each row names its trait;
+length limit, or a range whose bounds mruby cannot compare, with an `Err`
+carrying `ArgumentError`. Each row names its trait;
 the `IntoValue` rows marked "always" also raise nothing and run no Ruby:
 
 | Source | Result | Trait |
@@ -451,6 +452,7 @@ the `IntoValue` rows marked "always" also raise nothing and run no Ruby:
 | `()` | `nil` | `IntoValue`, always |
 | a typed handle on a Ruby value: every Type discrimination handle but `Qundef`, the `TryConvert`-only handles `NumericValue`, `Time`, `RFile`, and `Enumerator`, and `Obj<T>` | yields that same value | `IntoValue`, always |
 | `Id` | boxes into the symbol value it names | `IntoValue`, always |
+| `BoxValue<T>` | yields the rooted value, held in the arena before the root is released | `IntoValue` |
 | `T: TypedData` | a data carrier: a new instance of the class its type names for it, as `obj_wrap` does | `IntoValue`, for every type keeping the `TypedData` contract |
 | `Inline<T>` | the handle's own value, an inline struct | `IntoValue`, for every type keeping the `InlineStruct` contract |
 | a `T` the `InlineStruct` macros implement | a new instance of its type's class, as `Inline::new` does | `IntoValue`, for every type keeping the `InlineStruct` contract |
@@ -460,6 +462,7 @@ the `IntoValue` rows marked "always" also raise nothing and run no Ruby:
 | `Bytes`, with the `bytes` feature | a copy of the bytes in a new String | `TryIntoValue` |
 | `Option<T>` | `nil` for `None`, `T`'s conversion for `Some` | `TryIntoValue` |
 | a tuple of 1 to 12 elements | a new Array of each element's conversion | `TryIntoValue` |
+| a `core::ops` range | a new Range of its bounds' conversions, an open end as `nil` and `..` exclusive | `TryIntoValue` |
 | `Vec<T>` of a native type | a new Array of each element's conversion | `TryIntoValue` |
 | `HashMap<K, V>` / `BTreeMap<K, V>` of native types | a new Hash of each pair's conversion; a pair whose key raises while the Hash stores it is left out, as `magnus`'s conversion leaves it | `TryIntoValue` |
 
@@ -1550,12 +1553,14 @@ sealed `ReturnValue`:
 | Body returns | The Ruby caller receives |
 |---|---|
 | a `TryIntoValue` value | the converted value; a conversion `Err` raised |
-| a `Result` of a `TryIntoValue` value | the converted `Ok` value; an `Err`, or the `Ok` value's conversion `Err`, raised |
+| a `Result` of a `TryIntoValue` value and an `IntoError` error | the converted `Ok` value; the `Err` converted through `IntoError`, or the `Ok` value's conversion `Err`, raised |
 | a fiber yield, or a `Result` of one | the value the fiber's next resume passes, the fiber suspended until then; an `Err` raised |
 
 The set is sealed: a consumer adds no return kind and converts no return
 outside the registration, so a fiber yield takes effect only as the method's
-return.
+return. `IntoError` is open, mirroring `magnus`'s: a consumer's error type
+implements it to build its `Error` with the interpreter, and `Error` implements
+it as itself.
 
 ##### Call frame reads
 
@@ -1573,8 +1578,9 @@ Handing the slice over leaves the frame unchanged, so a scan read still finds th
 |---|---|---|
 | scan read | the frame projected into typed parts | `Result` |
 | single-argument read | the one required argument | `Result` |
+| arity check | whether a count lies within a range of counts, mirroring `magnus`'s `Ruby::check_arity` | `Result` |
 
-A call not fitting a read's shape surfaces as an `Err` carrying the exception raised for the mismatch. Mismatches are too few or too many positionals, a wrong argument type, or a missing required block. Nothing raises past the body, which decides how the failure leaves it. The single-argument read's shape is exactly one positional; the keyword hash stands in for it when the call passed keywords and no positional.
+A call not fitting a read's shape surfaces as an `Err` carrying the exception raised for the mismatch. Mismatches are too few or too many positionals, a wrong argument type, or a missing required block. Nothing raises past the body, which decides how the failure leaves it. The single-argument read's shape is exactly one positional; the keyword hash stands in for it when the call passed keywords and no positional. The arity check reads no frame: a count outside its range is the mismatch, carrying the `ArgumentError` mruby raises for a wrong argument count.
 
 A registered method also reads the name its call reached it by, so one function registered under several names tells them apart. The read is a total read on the `Mrb` handle answering an `Id`, and `magnus` offers no counterpart.
 
@@ -1729,6 +1735,19 @@ mruby's `dup` and `clone` of a data carrier copy the object without its payload,
 | `clone` | copies the receiver as mruby's `clone` does; answers the copy as `Obj<T>` |
 
 A method returning `dup`'s answer wraps it as a new instance. `clone` installs a clone of the payload into the copy, unless the copy's `initialize_copy` installed one of its own, which the copy keeps. It keeps the receiver's singleton class and frozen state and runs its `initialize_copy`. It takes no arguments, as mruby's own does not: an argument surfaces the `ArgumentError` mruby raises for a wrong argument count. A raising `initialize_copy` surfaces as an `Err`.
+
+##### Carrier comparisons
+
+A `TypedData` type gains a Ruby method from a Rust trait it implements through four helper traits, mirroring `magnus`'s, each registered as the method it defines:
+
+| Helper | From | Method answers |
+|---|---|---|
+| `typed_data::Hash` | `Hash` | the payload's hash code, an `i32` |
+| `typed_data::IsEql` | `Eq` | whether the argument is a `T` equal to the payload; `false` for any other value |
+| `typed_data::Cmp` | `PartialOrd` | `-1`, `0`, or `1`; `nil` for an argument that is not a `T` or does not order |
+| `typed_data::Inspect` | `Debug` | the payload's `Debug` rendering |
+
+The hash code and the ordering are `i32` because mruby folds a hash code to 32 bits and an `i64` converts only in a 64-bit integer build.
 
 ##### Typed data macros
 
