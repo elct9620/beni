@@ -530,11 +530,10 @@ unsafe fn line_at(
 }
 
 /// The file name of `pc` in `irep`, or nothing when it carries none.
-/// A name kept in the symbol table is lent, for mruby frees no symbol
-/// until the interpreter closes (`mrb_free_symtbl`); a short name packed
-/// into the symbol itself unpacks into `mrb->symbuf`, which the next name
-/// read overwrites, so it is copied out (`mrb_sym_name_len`,
-/// `vendor/mruby/src/symbol.c`).
+/// The name is copied out: a short name unpacks into `mrb->symbuf`,
+/// which the next name read overwrites, and from mruby 4.1 the symbol
+/// sweep frees a dynamic name while a borrow of it could still be held
+/// (`mrb_sym_name_len`, `mrb_symbol_gc`, `vendor/mruby/src/symbol.c`).
 ///
 /// # Safety
 ///
@@ -546,17 +545,9 @@ unsafe fn path_at<'a>(
 ) -> Option<Cow<'a, str>> {
     // SAFETY: forwarded from the caller.
     let name = unsafe { sys::mrb_debug_get_filename(mrb, irep, offset(irep, pc)) };
-    // SAFETY: `mrb` is live, and a name unpacked from the symbol itself
-    // is written into its scratch buffer.
-    if core::ptr::eq(name, unsafe { (*mrb).symbuf.as_ptr() }) {
-        // SAFETY: a NUL-terminated string, copied before any other name
-        // read can reuse the buffer.
-        return unsafe { sys::owned_str(name) }.map(Cow::Owned);
-    }
-    // SAFETY: a non-NULL name outside the scratch buffer is a
-    // NUL-terminated string the symbol table holds until the interpreter
-    // closes, which no borrow of a hook call or inspector outlives.
-    (!name.is_null()).then(|| unsafe { core::ffi::CStr::from_ptr(name) }.to_string_lossy())
+    // SAFETY: NULL or a NUL-terminated string, copied before any other
+    // name read or intern can reuse or free it.
+    unsafe { sys::owned_str(name) }.map(Cow::Owned)
 }
 
 /// The index of `pc` in `irep`'s instructions, the form mruby's debug

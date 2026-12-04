@@ -1,4 +1,4 @@
-use crate::support::open_mrb;
+use crate::support::{open_mrb, SWEEPING_INTERNS};
 use beni::prelude::*;
 use beni::{Ccontext, Error, FromValue, IntoValue, Mrb, Proc, RArray, RString, Value};
 
@@ -161,42 +161,45 @@ fn a_file_name_read_stays_as_read_after_the_next() {
 }
 
 /// The file name of the frame beneath this method's, read again after
-/// Ruby code interns enough symbols to grow the symbol table.
-fn caller_path_across_interning(mrb: &Mrb, _self: Value) -> Result<RArray, Error> {
+/// Ruby code interns enough fresh symbols to run the symbol sweep.
+fn caller_path_across_a_sweep(mrb: &Mrb, _self: Value) -> Result<RArray, Error> {
     let read = mrb.debug_inspector_open(|frames| {
-        let lent = frames.frame_path(1);
-        let borrowed = matches!(lent, Some(std::borrow::Cow::Borrowed(_)));
-        mrb.eval::<Value>("2000.times { |i| \"grown_#{i}\".to_sym }")?;
+        let read = frames.frame_path(1);
+        mrb.eval::<Value>(&format!(
+            "{SWEEPING_INTERNS}.times {{ |i| \"swept_#{{i}}\".to_sym }}"
+        ))?;
         let ary = mrb.ary_new();
-        ary.push(mrb, borrowed.into_value(mrb))?;
-        ary.push(mrb, lent.as_deref().unwrap_or("").into_value(mrb))?;
+        ary.push(mrb, read.as_deref().unwrap_or("").into_value(mrb))?;
         Ok::<_, Error>(ary)
     })?;
     Ok(RArray::from_value(read).expect("the closure answers an Array"))
 }
 
 #[test]
-fn a_file_name_in_the_symbol_table_is_lent_and_outlasts_later_interning() {
+fn a_file_name_read_outlasts_a_symbol_sweep() {
     let mrb = open_mrb();
     mrb.class_object()
         .define_method(
             &mrb,
-            c"caller_path_across_interning",
-            beni::method!(caller_path_across_interning, 0),
+            c"caller_path_across_a_sweep",
+            beni::method!(caller_path_across_a_sweep, 0),
         )
         .expect("registering the method succeeds");
+    // A name built at run time is a dynamic symbol the sweep may free,
+    // where a literal in read-only data never is.
+    let filename =
+        std::ffi::CString::new(String::from("swept_file.rb")).expect("the name holds no NUL");
 
-    let read = run(&mrb, "caller_path_across_interning\n").expect("the source runs");
+    let read = Ccontext::new(&mrb)
+        .expect("allocating the compile context must succeed")
+        .filename(&filename)
+        .load_nstring(b"caller_path_across_a_sweep\n")
+        .expect("the source runs");
 
     let read = RArray::from_value(read).expect("the method answers an Array");
     assert_eq!(
-        read.entry::<bool>(&mrb, 0).ok(),
-        Some(true),
-        "a name the symbol table keeps is lent, not copied"
-    );
-    assert_eq!(
-        read.entry::<String>(&mrb, 1).ok().as_deref(),
-        Some("inspector_test.rb")
+        read.entry::<String>(&mrb, 0).ok().as_deref(),
+        Some("swept_file.rb")
     );
 }
 

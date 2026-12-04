@@ -9,6 +9,16 @@ pub fn open_mrb() -> Mrb {
     Mrb::open().expect("Mrb::open failed — is an mruby archive linked?")
 }
 
+/// How many fresh dynamic symbols interning runs the interpreter's
+/// symbol sweep: one past mruby 4.1's `MRB_SYMBOL_MAX`.
+#[cfg(mruby_gte_4_1)]
+pub const SWEEPING_INTERNS: usize = beni_sys::MRB_SYMBOL_MAX as usize + 1;
+
+/// mruby 4.0 frees no symbol before the interpreter closes, so no
+/// number of interns sweeps one.
+#[cfg(not(mruby_gte_4_1))]
+pub const SWEEPING_INTERNS: usize = 0;
+
 /// Whether two handles name the same object — identity through the
 /// values they stand for, the comparison a consumer has for handles
 /// that carry no raw pointer of their own.
