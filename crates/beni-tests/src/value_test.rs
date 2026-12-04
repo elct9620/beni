@@ -6,7 +6,7 @@ use beni::{
     Symbol, Value,
 };
 
-/// Yielder method in the boundary-terminating shape kobako uses:
+/// Yielder method that ends a block at the boundary:
 /// read the captured (non-orphan) block, yield it, and on a real
 /// `break` report its carried value back as the method's result.
 fn report_break(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
