@@ -250,15 +250,23 @@ impl RArray {
     /// from the tail, and a `len` overshooting the tail removes only the
     /// run that exists. A frozen receiver, a `head` past the beginning,
     /// or a `head` and `len` that together pass the maximum array size
-    /// raise, surfaced here as `Err`. Returns the receiver. `head` and
+    /// raise, surfaced here as `Err`, as does a replacement failing to
+    /// convert through `TryIntoValue`. `head` and
     /// `len` saturate to the archive's `mrb_int` width, so an
     /// out-of-width value keeps mruby's range check raising rather than
     /// a truncated one hitting the wrong slot.
     #[inline]
-    pub fn splice(self, mrb: &Mrb, head: isize, len: usize, rpl: Value) -> Result<Value, Error> {
+    pub fn splice<T: TryIntoValue>(
+        self,
+        mrb: &Mrb,
+        head: isize,
+        len: usize,
+        rpl: T,
+    ) -> Result<(), Error> {
         let head = crate::value::narrow_index(head);
         let len = crate::value::narrow_len(len);
-        mrb.protect(|mrb| {
+        let rpl = rpl.try_into_value(mrb)?;
+        mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // is Array-tagged by the `from_value_unchecked` contract;
             // `rpl` shares the VM by the interpreter pairing and is
@@ -267,9 +275,7 @@ impl RArray {
             // `mrb_ary_splice` routes through `mrb_ary_modify` and
             // range-checks `head`/`len`, raising `FrozenError` or
             // `IndexError` — caught by `protect` into `Err`.
-            Value::from_raw_unchecked(unsafe {
-                sys::mrb_ary_splice(mrb.as_ptr(), self.0.as_raw(), head, len, rpl.as_raw())
-            })
+            unsafe { sys::mrb_ary_splice(mrb.as_ptr(), self.0.as_raw(), head, len, rpl.as_raw()) };
         })
     }
 

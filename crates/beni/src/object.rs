@@ -115,11 +115,13 @@ pub trait Object: ReprValue {
     }
 
     /// `mrb_iv_remove(mrb, self, sym)` — remove instance variable `name`
-    /// from `self`, returning `Some` of its former value, or `None` when
-    /// it is absent — distinct from a variable removed while holding
-    /// `nil`. Surfaces an `Err` only when `self` is frozen.
+    /// from `self`, returning `Some` of its former value through
+    /// `TryConvert`, as `ivar_get` reads one, or `None` when it is
+    /// absent — distinct from a variable removed while holding `nil`.
+    /// Surfaces an `Err` when `self` is frozen or the former value does
+    /// not convert.
     #[inline]
-    fn ivar_remove<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<Option<Value>, Error> {
+    fn ivar_remove<K: IntoId, U: TryConvert>(self, mrb: &Mrb, name: K) -> Result<Option<U>, Error> {
         let sym = ivar_key(mrb, self.as_value(), name)?.to_raw();
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -129,7 +131,10 @@ pub trait Object: ReprValue {
                 sys::mrb_iv_remove(mrb.as_ptr(), self.as_value().0, sym)
             })
         })
-        .map(|removed| Qundef::from_value(removed).is_none().then_some(removed))
+        .and_then(|removed| match Qundef::from_value(removed) {
+            Some(_) => Ok(None),
+            None => U::try_convert(removed, mrb).map(Some),
+        })
     }
 
     /// `mrb_iv_foreach(mrb, self, …)` — visit each instance variable set

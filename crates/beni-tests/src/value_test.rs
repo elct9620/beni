@@ -1093,11 +1093,8 @@ fn ivar_remove_yields_the_former_value_and_clears_presence() {
     // Removing a set variable hands back its former value and leaves
     // the variable undefined.
     let x = mrb.intern(b"@x").expect("the name interns");
-    let removed = obj.ivar_remove(&mrb, x).expect("removal does not raise");
-    assert_eq!(
-        removed.and_then(|v| i32::try_convert(v, &mrb).ok()),
-        Some(1)
-    );
+    let removed: Option<i32> = obj.ivar_remove(&mrb, x).expect("removal does not raise");
+    assert_eq!(removed, Some(1));
     assert!(!obj.ivar_defined(&mrb, x));
 }
 
@@ -1117,12 +1114,12 @@ fn ivar_remove_distinguishes_absent_from_a_removed_nil() {
     // held nil, which yields Some(nil).
     let y = mrb.intern(b"@y").expect("the name interns");
     assert!(obj
-        .ivar_remove(&mrb, y)
+        .ivar_remove::<_, Value>(&mrb, y)
         .expect("absent removal does not raise")
         .is_none());
 
     let x = mrb.intern(b"@x").expect("the name interns");
-    let removed = obj.ivar_remove(&mrb, x).expect("removal does not raise");
+    let removed: Option<Value> = obj.ivar_remove(&mrb, x).expect("removal does not raise");
     assert!(removed.is_some_and(Value::is_nil));
 }
 
@@ -1141,7 +1138,7 @@ fn ivar_remove_surfaces_a_frozen_holder_as_err() {
     let frozen = RObject::from_value(frozen).expect("the source answers a plain object");
     let x = mrb.intern(b"@x").expect("the name interns");
     assert!(matches!(
-        frozen.ivar_remove(&mrb, x),
+        frozen.ivar_remove::<_, Value>(&mrb, x),
         Err(Error::Exception(_))
     ));
 }
@@ -1596,8 +1593,10 @@ fn ivar_foreach_keeps_snapshot_values_alive_across_removal_and_gc() {
     obj.ivar_foreach(&mrb, |_, val| {
         if first {
             first = false;
-            obj.ivar_remove(&mrb, a).expect("removal does not raise");
-            obj.ivar_remove(&mrb, b).expect("removal does not raise");
+            obj.ivar_remove::<_, Value>(&mrb, a)
+                .expect("removal does not raise");
+            obj.ivar_remove::<_, Value>(&mrb, b)
+                .expect("removal does not raise");
             mrb.gc_start();
         }
         let s = RString::from_value(val).expect("the seeded values are strings");

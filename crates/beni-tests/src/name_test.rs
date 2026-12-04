@@ -50,7 +50,7 @@ fn an_instance_variable_name_no_ruby_program_can_write_is_refused_naming_it() {
     );
     assert!(holder.ivar_get::<_, Value>(&mrb, c"__secret__").is_err());
     assert!(!holder.ivar_defined(&mrb, c"__secret__"));
-    assert!(holder.ivar_remove(&mrb, c"__secret__").is_err());
+    assert!(holder.ivar_remove::<_, Value>(&mrb, c"__secret__").is_err());
     assert!(holder.ivar_set(&mrb, id(&mrb, "@1"), 1).is_err());
     assert!(holder.ivar_set(&mrb, id(&mrb, "@open"), 1).is_ok());
 }

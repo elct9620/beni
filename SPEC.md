@@ -1102,6 +1102,7 @@ Splice is Ruby's `ary[head, len] = rpl`: it removes the `len` elements starting 
 |---|---|
 | `head` past the end | grows the array with `nil` to reach it |
 | negative `head` | counts from the tail |
+| replacement | any `TryIntoValue` value; a conversion `Err` leaves the array unchanged |
 | array replacement | splices in its elements |
 | any other replacement value | inserted as the single element it is |
 | absent replacement | deletes without inserting |
@@ -1267,7 +1268,7 @@ A holder's named instance variables support these operations:
 | read | through `TryConvert` into a requested type; `nil` when unset | only its key's or its conversion's `Err` |
 | assign | any `TryIntoValue` value, in place | when the holder is frozen, or the value fails to convert |
 | presence test | whether it is set | never raises |
-| remove | yields the former value; distinguishes an absent variable from one removed while holding `nil` | only when the holder is frozen |
+| remove | the former value through `TryConvert`; `None` when absent, unlike a removed `nil` | when the holder is frozen, or the former value fails to convert |
 | iterate | every set instance variable whose name the holder admits | see below |
 
 The iteration hands each set variable's name as a typed symbol, and its value, to a closure that signals whether to continue or stop. Stopping ends the iteration before the remaining variables. It visits the variables and the values they held when the iteration began. A closure that assigns, removes, or adds the holder's instance variables changes the holder but never the visited set. The iteration dispatches no Ruby and surfaces no `Err`; for a holder that holds no instance variables, it visits nothing. A closure panic ends the iteration before the remaining variables and resurfaces on the Rust side, never crossing into mruby's frames.
@@ -1508,7 +1509,7 @@ A constant name may hold bytes that are not UTF-8, so the path read, the `Class`
 
 ##### Receiver conversion
 
-A typed registration is a method, mirroring `magnus`'s `method!`, or a function, mirroring its `function!`: a function ignores its receiver, for a module function or a singleton method. Every method registration, whatever its arity, hands the registered Rust function its receiver converted through `TryConvert`, mirroring `magnus`'s typed `self`. A function taking the receiver as a `Value` sees it unchanged. One taking a typed handle or a Rust value sees the receiver converted by that type's rule. A call failing more than one check raises the first failure in this order:
+A typed registration is a method, mirroring `magnus`'s `method!`, or a function, mirroring its `function!`. A function ignores its receiver, for a module function or a singleton method. Every method registration, whatever its arity, hands the registered Rust function its receiver converted through `TryConvert`, mirroring `magnus`'s typed `self`. A function taking the receiver as a `Value` sees it unchanged. One taking a typed handle or a Rust value sees the receiver converted by that type's rule. A call failing more than one check raises the first failure in this order:
 
 1. A fixed-arity registration's positional count.
 2. The receiver's conversion.
@@ -1553,7 +1554,7 @@ sealed `ReturnValue`:
 | Body returns | The Ruby caller receives |
 |---|---|
 | a `TryIntoValue` value | the converted value; a conversion `Err` raised |
-| a `Result` of a `TryIntoValue` value and an `IntoError` error | the converted `Ok` value; the `Err` converted through `IntoError`, or the `Ok` value's conversion `Err`, raised |
+| a `Result` of a `TryIntoValue` value and an `IntoError` error | the converted `Ok` value; the `Err` through `IntoError`, or a conversion `Err`, raised |
 | a fiber yield, or a `Result` of one | the value the fiber's next resume passes, the fiber suspended until then; an `Err` raised |
 
 The set is sealed: a consumer adds no return kind and converts no return
@@ -1564,7 +1565,7 @@ it as itself.
 
 ##### Call frame reads
 
-A registration of arity `-1` receives the call's arguments as a slice, and one of arity `-2` as a new array holding the same values, mirroring `magnus`'s `-1` and `-2`. The slice is the method's own copy, valid whatever the body re-enters.
+A registration of arity `-1` receives the call's arguments as a slice, mirroring `magnus`'s `-1`. One of arity `-2` receives a new array of the same values, mirroring its `-2`. The slice is the method's own copy, valid whatever the body re-enters.
 
 | Call passes | Slice holds |
 |---|---|
@@ -1738,16 +1739,16 @@ A method returning `dup`'s answer wraps it as a new instance. `clone` installs a
 
 ##### Carrier comparisons
 
-A `TypedData` type gains a Ruby method from a Rust trait it implements through four helper traits, mirroring `magnus`'s, each registered as the method it defines:
+Four helper traits, mirroring `magnus`'s, give a `TypedData` type a Ruby method from a Rust trait it implements. Each registers as the method it defines:
 
 | Helper | From | Method answers |
 |---|---|---|
 | `typed_data::Hash` | `Hash` | the payload's hash code, an `i32` |
 | `typed_data::IsEql` | `Eq` | whether the argument is a `T` equal to the payload; `false` for any other value |
-| `typed_data::Cmp` | `PartialOrd` | `-1`, `0`, or `1`; `nil` for an argument that is not a `T` or does not order |
+| `typed_data::Cmp` | `PartialOrd` | `-1`, `0`, or `1`; `nil` for a non-`T` or unordered argument |
 | `typed_data::Inspect` | `Debug` | the payload's `Debug` rendering |
 
-The hash code and the ordering are `i32` because mruby folds a hash code to 32 bits and an `i64` converts only in a 64-bit integer build.
+Both numbers are `i32`: mruby folds a hash code to 32 bits, and an `i64` converts only in a 64-bit integer build.
 
 ##### Typed data macros
 

@@ -412,11 +412,12 @@ fn splice_inserts_replaces_and_deletes_in_place() {
         "10"
     );
 
-    // The return value is the receiver itself.
-    let returned = ary
-        .splice(&mrb, 0, 0, mrb.ary_new().as_value())
-        .expect("a no-op splice succeeds");
-    assert_eq!(returned.to_string(&mrb), ary.as_value().to_string(&mrb));
+    // A Rust value converts as the replacement: a Vec splices in as an
+    // Array does.
+    ary.splice(&mrb, 1, 0, vec![7i32, 8])
+        .expect("a converted replacement splices in");
+    let got: Vec<i32> = Vec::try_convert(ary.as_value(), &mrb).expect("the array converts");
+    assert_eq!(got, [1, 7, 8, 10]);
 }
 
 #[test]

@@ -305,7 +305,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RArray::replace;
     let _ = RArray::resize;
     let _ = RArray::shift::<Value>;
-    let _ = RArray::splice;
+    let _ = RArray::splice::<Value>;
     let _ = RArray::store::<Value>;
     let _ = RArray::unshift::<Value>;
     let _ = DataType::<u8>::new;
@@ -444,7 +444,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Integer::to_r_string_radix;
     let _ = <Value as ReprValue>::is_instance_of::<RClass>;
     let _ = <Value as ReprValue>::is_kind_of::<RClass>;
-    let _ = <RObject as Object>::ivar_remove::<&core::ffi::CStr>;
+    let _ = <RObject as Object>::ivar_remove::<&core::ffi::CStr, Value>;
     let _ = <Value as ReprValue>::mul::<Value>;
     let _ = <Value as ReprValue>::is_equal;
     let _ = <Value as ReprValue>::object_id;

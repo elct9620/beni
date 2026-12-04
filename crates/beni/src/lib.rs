@@ -3,8 +3,8 @@
 //! This crate owns every Rust-level abstraction above the mruby C
 //! API: the `Mrb` / `Ccontext` RAII types, the `Value` / `RClass` /
 //! `RModule` / `RArray` / `RHash` handles, the `IntoValue` /
-//! `TryIntoValue` / `FromValue` / `TryConvert` conversion seam, and the `scan_args` reads of a
-//! call's arguments. The sibling `beni-sys` crate keeps only the
+//! `TryIntoValue` / `FromValue` / `TryConvert` conversion seam, and the
+//! `scan_args` reads of a call's arguments. The sibling `beni-sys` crate keeps only the
 //! bindgen-generated `extern "C"` declarations and the layout-safe C
 //! shims — the same split magnus + rb-sys apply at the CRuby boundary.
 //!
@@ -14,7 +14,8 @@
 //! L2  trait seams      convert        (IntoValue / TryIntoValue / FromValue)
 //!                      try_convert    (TryConvert, the argument crossing)
 //!                      scan_args      (magnus-shaped frame reads)
-//!                      method         (method! bridges + MethodN crossing)
+//!                      method         (method! / function! bridges +
+//!                                      MethodN / FunctionN crossing)
 //!                      gem            (Gem trait + Mrb::init_gem)
 //!                      debug          (DebugInspector; code fetch hook
 //!                                      + TraceArg where the archive
@@ -49,6 +50,17 @@
 //!
 //! L0  raw FFI          sys          (beni-sys::* + protect / catch_unwind)
 //! ```
+//!
+//! ## The interpreter handle
+//!
+//! Every operation takes the interpreter as `&Mrb`, its first argument,
+//! where magnus reaches CRuby's one VM through `Ruby::get`: a process
+//! opens any number of mruby interpreters (`mrb_open`,
+//! `vendor/mruby/src/state.c`), so none is the one a call means. A
+//! handle is a value of the interpreter that made it and goes back only
+//! to that one. `Error::new` builds its exception at once, in the
+//! interpreter it is given, where magnus's holds the class and message
+//! until the error is raised in the one VM.
 //!
 //! ## Cargo features
 //!
