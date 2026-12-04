@@ -2471,17 +2471,17 @@ measures complete.
 ##### Measured Release
 
 The measure is taken against one mruby release, the one whose headers are
-staged. A classification holds on every supported release unless it names the
-release range it holds on, a version requirement such as `>= 4.1` or `< 4.1`.
+staged, and reads every supported release's headers beside it. A symbol
+declared on some supported releases only is shown with them, in a label such as
+`4.1 only`. A classification holds on every release declaring its symbol; one
+true on some of them only names its release range, a version requirement such
+as `>= 4.1` or `< 4.1`.
 
-| Classification | Against the measured release |
+| On the measured release | The report |
 |---|---|
-| naming no release range | applies |
-| naming a range holding the measured release | applies, its range shown with its reason |
-| naming a range not holding the measured release | does not apply; listed apart with its range |
-
-A classification names a range when its symbol is declared, or the
-classification is true, only on the releases that range holds.
+| symbol declared, classification holding | applies it, labelled with its releases where they are fewer than its symbol's |
+| symbol declared, classification not holding | lists it apart, with its releases |
+| symbol not declared | lists it apart, with its releases, classified or owed |
 
 ## Error scenarios
 

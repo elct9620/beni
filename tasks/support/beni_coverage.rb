@@ -5,6 +5,7 @@ require "fileutils"
 
 require_relative "beni_coverage/surface"
 require_relative "beni_coverage/aliases"
+require_relative "beni_coverage/releases"
 require_relative "beni_coverage/release_range"
 require_relative "beni_coverage/coverage"
 require_relative "beni_coverage/frequency"
@@ -42,9 +43,11 @@ require_relative "beni_coverage/report"
 # The manifest also records why a symbol leaves the measure entirely —
 # declined for want of a typed shape, or gated behind a build flag this
 # ABI lacks — so what remains unrecorded is API still owed and nothing
-# else. A classification may name the mruby releases it holds on
-# (+ReleaseRange+); measured against the staged release, one naming
-# others is set apart rather than applied. Beside all of that it records the symbols admitted from a
+# else. Every supported release's headers are read beside the staged
+# one (+Releases+), so a symbol declared on some releases only, and a
+# classification naming the releases it holds on (+ReleaseRange+), is
+# marked with them; one not holding on the staged release is set apart
+# rather than applied. Beside all of that it records the symbols admitted from a
 # library-internal header: never embedder API, so never in the ratio,
 # and each named with the typed item it was admitted for.
 #
@@ -91,24 +94,20 @@ module BeniCoverage
     Frequency.signal(ROOT)
   end
 
-  # The hand-authored typed tier, keyed by C symbol.
+  # The hand-authored typed tier's Notes, keyed by C symbol, whatever
+  # releases each holds on.
   def typed_notes
-    measured_manifest.first["typed"] || {}
-  end
-
-  # The manifest as it stands on the staged release, beside the entries
-  # classified for other releases.
-  def measured_manifest
-    ReleaseRange.split(load_manifest, mruby_version, Coverage::SECTIONS)
+    (load_manifest["typed"] || {}).transform_values { |entry| entry.is_a?(Hash) ? entry["note"] : entry }
   end
 
   # What the measure knows about every scanned symbol, joining the
   # authored sections as they stand on the staged release to the two
   # tiers nobody writes down.
   def coverage_of(surface, sys)
-    manifest, others = measured_manifest
-    inventory = surface.map(&:name)
-    Coverage.new(manifest:, sys:, equivalents: equivalents(manifest["typed"] || {}, inventory), inventory:, others:)
+    releases = Releases.scan(staged: mruby_version, staged_names: surface.map(&:name))
+    manifest, others = ReleaseRange.split(load_manifest, releases, Coverage::SECTIONS)
+    equivalents = equivalents(manifest["typed"] || {}, releases.names)
+    Coverage.new(manifest:, sys:, equivalents:, releases:, others:)
   end
 
   # Symbols an alias covers on a recorded partner's behalf — the tier no

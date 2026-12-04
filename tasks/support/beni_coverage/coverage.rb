@@ -19,16 +19,18 @@ module BeniCoverage
     # rejects the manifest.
     attr_reader :unknown, :conflicting, :unexplained
 
-    # Entries classified only for other mruby releases, set apart from
-    # this measure.
-    attr_reader :others
+    # The supported releases the measure reads, and what it keeps beside
+    # the staged one: entries set apart, and symbols only other releases
+    # declare.
+    attr_reader :releases, :others
 
-    def initialize(manifest:, sys:, equivalents:, inventory:, others:)
+    def initialize(manifest:, sys:, equivalents:, releases:, others:)
       @sections = SECTIONS.to_h { |name| [name, manifest[name] || {}] }
-      @others = others
+      @releases = releases
+      @others = others + undeclared_here(others)
       @sys = sys
       @equivalents = equivalents
-      @unknown = @sections.values.flat_map(&:keys).uniq - inventory
+      @unknown = @sections.values.flat_map(&:keys).uniq - releases.names.to_a
       @conflicting = doubly_claimed
       @unexplained = reasonless
     end
@@ -58,7 +60,20 @@ module BeniCoverage
       section ? reason(section, @sections.fetch(section)[name]) : ""
     end
 
+    # The label a staged symbol carries for the releases declaring it,
+    # nil when every supported release does.
+    def release_label(name)
+      @releases.label(@releases.declared_on(name))
+    end
+
     private
+
+    # Symbols only other releases declare, unclassified there too.
+    def undeclared_here(others)
+      (@releases.elsewhere - others.map(&:name)).map do |name|
+        ReleaseRange::Other.new(name:, section: nil, releases: release_label(name), note: nil)
+      end
+    end
 
     # A symbol taken out of the measure with nothing said about why. The
     # ratio moves on these, so an unreviewable one cannot be allowed to

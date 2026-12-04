@@ -19,6 +19,9 @@
 #                           generated bindings.rs when an archive is
 #                           staged (run after `rake beni:build` for the
 #                           exact sys surface), otherwise infers it.
+#                           Downloads every other supported mruby
+#                           release into tmp/ to mark what only some
+#                           releases declare.
 #   $ rake api:priority       — print the top 20 not-yet-typed embedder
 #   $ rake "api:priority[50]"   symbols in the order downstream calls
 #                             them, the worklist for what to graduate

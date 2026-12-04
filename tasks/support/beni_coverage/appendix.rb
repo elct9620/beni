@@ -69,19 +69,22 @@ module BeniCoverage
     def others_block
       return nil if @coverage.others.empty?
 
-      rows = @coverage.others.sort_by(&:name).map do |other|
-        "| `#{other.name}` | mruby #{other.range} | #{other.section} | #{other.note.to_s.strip} |"
-      end
+      rows = @coverage.others.sort_by(&:name).map { |other| other_row(other) }
       <<~MD.chomp
         ## Other mruby releases
 
-        Classified only for releases other than the one measured, so neither
-        counted nor unknown here.
+        Symbols only other supported releases declare, and classifications
+        holding only there — neither counted nor unknown on the release
+        measured.
 
-        | Symbol | Holds on | Section | Note |
-        |--------|----------|---------|------|
+        | Symbol | Releases | Status | Note |
+        |--------|----------|--------|------|
         #{rows.join("\n")}
       MD
+    end
+
+    def other_row(other)
+      "| `#{other.name}` | #{other.releases} | #{other.section || "owed"} | #{other.note.to_s.strip} |"
     end
 
     def unknown_block

@@ -42,11 +42,11 @@
 #                 leads with the gating flag.
 #
 # An entry in those four sections holds on every supported mruby
-# release. One whose symbol is declared, or whose classification is
-# true, on some releases only is a mapping instead: its range under
-# `mruby` (a RubyGems requirement such as ">= 4.1") and its Note under
-# `note`. Measured against a release outside its range, it is listed
-# apart rather than applied.
+# release declaring its symbol; which releases declare it is read from
+# their headers, not recorded. A classification true on some of them
+# only is a mapping instead: its range under `mruby` (a RubyGems
+# requirement such as ">= 4.1") and its Note under `note`. An entry not
+# holding on the release measured is listed apart rather than applied.
 #
 # Two further sections are not keyed by C symbol:
 #
@@ -546,12 +546,8 @@ subsumed:
   mrb_check_string_type: "`FromValue` -> `RString` — the nil-returning String tag check (`vendor/mruby/src/object.c:775-779`), see `mrb_check_array_type`"
   mrb_check_type: "the `FromValue` downcasts — the raising assertion over a raw `enum mrb_vtype` (`vendor/mruby/src/object.c:485-490`); every tag a typed caller can name has a downcast whose `None` it raises from, so the assertion tests nothing the typed surface cannot"
 declined:
-  mrb_debug_info_alloc:
-    mruby: "< 4.1"
-    note: "the compiler's line-table writer (`mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table"
-  mrb_debug_info_append_file:
-    mruby: "< 4.1"
-    note: "the compiler's line-table writer — see `mrb_debug_info_alloc`"
+  mrb_debug_info_alloc: "the compiler's line-table writer (`mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table"
+  mrb_debug_info_append_file: "the compiler's line-table writer — see `mrb_debug_info_alloc`"
   mrb_debug_info_free: "releases an irep's line table, which the irep's own release does (`vendor/mruby/src/state.c`); an embedder only reads the table"
   mrb_define_const_id: "binds a constant without running the receiver's `const_added` hook (`vendor/mruby/src/variable.c:1507` sets the ivar directly) — the one way it differs from `mrb_const_set`, whose `Module::const_set` is the binding magnus offers; CRuby's `rb_define_const` itself goes through `rb_const_set`"
   mrb_define_const: "the C-string-keyed form of `mrb_define_const_id` — see it"
