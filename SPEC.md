@@ -82,7 +82,7 @@ Consumers install the task library in their Rakefile:
 require "beni/tasks"
 
 Beni::Tasks.new do
-  version "4.1.0"
+  version "4.0.0"
   build_config "build_config/mruby.rb"
 
   target :host
@@ -104,7 +104,7 @@ Relative `vendor_dir` and `build_config` paths resolve against the Rakefile's wo
 | Setting | Declared as | Default |
 |---|---|---|
 | `vendor_dir` | `vendor_dir <path>` — where toolchains unpack and mruby builds | `vendor/` under the Rakefile's working directory |
-| `version` | `version <string>` — the mruby release version to download | `"4.1.0"` |
+| `version` | `version <string>` — the mruby release version to download | `"4.0.0"` |
 | `build_config` | `build_config <path>` — mruby build-config file path | undeclared — mruby's untouched upstream default config |
 | targets | target declaration, optionally with a block of toolchain references | `host` when no target declaration appears |
 | toolchains | toolchain reference inside a target block; toolchain definition at the top level | selection is reference-driven, `prism` excepted; every toolchain other than `mruby` defaults to its built-in pair |

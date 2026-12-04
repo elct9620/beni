@@ -24,8 +24,8 @@ module Beni
       assert_equal Vendor::MRUBY_SOURCE_PARTS.sort, Vendor::MRUBY_SOURCE_PAIRS.keys.sort
     end
 
-    def test_the_default_mruby_version_has_the_prism_pair_its_compiler_needs
-      pair = Vendor.source_part_pair("prism", Vendor.built_in_version("mruby"))
+    def test_mruby_4_1_0_has_the_prism_pair_its_compiler_needs
+      pair = Vendor.source_part_pair("prism", "4.1.0")
 
       assert_equal "c0e37816e97e23e92524a4070e1b99a4025bc63f", pair.fetch(:version)
     end

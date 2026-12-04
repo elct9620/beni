@@ -16,8 +16,8 @@ module Beni
     # repo and kobako.
     BUILT_IN_PAIRS = {
       "mruby" => {
-        version: "4.1.0",
-        sha256: "4785adffb6d77ef14d3a4ae443e91304e751c1d4bb02d84ee5ff134635fac6e2"
+        version: "4.0.0",
+        sha256: "e2ea271dbed14e9f2b33df773ae447b747dbc242ce2675022c0a57efea85a7b4"
       },
       "wasi-sdk" => {
         version: "33.0",

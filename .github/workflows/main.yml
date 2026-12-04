@@ -81,7 +81,7 @@ jobs:
           - 4.1.0
         include:
           - os: ubuntu-latest
-            mruby: 4.1.0
+            mruby: 4.0.0
             static_checks: true
     env:
       BENI_MRUBY_VERSION: ${{ matrix.mruby }}
@@ -136,9 +136,9 @@ jobs:
       fail-fast: false
       matrix:
         mruby:
-          - version: 4.1.0
-            default: true
           - version: 4.0.0
+            default: true
+          - version: 4.1.0
         cell:
           # Zero configuration: mruby's toolchain detection is the
           # platform-sensitive part.

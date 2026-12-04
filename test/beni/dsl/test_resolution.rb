@@ -7,9 +7,7 @@ require_relative "configuring"
 module Beni
   module DSL
     # Reference-driven toolchain selection and version pairing — the
-    # Configuration the task-definition phase consumes. The default mruby
-    # version's source needs prism, so its pair joins every default
-    # selection.
+    # Configuration the task-definition phase consumes.
     class TestResolution < Minitest::Test
       include Configuring
 
@@ -19,7 +17,7 @@ module Beni
         mruby = configuration.toolchains.fetch(0)
 
         assert_equal %w[host], configuration.targets
-        assert_equal %w[mruby prism], configuration.toolchains.map(&:name)
+        assert_equal %w[mruby], configuration.toolchains.map(&:name)
         assert_equal pair.fetch(:version), mruby.version
         assert_equal pair.fetch(:sha256), mruby.sha256
       end
@@ -29,7 +27,7 @@ module Beni
           target(:wasi) { toolchain "wasi-sdk" }
         end
 
-        assert_equal %w[mruby prism wasi-sdk], configuration.toolchains.map(&:name).sort
+        assert_equal %w[mruby wasi-sdk], configuration.toolchains.map(&:name).sort
       end
 
       def test_wasi_sdk_selection_defaults_to_the_built_in_pair_of_the_build_platform
@@ -58,7 +56,7 @@ module Beni
           end
         end
 
-        assert_equal %w[mruby prism], configuration.toolchains.map(&:name)
+        assert_equal %w[mruby], configuration.toolchains.map(&:name)
       end
 
       def test_referencing_mruby_is_legal_redundancy
@@ -66,7 +64,7 @@ module Beni
           target(:host) { toolchain "mruby" }
         end
 
-        assert_equal %w[mruby prism], configuration.toolchains.map(&:name)
+        assert_equal %w[mruby], configuration.toolchains.map(&:name)
       end
 
       def test_a_repeated_reference_is_idempotent
@@ -105,7 +103,7 @@ module Beni
         end
         selected = configuration.toolchains.find { |toolchain| toolchain.name == "wasi-sdk" }
 
-        assert_equal %w[mruby prism wasi-sdk], configuration.toolchains.map(&:name).sort
+        assert_equal %w[mruby wasi-sdk], configuration.toolchains.map(&:name).sort
         assert_equal "30.0", selected.version
       end
 
