@@ -338,16 +338,30 @@ impl RString {
 
     /// A frozen string holding `s`'s bytes, mirroring magnus's
     /// `RString::new_frozen`: `s` itself when it is already frozen,
-    /// otherwise a frozen copy that leaves `s` unfrozen.
+    /// otherwise a frozen copy that leaves `s` unfrozen. mruby 4.1 names
+    /// this `mrb_str_dup_frozen`; before it, the same two steps run here.
     pub fn new_frozen(mrb: &Mrb, s: RString) -> RString {
-        // SAFETY: `s` is String-tagged by the newtype contract, so its
-        // object header carries the frozen flag the shim reads.
-        if unsafe { sys::mrb_rstring_frozen_func(s.0.as_raw()) } {
-            return s;
+        #[cfg(mruby_lt_4_1)]
+        {
+            // SAFETY: `s` is String-tagged by the newtype contract, so its
+            // object header carries the frozen flag the shim reads.
+            if unsafe { sys::mrb_rstring_frozen_func(s.0.as_raw()) } {
+                return s;
+            }
+            let copy = s.dup(mrb);
+            copy.freeze(mrb);
+            copy
         }
-        let copy = s.dup(mrb);
-        copy.freeze(mrb);
-        copy
+        // SAFETY: `s` is String-tagged by the newtype contract;
+        // `mrb_str_dup_frozen` answers `s` or a fresh String-tagged copy,
+        // so the unchecked wrap is sound.
+        #[cfg(not(mruby_lt_4_1))]
+        unsafe {
+            RString::from_value_unchecked(Value::from_raw_unchecked(sys::mrb_str_dup_frozen(
+                mrb.as_ptr(),
+                s.0.as_raw(),
+            )))
+        }
     }
 
     /// `mrb_str_plus(mrb, self, other)` — concatenate into a fresh String
