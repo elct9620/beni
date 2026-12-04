@@ -94,6 +94,56 @@ fn gc_triggers_keep_a_reachable_value_valid() {
     assert_eq!(kept.owned_bytes(), b"survivor");
 }
 
+/// Counts the probes the collector reclaimed, apart from every other
+/// test's counter.
+#[cfg(mruby_gte_4_1)]
+static STEPPED_DROPS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(mruby_gte_4_1)]
+#[beni::wrap(class = "BeniSteppedHolder", name = "BeniSteppedProbe")]
+struct SteppedProbe;
+
+#[cfg(mruby_gte_4_1)]
+impl Drop for SteppedProbe {
+    fn drop(&mut self) {
+        STEPPED_DROPS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// With the task scheduler driving collection, allocation no longer
+/// steps the collector, so the steps asked for here are the only ones
+/// taken — and enough of them still reclaim garbage.
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn incremental_steps_collect_while_the_scheduler_drives_collection() {
+    use beni::TypedData;
+
+    let mrb = open_mrb();
+    let class = mrb
+        .define_class(c"BeniSteppedHolder", mrb.class_object())
+        .expect("defining the carrier class must succeed");
+    SteppedProbe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    // SAFETY: `mrb` is alive, and a fresh interpreter's collector is
+    // neither disabled nor iterating, the two states in which the switch
+    // raises.
+    unsafe { beni::sys::mrb_gc_scheduler_driven(mrb.as_ptr(), true) };
+    {
+        let _scope = mrb.arena_scope();
+        for _ in 0..64 {
+            let _ = mrb.wrap_as(SteppedProbe, class);
+        }
+    }
+
+    for _ in 0..1000 {
+        mrb.incremental_gc();
+    }
+
+    assert!(
+        STEPPED_DROPS.load(std::sync::atomic::Ordering::SeqCst) > 0,
+        "the requested steps must complete a cycle that frees the garbage"
+    );
+}
+
 /// A buffer generous enough to carve several heap pages from; the
 /// page struct is private to mruby's gc.c, so the size is chosen to
 /// clear it rather than computed from it.

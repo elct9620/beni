@@ -280,10 +280,22 @@ impl Mrb {
     /// Advance the incremental collector by a single step. Total: it
     /// returns nothing, never raises, and is safe whenever the VM is
     /// alive — a disabled or mid-collection collector ignores the request.
+    ///
+    /// The step is taken whoever drives collection. From mruby 4.1 a
+    /// collector handed to the task scheduler no longer steps from the
+    /// allocation path, and `mrb_incremental_gc`, that path's entry,
+    /// then does nothing; `mrb_gc_step` takes the same step regardless.
     pub fn incremental_gc(&self) {
-        // SAFETY: `self.state` is alive by the `&self` borrow;
-        // `mrb_incremental_gc` only advances collection on it.
-        unsafe { sys::mrb_incremental_gc(self.as_ptr()) };
+        // SAFETY: `self.state` is alive by the `&self` borrow; either
+        // call only advances collection on it.
+        #[cfg(mruby_lt_4_1)]
+        unsafe {
+            sys::mrb_incremental_gc(self.as_ptr())
+        };
+        #[cfg(not(mruby_lt_4_1))]
+        unsafe {
+            sys::mrb_gc_step(self.as_ptr())
+        };
     }
 
     /// Hand the collector `buf` to carve into heap pages, so objects can
