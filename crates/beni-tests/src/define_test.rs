@@ -620,3 +620,48 @@ fn a_global_assigns_from_a_rust_value_and_reads_as_the_type_named() {
         None
     );
 }
+
+/// A virtual global's setter refusing every value, as mruby-regexp's `$~`
+/// refuses anything but a `MatchData`.
+#[cfg(mruby_gte_4_1)]
+unsafe extern "C" fn refuse_set(mrb: *mut beni::sys::mrb_state, _val: beni::sys::mrb_value) {
+    // SAFETY: mruby calls the setter with its live state; `TypeError` is a
+    // core class, and the raise leaves this frame, which holds nothing to
+    // drop.
+    unsafe {
+        let class = beni::sys::mrb_class_get(mrb, c"TypeError".as_ptr());
+        beni::sys::mrb_raise(mrb, class, c"refused".as_ptr());
+    }
+}
+
+#[cfg(mruby_gte_4_1)]
+unsafe extern "C" fn nil_get(_mrb: *mut beni::sys::mrb_state) -> beni::sys::mrb_value {
+    beni::sys::AsRawValue::as_raw(beni::value::qnil().as_value())
+}
+
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn gv_set_surfaces_a_virtual_setters_raise_as_err() {
+    let mrb = open_mrb();
+    let id = mrb.intern(b"$beni_refusing").expect("a short name interns");
+    // SAFETY: `mrb` is alive; both callbacks keep the virtual-global ABI.
+    unsafe {
+        beni::sys::mrb_gv_define_virtual(
+            mrb.as_ptr(),
+            beni::sys::AsRawId::as_raw(id),
+            Some(nil_get),
+            Some(refuse_set),
+        )
+    };
+
+    let err = mrb
+        .gv_set(c"$beni_refusing", 1)
+        .expect_err("the setter raises");
+
+    let type_error = mrb.exc_get(c"TypeError").expect("a core exception class");
+    assert!(
+        err.is_kind_of(&mrb, type_error),
+        "got {}",
+        err.message(&mrb)
+    );
+}

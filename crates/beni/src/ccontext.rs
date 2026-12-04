@@ -133,7 +133,7 @@ impl<'mrb> Ccontext<'mrb> {
     /// produced it needs a `BoxValue`.
     pub fn compile(&self, source: &[u8]) -> Result<Proc, Error> {
         let parser = self.parse(source)?;
-        let value = self.mrb.outcome(self.generate(parser))?;
+        let value = self.generate(parser)?;
         // SAFETY: under `no_exec` a successful `mrb_load_exec` answers
         // `mrb_obj_value(proc)` for the Proc it generated
         // (`mrb_load_exec`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`), and
@@ -149,21 +149,25 @@ impl<'mrb> Ccontext<'mrb> {
 
     /// Hand the parser to mruby with this context stopped before it
     /// runs what it generates. Whether an operation stops is settled
-    /// for that operation alone, so the flag is cleared on the way out
-    /// and no later load reads it.
-    fn generate(&self, parser: *mut sys::mrb_parser_state) -> Value {
+    /// for that operation alone, so the flag is cleared on the way out,
+    /// a raise included, and no later load reads it. From mruby 4.1 the
+    /// generation interns the program's names outside any jump target
+    /// (`mrb_generate_code`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`),
+    /// so it runs in a protected frame.
+    fn generate(&self, parser: *mut sys::mrb_parser_state) -> Result<Value, Error> {
+        let raw = self.raw;
         // SAFETY: `self.raw` came from `mrb_ccontext_new`; the raw
         // setter writes the bitfield through a pointer rather than
         // forming a `&mut` to memory mruby owns.
-        unsafe { sys::mrb_ccontext::set_no_exec_raw(self.raw, true) };
-        // SAFETY: `parser` parsed cleanly; `mrb_load_exec` takes
-        // ownership of it and frees it.
-        let value = Value::from_raw_unchecked(unsafe {
-            sys::mrb_load_exec(self.mrb.as_ptr(), parser, self.raw)
+        unsafe { sys::mrb_ccontext::set_no_exec_raw(raw, true) };
+        let generated = self.mrb.protect(|mrb| {
+            // SAFETY: `parser` parsed cleanly; `mrb_load_exec` takes
+            // ownership of it and frees it.
+            Value::from_raw_unchecked(unsafe { sys::mrb_load_exec(mrb.as_ptr(), parser, raw) })
         });
         // SAFETY: as above.
-        unsafe { sys::mrb_ccontext::set_no_exec_raw(self.raw, false) };
-        value
+        unsafe { sys::mrb_ccontext::set_no_exec_raw(raw, false) };
+        generated.and_then(|value| self.mrb.outcome(value))
     }
 
     /// Parse `source` under this context, recording the warnings it

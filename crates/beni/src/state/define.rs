@@ -196,15 +196,20 @@ impl Mrb {
 
     /// `mrb_gv_set(mrb, sym, val)` — assign the global variable named
     /// by a symbol-or-name key (`IntoId`), `$` prefixed when it lacks
-    /// one, as CRuby's `rb_gv_set`. The assignment itself never fails;
-    /// the `Err` it carries is the key's own.
+    /// one, as CRuby's `rb_gv_set`. Its `Err` is the key's, the value's
+    /// conversion's, or, from mruby 4.1, the raise of a virtual global's
+    /// setter, such as mruby-regexp's `$~` refusing anything but a
+    /// `MatchData` (`mrb_gv_define_virtual`, `vendor/mruby/src/variable.c`).
     #[inline]
     pub fn gv_set<K: IntoId, T: TryIntoValue>(&self, name: K, val: T) -> Result<(), Error> {
         let sym = crate::symbol::key(self, crate::symbol::Namespace::Gvar, name)?.to_raw();
         let val = val.try_into_value(self)?;
-        // SAFETY: `self` is alive; `val` originates from the same VM.
-        unsafe { sys::mrb_gv_set(self.as_ptr(), sym, val.as_raw()) };
-        Ok(())
+        self.protect_unit(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame; `val`
+            // originates from the same VM. A virtual global's setter may
+            // raise, caught by `protect`.
+            unsafe { sys::mrb_gv_set(mrb.as_ptr(), sym, val.as_raw()) };
+        })
     }
 
     /// `mrb_gv_get(mrb, sym)` — read the global variable named by a

@@ -1069,7 +1069,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Reads a data carrier's payload through an `RTypedData` handle; copies a carrier through `typed_data::Dup`'s `clone` | the carrier holds no payload, or one of another data type (`TypeError`); `clone` also when it is passed an argument (`ArgumentError`), the copy's `initialize_copy` raises, or that `initialize_copy` installs a payload of another data type (`TypeError`) | `Result` |
 | Prepares an `InlineStruct` type's class in an interpreter; converts a value to an inline struct of a type; replaces an inline struct's payload | preparing: the class's instances are not plain objects and the class does not belong to the same type (`TypeError`), or the class path resolves to no class or to a value that is not a class; converting: the value is no inline struct of the type (`TypeError`); replacing: the receiver is frozen (`FrozenError`) | `Result` |
 | Reads the call's arguments by shape: a scan read or the single-argument read in a method registered for any arity; a named keyword read of a keyword hash | the call does not fit the read's shape: too few or too many positionals; an argument or keyword value of the wrong type; a missing required block; a missing required keyword; a keyword no list names when the read collects no rest. A scan read of an array-handle splat and an optional block alone fits every call | `Result` |
-| Compiles and runs Ruby source, under a caller's compile context or one borrowed for the load | the source does not parse; the context's filename is too long to be a symbol; a codegen step fails; the program raises while it runs | `Result`; a parse failure carries a parse message, every other failure carries the exception |
+| Compiles and runs Ruby source, under a caller's compile context or one borrowed for the load | the source does not parse; the context's filename is too long to be a symbol; from mruby 4.1, a name the program carries finds no dynamic symbol slot; a codegen step fails; the program raises while it runs | `Result`; a parse failure carries a parse message, every other failure carries the exception |
 | Switches fibers: a fiber creation, resume, or alive test; a registered method's returned fiber yield | creation: the `Proc` is backed by a C function; resume: the fiber has finished, is the running fiber or one already resumed, was transferred to, or was never initialized, or its block raises; alive test: the fiber was never initialized; fiber yield: the method runs outside a resumed fiber, or a call from C or Rust code into Ruby stands between the fiber's block and the method | `Result`; a fiber yield's `Err` raised to the method's Ruby caller |
 | Reads or examines without dispatching: an array's borrowed slice; size; emptiness; container duplication; substring read by character range; substring search by byte index; byte comparison; a range's exclusive-end read; instance-variable, class-variable, and constant presence; `respond_to?`; `equal?`; `is_a?`; `instance_of?`; class; type downcast; `nil` test | never | a bare value, or the absent value when the substring range falls outside the read |
 
@@ -1324,7 +1324,7 @@ A global variable belongs to the interpreter rather than to any value. So it rea
 |---|---|
 | read | the global converted through `TryConvert` into the requested type; an unset global reads as `nil` |
 | remove | removing an unset global is a no-op |
-| assign | takes the value through `TryIntoValue`; fails only as its key or the value's conversion does |
+| assign | takes the value through `TryIntoValue`; fails as its key or the value's conversion does, or, from mruby 4.1, as a virtual global's setter raises |
 
 Neither the read nor the removal dispatches Ruby or raises; the read surfaces
 only its conversion's `Err`.
@@ -2238,6 +2238,7 @@ The source is a byte slice carrying its own length, so it needs no terminating N
 |---|---|
 | source does not parse | a parse message |
 | filename too long to be a symbol | the exception |
+| from mruby 4.1, no dynamic symbol slot for a name the program carries | the exception |
 | codegen failure | the exception |
 | raise while the program runs | the exception |
 
@@ -2559,7 +2560,7 @@ as `>= 4.1` or `< 4.1`.
 | A Ruby method invoked through a value's dispatch, an object `dup` running `initialize_copy` or string coercion running `to_s`, an array join rendering an element via `to_s`, an instance construction running `initialize`, a constant fetch running a `const_missing` hook or resolving to no constant, a constant assignment running a `const_added` hook, a hash read / assignment / fetch / key test / deletion / merge running a key's `hash`/`eql?`, or a hash read running an absent-key `default` lookup, raising; a current-fiber read finding `Fiber` naming no class, or `Fiber.current` raising or answering anything but a Fiber | surfaced as a Rust `Err`, never unwinds across FFI |
 | A numeric conversion of a non-numeric value, or of an infinite / NaN float to integer, or a String-tag coercion of a value carrying no String tag | surfaced as a Rust `Err`, never unwinds across FFI |
 | A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as a symbol-or-name key | surfaced as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure answers instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
-| From mruby 4.1, a new name given to a creating intern other than the static one while a sweep leaves the interpreter at its limit of dynamic symbols | surfaced as a Rust `Err` carrying the `RuntimeError` "symbol table overflow", never unwinds across FFI |
+| From mruby 4.1, a new name given to a creating intern other than the static one, or carried by a program being compiled, while a sweep leaves the interpreter at its limit of dynamic symbols | surfaced as a Rust `Err` carrying the `RuntimeError` "symbol table overflow", never unwinds across FFI |
 | A name the instance-variable, class-variable, or constant namespace does not admit, given to an operation in it | surfaced as a Rust `Err` carrying the namespace's `NameError`, without acting; a total predicate answers `false` |
 | A class whose instances are neither plain objects nor data carriers — a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number — marked to carry Rust data | surfaced as a Rust `Err` carrying a `TypeError`; the class stays unmarked |
 | A `TypedData` value wrapped as an instance of a class that cannot carry data — one never marked, breaking the `TypedData` contract | the payload not yet handed to a carrier is reclaimed, never leaked, and the wrap panics; nothing unwinds across FFI |

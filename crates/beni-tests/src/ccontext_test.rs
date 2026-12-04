@@ -433,3 +433,37 @@ fn setting_a_filename_again_replaces_the_one_before() {
 
     assert_eq!(backtrace.first().map(String::as_str), Some("second.rb:1"));
 }
+
+/// mruby 4.1 interns a compiled program's method names while it generates
+/// the program, past the parse that interns its locals; with every dynamic
+/// symbol slot held, that intern raises.
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn compile_surfaces_a_raise_while_generating_as_err() {
+    let _sweep = crate::support::sweep_lock();
+    let mrb = open_mrb();
+    let held = mrb.ary_new();
+    mrb.gv_set(c"$beni_held_symbols", held)
+        .expect("a global keeps the symbols reachable");
+    let mut n = 0usize;
+    while let Ok(sym) = beni::Symbol::new(&mrb, format!("beni_held_{n}")) {
+        held.push(&mrb, sym)
+            .expect("an unfrozen Array accepts a push");
+        n += 1;
+    }
+    let cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+
+    let err = cxt
+        .compile(b"beni_never_interned_before(1)")
+        .err()
+        .expect("generating the program interns a name no slot is left for");
+
+    let runtime_error = mrb
+        .exc_get(c"RuntimeError")
+        .expect("a core exception class");
+    assert!(
+        err.is_kind_of(&mrb, runtime_error),
+        "got {}",
+        err.message(&mrb)
+    );
+}
