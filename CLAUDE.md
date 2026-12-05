@@ -52,7 +52,8 @@ Names follow magnus's C function index (`src/lib.rs`), and a function it leaves 
 |---|---|
 | a type conversion | `TryConvert` |
 | `rb_` and receiver type prefix | dropped: `ivar_get`, `new_instance` |
-| a predicate | `is_x` |
+| a predicate on the receiver's state | `is_x`: `is_alive`, `is_lambda` |
+| a predicate relating the receiver to an argument | the verb of the Ruby method it implements: `includes`, `has_key` |
 | a handle-returning read | `to_r_*` |
 | an operation a Rust trait names | that trait's impl |
 
