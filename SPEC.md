@@ -1313,16 +1313,16 @@ read-only global is one whose setter answers `Err`. mruby 4.0 has no virtual
 globals, so the definition exists from mruby 4.1 only. `magnus` offers no
 counterpart to CRuby's virtual variables.
 
-| The Rust function | Takes | Returns | The Ruby code receives |
-|---|---|---|---|
-| getter | the interpreter | a `TryIntoValue` value, or a `Result` of one and an `IntoError` error | the converted value; the `Err` raised |
-| setter | the interpreter and the assigned value through `TryConvert` | nothing, or a `Result` of nothing and an `IntoError` error | the assignment done; a conversion `Err` or the `Err` raised |
+| The Rust function | Takes | The Ruby code receives |
+|---|---|---|
+| getter | the interpreter | the value it returns |
+| setter | the interpreter and the assigned value through `TryConvert` | the assignment done, the value the setter returns discarded |
 
-Either function's raise reaches the Ruby code reading or assigning the global,
-and the handle's read or assignment as its `Err`. A panic in either raises the
-same way, as an exception carrying the panic's message, and never unwinds into
-mruby's C frames. Neither returns a fiber yield, which takes effect only as a
-method's return.
+Each returns as a Rust-defined proc's body does, a `TryIntoValue` value or a
+`Result` of one, so neither returns a fiber yield. Its `Err`, a conversion
+`Err`, or a panic's exception carrying the panic's message is raised to the
+Ruby code reading or assigning the global, and answers the handle's read or
+assignment as its `Err`; a panic never unwinds into mruby's C frames.
 
 #### Classes, modules, and methods
 
@@ -2616,7 +2616,7 @@ as `>= 4.1` or `< 4.1`.
 | A fiber's block raising while a resume runs it | surfaced as a Rust `Err` carrying the exception; the resumer's fiber is current again and the interpreter stays usable |
 | A registered method returning a fiber yield outside a resumed fiber, or with a call from C or Rust code into Ruby between the fiber's block and the method | mruby's `FiberError` raised to the method's Ruby caller; no fiber switches |
 | A class defined under a name bound to anything but an ordinary class with the given superclass, or mruby raising during class or module definition, method registration, method aliasing, method undefinition or removal, or module inclusion or prepend (including a cyclic include or prepend) | surfaced as a Rust `Err`, never unwinds across FFI |
-| Rust panic raised inside any closure the safe wrapper invokes (`Gem::init` body, registered method, Rust-defined proc body, hash iterate closure, a closure run through `sys::catch_unwind`) | caught at the FFI boundary; surfaced as a Rust `Err` to the Rust caller (`Gem::init` body, hash iterate closure, `sys::catch_unwind`) or as an mruby exception to the caller (registered method, Rust-defined proc body); never unwinds into mruby's C frames |
+| Rust panic raised inside any closure the safe wrapper invokes (`Gem::init` body, registered method, Rust-defined proc body, virtual global getter or setter, hash iterate closure, a closure run through `sys::catch_unwind`) | caught at the FFI boundary; surfaced as a Rust `Err` to the Rust caller (`Gem::init` body, hash iterate closure, `sys::catch_unwind`) or as an mruby exception to the caller (registered method, Rust-defined proc body, virtual global getter or setter); never unwinds into mruby's C frames |
 | A code fetch hook answering `Err` or panicking | an exception raised in place of the next instruction, rescuable there |
 | A Rust-defined proc's closure called again, through its proc or a copy of it, while it is already running | `RuntimeError` raised to the second caller; the running call is unaffected |
 | An exception beni builds on its own whose class constant is missing or names no exception class | the `Exception` mruby raises for that constant, surfaced where the original exception would have been — a Rust `Err` or a raise to the Ruby caller; no `const_missing` runs and nothing unwinds across FFI |
