@@ -509,8 +509,8 @@ pub trait ReprValue: private::ReprValue {
 
     /// `mrb_equal(mrb, self, other)` — Ruby `==` equality. A value
     /// `is_equal` to `other` answers `true` without running `==`, as
-    /// magnus's `equal` does, so a NaN equals itself while `cmp` yields
-    /// nothing for it. Any other pair may run a user-defined `==`, so it
+    /// magnus's `equal` does, so a NaN that `is_equal` to itself equals
+    /// itself while `cmp` yields nothing for it. Any other pair may run a user-defined `==`, so it
     /// runs under exception protection: `Ok(bool)` for the comparison, or
     /// `Err` when the dispatched method raises.
     #[inline]

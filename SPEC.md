@@ -1180,7 +1180,7 @@ These operations test identity, equality, order, and type:
 | class | the class the value belongs to |
 | `respond_to?` | whether the value answers to a named method; a total predicate |
 
-A comparison yields nothing when the two values are incomparable. It may run a user-defined `<=>`, and a raise inside it surfaces as an `Err`. It is distinct from equality: it ranks rather than tests sameness, so a NaN is equal to itself while a comparison of it with itself yields nothing.
+A comparison yields nothing when the two values are incomparable. It may run a user-defined `<=>`, and a raise inside it surfaces as an `Err`. It is distinct from equality: it ranks rather than tests sameness, so a NaN `equal?` to itself is equal to itself while a comparison of it with itself yields nothing.
 
 For `instance_of?`, only the class the value belongs to matches, so neither a superclass nor a module ever does.
 

@@ -444,10 +444,13 @@ fn cmp_yields_none_for_a_number_against_nan() {
 fn equality_answers_a_value_against_itself_without_dispatch() {
     let mrb = open_mrb();
 
-    // Identity decides before any method runs, so a NaN is equal to itself.
+    // Identity decides before any method runs, so a NaN is equal to itself
+    // wherever it is identical to itself: not on mruby 4.0 without boxing,
+    // which compares a Float's value for identity.
     let nan = f32::NAN.into_value(&mrb);
-    assert!(matches!(nan.equal(&mrb, nan), Ok(true)));
-    assert!(matches!(nan.eql(&mrb, nan), Ok(true)));
+    let identical = nan.is_equal(&mrb, nan);
+    assert!(matches!(nan.equal(&mrb, nan), Ok(same) if same == identical));
+    assert!(matches!(nan.eql(&mrb, nan), Ok(same) if same == identical));
 
     // A raising `==` / `eql?` is never reached for the object itself.
     let obj = mrb
