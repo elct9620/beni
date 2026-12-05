@@ -381,7 +381,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RString::concat;
     let _ = RString::dup;
     let _ = RString::new_frozen;
-    let _ = RString::eq;
+    let _ = <RString as PartialEq>::eq;
     let _ = RString::index;
     let _ = RString::intern;
     let _ = RString::plus;

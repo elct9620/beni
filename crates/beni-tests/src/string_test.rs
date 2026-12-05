@@ -163,13 +163,13 @@ fn cmp_orders_by_byte_content() {
     let abd = mrb.str_new(b"abd").unwrap();
     let abc2 = mrb.str_new(b"abc").unwrap();
 
-    assert_eq!(abc.cmp(&mrb, abd), Ordering::Less);
-    assert_eq!(abd.cmp(&mrb, abc), Ordering::Greater);
-    assert_eq!(abc.cmp(&mrb, abc2), Ordering::Equal);
+    assert_eq!(abc.cmp(abd), Ordering::Less);
+    assert_eq!(abd.cmp(abc), Ordering::Greater);
+    assert_eq!(abc.cmp(abc2), Ordering::Equal);
 
     // A prefix orders before the longer string it begins.
     let ab = mrb.str_new(b"ab").unwrap();
-    assert_eq!(ab.cmp(&mrb, abc), Ordering::Less);
+    assert_eq!(ab.cmp(abc), Ordering::Less);
 }
 
 #[test]
@@ -181,15 +181,15 @@ fn eq_tests_byte_equality() {
     let abd = mrb.str_new(b"abd").unwrap();
 
     // Same bytes in distinct objects are equal.
-    assert!(abc.eq(&mrb, abc2));
+    assert!(abc == abc2);
 
     // Differing bytes of equal length are unequal.
-    assert!(!abc.eq(&mrb, abd));
+    assert!(abc != abd);
 
     // A prefix is unequal to the longer string it begins — the length
     // check rejects it before the byte compare.
     let ab = mrb.str_new(b"ab").unwrap();
-    assert!(!ab.eq(&mrb, abc));
+    assert!(ab != abc);
 }
 
 #[test]

@@ -10,8 +10,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | Category | Measured | sys | typed |
 |----------|---------:|----:|------:|
 | function | 318 | 317 (100%) | 252 (79%) |
-| macro | 104 | 29 (28%) | 84 (81%) |
-| total | 422 | 346 (82%) | 336 (80%) |
+| macro | 104 | 28 (27%) | 84 (81%) |
+| total | 422 | 345 (82%) | 336 (80%) |
 
 ## mruby.h
 
@@ -433,7 +433,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_range_beg` | macro | ✅ | ✅ | `Range::beg` |
 | `mrb_range_beg_len` | fn | ✅ | ✅ | `Range::beg_len` — the begin offset and length a Range covers of a collection; a begin before the start is a `RangeError` |
 | `mrb_range_end` | macro | ✅ | ✅ | `Range::end` |
-| `mrb_range_excl_p` | macro | ✅ | ✅ | `Range::excl` |
+| `mrb_range_excl_p` | macro | ❌ | ✅ | `Range::excl` |
 | `mrb_range_new` | fn | ✅ | ✅ | `Mrb::range_new` |
 | `mrb_range_ptr` | fn | ✅ | 🚫 | declined: unchecked cast to `struct RRange*` — see `mrb_str_ptr` |
 | `mrb_range_raw_ptr` | macro | ✅ | ❌ |  |
@@ -462,7 +462,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_str_cmp` | fn | ✅ | ✅ | `RString::cmp` |
 | `mrb_str_concat` | fn | ✅ | ✅ | `RString::concat` |
 | `mrb_str_dup` | fn | ✅ | ✅ | `RString::dup` |
-| `mrb_str_equal` | fn | ✅ | ✅ | `RString::eq` — total byte equality of two strings (length check then memcmp); dispatches nothing and never raises |
+| `mrb_str_equal` | fn | ✅ | ✅ | `PartialEq` for `RString` — byte equality of two strings, read without an interpreter |
 | `mrb_str_index` | fn | ✅ | ✅ | `RString::index` — byte index of the first substring match at or after an offset, or None when absent; never raises |
 | `mrb_str_index_lit` | macro | ❌ | ✅ | `RString::index` — the literal macro `mrb_str_index_lit(mrb, str, lit, off)` is `mrb_str_index` over a string literal; in Rust a `b"..."` static byte literal IS a `&'static [u8]`, so no separate item is needed |
 | `mrb_str_intern` | fn | ✅ | ✅ | `RString::intern` — the typed Symbol naming the receiver's own bytes (Ruby's String#intern); interns them through `mrb_intern_str`, surfacing an `Err` for bytes too long to be a symbol. Distinct from `mrb_obj_to_sym` → `ReprValue::to_sym`, which coerces an arbitrary value, and from `Symbol::new`, which interns Rust bytes |

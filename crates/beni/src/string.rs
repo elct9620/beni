@@ -407,34 +407,15 @@ impl RString {
         })
     }
 
-    /// `mrb_str_cmp(mrb, self, other)` — order this string against
-    /// `other` by byte content, Ruby's `String#<=>`. A pure `memcmp`
-    /// that dispatches nothing, so it never raises: a shared prefix
-    /// orders the shorter string first, and equal bytes of equal length
-    /// compare `Equal`. The `RString` type on both sides guarantees the
-    /// String layout `mrb_str_cmp` assumes. Mirrors magnus's
-    /// `RString::cmp`.
+    /// Order this string against `other` by byte content, Ruby's
+    /// `String#<=>`: a shared prefix orders the shorter string first, and
+    /// equal bytes of equal length compare `Equal`, as `mrb_str_cmp`
+    /// orders them. It reads the two strings' bytes and reaches no
+    /// interpreter, so it never raises. Mirrors magnus's `RString::cmp`.
     #[inline]
-    pub fn cmp(self, mrb: &Mrb, other: RString) -> core::cmp::Ordering {
-        // SAFETY: `self` and `other` are String-tagged by the newtype
-        // contract and share the VM; `mrb_str_cmp` reads only their
-        // byte buffers and returns -1 / 0 / 1.
-        let ord = unsafe { sys::mrb_str_cmp(mrb.as_ptr(), self.0.as_raw(), other.0.as_raw()) };
-        ord.cmp(&0)
-    }
-
-    /// `mrb_str_equal(mrb, self, other)` — TRUE when the two strings hold the
-    /// same bytes, Ruby's `String#==`. A length check then a `memcmp` that
-    /// dispatches nothing, so it never raises. The `RString` type on both sides
-    /// guarantees the String layout `mrb_str_equal` assumes, so its non-String
-    /// guard never fires — this is total byte equality. The equality sibling of
-    /// the ordering `cmp`.
-    #[inline]
-    pub fn eq(self, mrb: &Mrb, other: RString) -> bool {
-        // SAFETY: `self` and `other` are String-tagged by the newtype
-        // contract and share the VM; `mrb_str_equal` reads only their byte
-        // buffers and returns a boolean.
-        unsafe { sys::mrb_str_equal(mrb.as_ptr(), self.0.as_raw(), other.0.as_raw()) }
+    pub fn cmp(self, other: RString) -> core::cmp::Ordering {
+        // SAFETY: no mruby call runs while the two slices are read.
+        unsafe { self.bytes_unbounded().cmp(other.bytes_unbounded()) }
     }
 
     /// `mrb_str_intern(mrb, self)` — the typed `Symbol` naming this
@@ -544,6 +525,19 @@ impl RString {
 }
 
 crate::value::value_backed_repr!(RString);
+
+/// Byte equality, Ruby's `String#==` between two strings: equal lengths
+/// holding equal bytes, as `mrb_str_equal` tests them. It reads the two
+/// strings' bytes and reaches no interpreter, so `==` needs none.
+impl PartialEq for RString {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        // SAFETY: no mruby call runs while the two slices are read.
+        unsafe { self.bytes_unbounded() == other.bytes_unbounded() }
+    }
+}
+
+impl Eq for RString {}
 
 crate::try_convert::tagged_conversions!(RString, sys::MRB_TT_STRING => "String");
 

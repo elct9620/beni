@@ -426,7 +426,10 @@ impl RBignum {
     }
 
     /// Whether the integer is positive. Mirrors magnus's
-    /// `RBignum::is_positive`.
+    /// `RBignum::is_positive`, taking the interpreter magnus's does not:
+    /// mruby reads the sign only through `mrb_bint_sign`, which takes the
+    /// state (`mrb_bint_sign`, `vendor/mruby/include/mruby/internal.h`),
+    /// and keeps the arbitrary-width layout in its gem's private header.
     pub fn is_positive(self, mrb: &Mrb) -> bool {
         // SAFETY: `self` carries the arbitrary-width tag `mrb_bint_sign`
         // reads, and `mrb` is alive by the `&Mrb` borrow; the read raises

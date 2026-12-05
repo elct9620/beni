@@ -315,7 +315,7 @@ typed:
   mrb_str_concat: RString::concat
   mrb_str_dup: RString::dup
   mrb_str_dup_frozen: RString::new_frozen
-  mrb_str_equal: "`RString::eq` — total byte equality of two strings (length check then memcmp); dispatches nothing and never raises"
+  mrb_str_equal: "`PartialEq` for `RString` — byte equality of two strings, read without an interpreter"
   mrb_str_index: "`RString::index` — byte index of the first substring match at or after an offset, or None when absent; never raises"
   mrb_str_index_lit: "`RString::index` — the literal macro `mrb_str_index_lit(mrb, str, lit, off)` is `mrb_str_index` over a string literal; in Rust a `b\"...\"` static byte literal IS a `&'static [u8]`, so no separate item is needed"
   mrb_str_intern: "`RString::intern` — the typed Symbol naming the receiver's own bytes (Ruby's String#intern); interns them through `mrb_intern_str`, surfacing an `Err` for bytes too long to be a symbol. Distinct from `mrb_obj_to_sym` → `ReprValue::to_sym`, which coerces an arbitrary value, and from `Symbol::new`, which interns Rust bytes"

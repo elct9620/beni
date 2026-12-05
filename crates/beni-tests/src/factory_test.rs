@@ -156,7 +156,7 @@ fn factories_take_rust_values_and_typed_handles() {
         .expect("an Integer pair compares");
     assert_eq!(range.beg::<i64>(&mrb).expect("the begin reads"), 1);
     assert_eq!(range.end::<i64>(&mrb).expect("the end reads"), 5);
-    assert!(range.excl(&mrb));
+    assert!(range.excl());
 
     let pair = mrb.assoc_new(1i32, "one").unwrap();
     assert_eq!(pair.entry::<String>(&mrb, 1).expect("the cdr reads"), "one");

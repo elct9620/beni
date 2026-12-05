@@ -597,12 +597,13 @@ mrb_range_end_func(mrb_state *mrb, mrb_value range)
   return mrb_range_end(mrb, range);
 }
 
-/* Exclude-end flag of a Range-tagged mrb_value. Counterpart to the
- * `mrb_range_excl_p(mrb, r)` macro, which reads `RANGE_EXCL` off the
- * `struct RRange`; routed through the C compiler for the same layout
- * reason. */
+/* Exclude-end flag of an initialized Range-tagged mrb_value. Counterpart
+ * to the `mrb_range_excl_p(mrb, r)` macro, reading `RANGE_EXCL` off the
+ * raw `struct RRange` without the macro's `mrb_range_ptr`, which needs
+ * the state only to raise on an uninitialized range; routed through the
+ * C compiler for the same layout reason. */
 static inline mrb_bool
-mrb_range_excl_p_func(mrb_state *mrb, mrb_value range)
+mrb_range_excl_p_func(mrb_value range)
 {
-  return mrb_range_excl_p(mrb, range);
+  return RANGE_EXCL(mrb_range_raw_ptr(range));
 }

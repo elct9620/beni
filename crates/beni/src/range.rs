@@ -71,14 +71,14 @@ impl Range {
     }
 
     /// `mrb_range_excl_p(mrb, self)` — TRUE when the range excludes its
-    /// end value, Ruby's `Range#exclude_end?`. A pure flag read that
-    /// dispatches nothing, so it never raises. Mirrors magnus's
-    /// `Range::excl`.
+    /// end value, Ruby's `Range#exclude_end?`. A flag read on a range
+    /// already initialized, so it reaches no interpreter and never raises.
+    /// Mirrors magnus's `Range::excl`.
     #[inline]
-    pub fn excl(self, mrb: &Mrb) -> bool {
-        // SAFETY: as `beg`; `mrb_range_excl_p_func` reads only the
-        // `RRange` exclude-end flag.
-        unsafe { sys::mrb_range_excl_p_func(mrb.as_ptr(), self.0.as_raw()) }
+    pub fn excl(self) -> bool {
+        // SAFETY: `self` is an initialized Range by the newtype contract;
+        // `mrb_range_excl_p_func` reads only its exclude-end flag.
+        unsafe { sys::mrb_range_excl_p_func(self.0.as_raw()) }
     }
 
     /// `mrb_range_beg_len(mrb, self, &beg, &len, length, FALSE)` — the
