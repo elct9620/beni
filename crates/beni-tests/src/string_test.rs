@@ -327,6 +327,10 @@ fn to_c_string_yields_a_nul_terminated_view() {
     assert_eq!(cstr.to_bytes(), b"hello");
     // The view carries the terminating NUL the C boundary expects.
     assert_eq!(cstr.to_bytes_with_nul(), b"hello\0");
+
+    // A string aliasing static bytes reads its own bytes alone.
+    let aliased = mrb.str_new_static(b"static");
+    assert_eq!(aliased.to_c_string(&mrb).unwrap().to_bytes(), b"static");
 }
 
 #[test]
@@ -342,10 +346,16 @@ fn a_c_string_converts_into_a_string_of_its_bytes_before_the_nul() {
 fn to_c_string_surfaces_an_embedded_nul_as_err() {
     let mrb = open_mrb();
 
-    // A C string cannot carry an embedded NUL, so the read raises
-    // ArgumentError, which protect catches into Err.
+    // A C string cannot carry an embedded NUL, so the read yields the
+    // ArgumentError mruby raises for it.
     let s = mrb.str_new(b"a\0b").unwrap();
-    assert!(matches!(s.to_c_string(&mrb), Err(Error::Exception(_))));
+    let Err(err) = s.to_c_string(&mrb) else {
+        panic!("an embedded NUL yields no CString");
+    };
+    assert!(err.is_kind_of(&mrb, mrb.exception_arg_error().unwrap()));
+    assert_eq!(err.message(&mrb), "string contains null byte");
+    // The refused string keeps its bytes.
+    assert_eq!(s.owned_bytes(&mrb), b"a\0b".to_vec());
 }
 
 #[test]

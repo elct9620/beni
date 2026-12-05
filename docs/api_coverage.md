@@ -478,7 +478,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_str_to_dbl` | fn | ✅ | ✅ | `RString::to_dbl` |
 | `mrb_str_to_integer` | fn | ✅ | ✅ | `RString::to_integer` |
 | `mrb_str_to_inum` | macro | ❌ | ✅ | defined as `mrb_str_to_integer` |
-| `mrb_string_cstr` | fn | ✅ | ✅ | `RString::to_c_string` |
+| `mrb_string_cstr` | fn | ✅ | ✅ | `RString::to_c_string` — copies the bytes into the `CString` rather than terminating the buffer in place, as magnus does |
 | `mrb_string_value_cstr` | fn | ✅ | ❌ |  |
 | `mrb_string_value_len` | macro | ❌ | ✅ | defined as `RSTRING_LEN` |
 | `mrb_string_value_ptr` | macro | ❌ | ✅ | defined as `RSTRING_PTR` |

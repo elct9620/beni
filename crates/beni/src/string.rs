@@ -424,28 +424,22 @@ impl RString {
         })
     }
 
-    /// `mrb_string_cstr(mrb, self)` — the bytes as an owned, NUL-terminated
-    /// `CString` for a C boundary. A C string cannot carry an embedded NUL,
-    /// so this read is fallible: an embedded NUL raises `ArgumentError`, and
-    /// the call runs under exception protection so that surfaces as `Err` rather
-    /// than long-jumping. Mirrors magnus's `RString::to_c_string`.
+    /// The bytes as an owned, NUL-terminated `CString` for a C boundary. A
+    /// C string cannot carry an embedded NUL, so this read is fallible: an
+    /// embedded NUL yields the `ArgumentError` mruby raises for it
+    /// (`check_null_byte`, `vendor/mruby/src/string.c`). Mirrors magnus's
+    /// `RString::to_c_string`, which builds the `CString` from a copy of
+    /// the bytes rather than terminating the string's own buffer.
     #[inline]
     pub fn to_c_string(self, mrb: &Mrb) -> Result<std::ffi::CString, Error> {
-        mrb.protect_unit(|mrb| {
-            // SAFETY: `self` is String-tagged by the newtype contract;
-            // `mrb` is alive inside the protect frame. `mrb_string_cstr`
-            // NUL-terminates the buffer in place, raising `ArgumentError`
-            // on an embedded NUL — caught by `protect` into `Err`. The
-            // returned pointer is discarded; the CString is rebuilt from
-            // the receiver's now-NUL-free bytes after protect returns.
-            unsafe {
-                sys::mrb_string_cstr(mrb.as_ptr(), self.0.as_raw());
-            }
-        })?;
-        // On the success path `mrb_string_cstr` proved the bytes hold no
-        // NUL, so the CString build cannot fail.
-        Ok(std::ffi::CString::new(self.copy_bytes())
-            .expect("mrb_string_cstr rejected any embedded NUL"))
+        match std::ffi::CString::new(self.copy_bytes()) {
+            Ok(c_string) => Ok(c_string),
+            Err(_) => Err(Error::new(
+                mrb,
+                mrb.exception_arg_error()?,
+                "string contains null byte",
+            )),
+        }
     }
 
     /// `mrb_str_to_integer(mrb, self, base, badcheck)` — parse the bytes to
