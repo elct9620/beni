@@ -266,16 +266,8 @@ fn concat_surfaces_frozen_receiver_as_err() {
     )
     .expect("a frozen String literal is String-tagged");
     let frozen_error = mrb.exc_get(c"FrozenError").unwrap();
-    // An argument that is, or coerces to, an empty String appends no bytes
-    // and is refused all the same.
-    for other in [b"more".as_slice(), b""] {
-        let Err(err) = frozen.concat(&mrb, mrb.str_new(other).unwrap().as_value()) else {
-            panic!("a frozen receiver refuses {other:?}");
-        };
-        assert!(err.is_kind_of(&mrb, frozen_error));
-    }
-    let Err(err) = frozen.concat(&mrb, beni::value::qnil().as_value()) else {
-        panic!("a frozen receiver refuses nil");
+    let Err(err) = frozen.concat(&mrb, mrb.str_new(b"more").unwrap().as_value()) else {
+        panic!("a frozen receiver refuses an append");
     };
     assert!(err.is_kind_of(&mrb, frozen_error));
     assert_eq!(frozen.owned_bytes(&mrb), b"fixed".to_vec());
@@ -798,27 +790,31 @@ fn a_string_allocated_without_content_reads_as_no_bytes() {
 }
 
 #[test]
-fn appending_nothing_surfaces_frozen_receiver_as_err() {
+fn appending_nothing_to_a_frozen_string_answers_as_the_release_does() {
     let mrb = open_mrb();
     let frozen = mrb.str_new(b"fixed").expect("a short string builds");
     frozen.freeze(&mrb);
     let frozen_error = mrb.exc_get(c"FrozenError").expect("a core exception class");
-
-    // An empty append changes nothing, but it still asks to write.
-    let err = frozen.cat(&mrb, b"").expect_err("a frozen string refuses");
-    assert!(
-        err.is_kind_of(&mrb, frozen_error),
-        "got {}",
-        err.message(&mrb)
-    );
-
     let empty = mrb.str_new(b"").expect("an empty string builds");
-    let err = frozen
-        .buf_append(&mrb, empty)
-        .expect_err("a frozen string refuses");
-    assert!(
-        err.is_kind_of(&mrb, frozen_error),
-        "got {}",
-        err.message(&mrb)
-    );
+
+    // mruby 4.0's `mrb_str_cat` returns before its frozen check when there
+    // is nothing to append; 4.1 checks first.
+    for appended in [
+        frozen.cat(&mrb, b""),
+        frozen.buf_append(&mrb, empty),
+        frozen.concat(&mrb, empty.as_value()),
+        frozen.concat(&mrb, beni::value::qnil().as_value()),
+    ] {
+        if cfg!(mruby_lt_4_1) {
+            appended.expect("mruby 4.0 lets an empty append through");
+        } else {
+            let err = appended.expect_err("mruby 4.1 refuses a frozen receiver");
+            assert!(
+                err.is_kind_of(&mrb, frozen_error),
+                "got {}",
+                err.message(&mrb)
+            );
+        }
+    }
+    assert_eq!(frozen.owned_bytes(&mrb), b"fixed".to_vec());
 }

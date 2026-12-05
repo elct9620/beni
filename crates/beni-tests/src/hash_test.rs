@@ -442,50 +442,60 @@ fn assert_hash_modified(mrb: &beni::Mrb, err: &beni::Error) {
     assert_eq!(err.message(mrb), "hash modified");
 }
 
-#[test]
-fn foreach_ends_when_a_visit_deletes_a_pair_ahead_of_it() {
-    use beni::ForEach;
-
-    let mrb = open_mrb();
-    let hash = abc_hash(&mrb);
-
-    let mut visited = 0;
-    let err = hash
-        .foreach(&mrb, |_: Value, _: Value| {
-            visited += 1;
-            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
-                .expect("the in-walk delete itself does not raise");
-            Ok(ForEach::Continue)
-        })
-        .expect_err("a visit that changes the pair count ends the walk");
-
-    assert_hash_modified(&mrb, &err);
-    assert_eq!(visited, 1, "the walk ends at the visit that deleted");
+/// Hold a walk whose visit changed the pair count to the running
+/// release's `mrb_hash_foreach`: mruby 4.1 ends it with "hash modified",
+/// while 4.0 lets it go on over the pairs it held. Answers whether the
+/// walk ended.
+fn assert_count_change_answer(mrb: &beni::Mrb, walked: Result<(), beni::Error>) -> bool {
+    if cfg!(mruby_lt_4_1) {
+        walked.expect("mruby 4.0's walk lets a visit change the pair count");
+        false
+    } else {
+        assert_hash_modified(mrb, &walked.expect_err("mruby 4.1's walk refuses it"));
+        true
+    }
 }
 
 #[test]
-fn foreach_ends_when_a_visit_adds_a_pair() {
+fn foreach_answers_a_visit_deleting_a_pair_ahead_as_the_release_does() {
     use beni::ForEach;
 
     let mrb = open_mrb();
     let hash = abc_hash(&mrb);
 
     let mut visited = 0;
-    let err = hash
-        .foreach(&mrb, |_: Value, _: Value| {
-            visited += 1;
-            hash.aset(
-                &mrb,
-                mrb.str_new(b"d").unwrap().as_value(),
-                4i32.into_value(&mrb),
-            )
-            .expect("the in-walk set itself does not raise");
-            Ok(ForEach::Continue)
-        })
-        .expect_err("a visit that changes the pair count ends the walk");
+    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+        visited += 1;
+        hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
+            .expect("the in-walk delete itself does not raise");
+        Ok(ForEach::Continue)
+    });
 
-    assert_hash_modified(&mrb, &err);
-    assert_eq!(visited, 1);
+    let ended = assert_count_change_answer(&mrb, walked);
+    assert_eq!(visited, if ended { 1 } else { 3 });
+}
+
+#[test]
+fn foreach_answers_a_visit_adding_a_pair_as_the_release_does() {
+    use beni::ForEach;
+
+    let mrb = open_mrb();
+    let hash = abc_hash(&mrb);
+
+    let mut visited = 0;
+    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+        visited += 1;
+        hash.aset(
+            &mrb,
+            mrb.str_new(b"d").unwrap().as_value(),
+            4i32.into_value(&mrb),
+        )
+        .expect("the in-walk set itself does not raise");
+        Ok(ForEach::Continue)
+    });
+
+    let ended = assert_count_change_answer(&mrb, walked);
+    assert_eq!(visited, if ended { 1 } else { 3 });
 }
 
 /// An owned target whose conversion re-enters the VM to delete the pair
@@ -508,35 +518,35 @@ impl beni::TryConvert for DeletingOnConvert {
 unsafe impl beni::TryConvertOwned for DeletingOnConvert {}
 
 #[test]
-fn a_map_conversion_ends_when_a_conversion_changes_the_pair_count() {
+fn a_map_conversion_changing_the_pair_count_answers_as_the_release_does() {
     let mrb = open_mrb();
     let hash = abc_hash(&mrb);
     mrb.gv_set(c"$beni_walked", hash.as_value())
         .expect("binding the global succeeds");
 
-    let Err(err) = hash.to_hash_map::<String, DeletingOnConvert>(&mrb) else {
-        panic!("a conversion that changes the pair count ends the walk");
-    };
+    let walked = hash
+        .to_hash_map::<String, DeletingOnConvert>(&mrb)
+        .map(|map| {
+            assert_eq!(map.len(), 3, "the walk converts every pair it held");
+        });
 
-    assert_hash_modified(&mrb, &err);
+    assert_count_change_answer(&mrb, walked);
 }
 
 #[test]
-fn foreach_ends_when_a_visit_clears_the_hash() {
+fn foreach_answers_a_visit_clearing_the_hash_as_the_release_does() {
     use beni::ForEach;
 
     let mrb = open_mrb();
     let hash = abc_hash(&mrb);
 
-    let err = hash
-        .foreach(&mrb, |_: Value, _: Value| {
-            hash.clear(&mrb)
-                .expect("the in-walk clear itself does not raise");
-            Ok(ForEach::Continue)
-        })
-        .expect_err("a visit that changes the pair count ends the walk");
+    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+        hash.clear(&mrb)
+            .expect("the in-walk clear itself does not raise");
+        Ok(ForEach::Continue)
+    });
 
-    assert_hash_modified(&mrb, &err);
+    assert_count_change_answer(&mrb, walked);
     let other = mrb.hash_new();
     other
         .aset(
@@ -549,21 +559,19 @@ fn foreach_ends_when_a_visit_clears_the_hash() {
 }
 
 #[test]
-fn a_pair_count_change_ends_the_walk_even_when_the_visit_stops_it() {
+fn a_pair_count_change_on_a_stopping_visit_answers_as_the_release_does() {
     use beni::ForEach;
 
     let mrb = open_mrb();
     let hash = abc_hash(&mrb);
 
-    let err = hash
-        .foreach(&mrb, |_: Value, _: Value| {
-            hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
-                .expect("the in-walk delete itself does not raise");
-            Ok(ForEach::Stop)
-        })
-        .expect_err("the count change outranks the stop");
+    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+        hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
+            .expect("the in-walk delete itself does not raise");
+        Ok(ForEach::Stop)
+    });
 
-    assert_hash_modified(&mrb, &err);
+    assert_count_change_answer(&mrb, walked);
 }
 
 #[test]

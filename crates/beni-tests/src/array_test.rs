@@ -795,19 +795,24 @@ fn join_takes_any_string_separator() {
 }
 
 #[test]
-fn replace_with_itself_surfaces_frozen_receiver_as_err() {
+fn replace_with_itself_on_a_frozen_receiver_answers_as_the_release_does() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
     ary.freeze(&mrb);
 
-    // Replacing with itself leaves the contents as they were, but it still
-    // asks to write, so a frozen receiver refuses it.
-    let err = ary.replace(&mrb, ary).expect_err("a frozen array refuses");
+    // mruby 4.0's `mrb_ary_replace` returns before its frozen check when
+    // the two arrays are one; 4.1 checks first.
+    let replaced = ary.replace(&mrb, ary);
 
-    let frozen_error = mrb.exc_get(c"FrozenError").expect("a core exception class");
-    assert!(
-        err.is_kind_of(&mrb, frozen_error),
-        "got {}",
-        err.message(&mrb)
-    );
+    if cfg!(mruby_lt_4_1) {
+        replaced.expect("mruby 4.0 lets a self-replace through");
+    } else {
+        let err = replaced.expect_err("mruby 4.1 refuses a frozen receiver");
+        let frozen_error = mrb.exc_get(c"FrozenError").expect("a core exception class");
+        assert!(
+            err.is_kind_of(&mrb, frozen_error),
+            "got {}",
+            err.message(&mrb)
+        );
+    }
 }

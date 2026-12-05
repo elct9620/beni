@@ -272,14 +272,12 @@ impl RHash {
     /// a panic in `func` or a conversion ends it with an `Err` carrying the
     /// panic's message, never unwinding into mruby's frames. The walk
     /// dispatches no Ruby of its own. A visit — a pair's conversion and
-    /// the `func` call on it — after which the hash holds a different
-    /// number of pairs ends the walk with an `Err` carrying `RuntimeError`
-    /// "hash modified", unless `func` answered an `Err` or panicked on that
-    /// visit. A visit that changes pairs but not their number may end the
-    /// walk the same way or let it continue over unspecified pairs, each
-    /// one the hash held during the walk. Each pair handed to `func` stays
-    /// reachable as every value that crosses out does, even once this hash
-    /// lets it go.
+    /// the `func` call on it — that changes the hash's pairs ends the walk
+    /// with the `Err` `mrb_hash_foreach` raises for it, unless `func`
+    /// answered an `Err` or panicked on that visit; where the walk goes on,
+    /// it visits unspecified pairs, each one the hash held during the walk.
+    /// Each pair handed to `func` stays reachable as every value that
+    /// crosses out does, even once this hash lets it go.
     #[inline]
     pub fn foreach<F, K, V>(self, mrb: &Mrb, mut func: F) -> Result<(), Error>
     where
@@ -340,9 +338,8 @@ impl RHash {
     }
 
     /// Run `visit` over each pair, pushing each pair into `held` first when
-    /// one is given, and end the walk with "hash modified" when a visit
-    /// changes the pair count. A `visit` `Err` or panic stops the walk and
-    /// outranks that error.
+    /// one is given. A `visit` `Err` or panic stops the walk and outranks
+    /// the error mruby's walk raises.
     fn walk<F>(self, mrb: &Mrb, held: Option<RArray>, visit: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
@@ -358,8 +355,7 @@ impl RHash {
         walked
     }
 
-    /// Walk a copy of the pairs, checking the count around each visit as
-    /// mruby 4.1's own walk does. mruby before 4.1 counts its walk down
+    /// Walk a copy of the pairs. mruby before 4.1 counts its walk down
     /// from the size it read at the start, so a visit that deletes a pair
     /// ahead of it would send the live walk past the hash's entries. The
     /// copy lands in `snapshot`, which keeps every pair reachable. The
@@ -377,15 +373,13 @@ impl RHash {
         }
     }
 
-    /// Run `visit` over the copy of the pairs `snapshot` takes, ending
-    /// with "hash modified" when a visit changes the pair count.
+    /// Run `visit` over the copy of the pairs `snapshot` takes.
     #[cfg(mruby_lt_4_1)]
     fn visit_snapshot<F>(self, mrb: &Mrb, snapshot: RArray, mut visit: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
         self.walk_live(mrb, Some(snapshot), |_, _| Ok(ForEach::Continue))?;
-        let count = self.len();
         for pair in 0..snapshot.len() / 2 {
             // SAFETY: the copy holds two entries per pair and nothing else
             // reaches it, so both indices are in bounds; `snapshot` sits in
@@ -396,15 +390,7 @@ impl RHash {
                     snapshot.entry_unheld(2 * pair + 1),
                 )
             };
-            let flow = visit_one(&mut visit, key, val)?;
-            if self.len() != count {
-                return Err(crate::error::core_error(
-                    mrb,
-                    c"RuntimeError",
-                    "hash modified",
-                ));
-            }
-            if flow == ForEach::Stop {
+            if visit_one(&mut visit, key, val)? == ForEach::Stop {
                 break;
             }
         }

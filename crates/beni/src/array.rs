@@ -228,19 +228,12 @@ impl RArray {
     }
 
     /// `mrb_ary_replace(mrb, self, other)` — make the receiver's contents
-    /// a copy of `other`'s, in place, Ruby's `Array#replace`. Replacing a
-    /// frozen receiver raises `FrozenError`, surfaced as `Err`, even with
-    /// itself, as mruby 4.1 refuses it; before 4.1 the check runs here.
+    /// a copy of `other`'s, in place, Ruby's `Array#replace`. A receiver
+    /// `mrb_ary_replace` refuses, as a frozen one, raises `FrozenError`,
+    /// surfaced as `Err`.
     #[inline]
     pub fn replace(self, mrb: &Mrb, other: RArray) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
-            #[cfg(mruby_lt_4_1)]
-            if self.is_equal(mrb, other) {
-                // SAFETY: `mrb` is alive inside the protect frame; the
-                // check raises `FrozenError` on a frozen receiver, caught
-                // by `protect`.
-                unsafe { sys::mrb_check_frozen_value(mrb.as_ptr(), self.0.as_raw()) };
-            }
             // SAFETY: as `concat`; `self` and `other` are Array-tagged
             // and share the VM. `mrb_ary_replace` modifies `self` and
             // may raise `FrozenError` — caught by `protect`.

@@ -427,17 +427,22 @@ fn cmp_ranks_comparable_values_and_yields_none_for_incomparable() {
 }
 
 #[test]
-fn cmp_yields_none_for_a_number_against_nan() {
+fn cmp_ranks_a_number_against_nan_as_the_release_does() {
     let mrb = open_mrb();
 
-    // NaN has no order against any number, from either side.
+    // mruby 4.0's `cmpnum` falls through to equal for a NaN pair; 4.1's
+    // `cmpnum_total` answers it incomparable.
+    let expected = if cfg!(mruby_lt_4_1) {
+        Some(core::cmp::Ordering::Equal)
+    } else {
+        None
+    };
     let nan = f32::NAN.into_value(&mrb);
     let one = 1i32.into_value(&mrb);
     let half = 0.5f32.into_value(&mrb);
-    assert!(matches!(nan.cmp(&mrb, half), Ok(None)));
-    assert!(matches!(half.cmp(&mrb, nan), Ok(None)));
-    assert!(matches!(one.cmp(&mrb, nan), Ok(None)));
-    assert!(matches!(nan.cmp(&mrb, nan), Ok(None)));
+    for (lhs, rhs) in [(nan, half), (half, nan), (one, nan), (nan, nan)] {
+        assert_eq!(lhs.cmp(&mrb, rhs).expect("a number comparison"), expected);
+    }
 }
 
 #[test]

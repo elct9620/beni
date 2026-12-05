@@ -370,7 +370,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_hash_dup` | fn | ✅ | ✅ | `RHash::dup` |
 | `mrb_hash_empty_p` | fn | ✅ | ✅ | `RHash::is_empty` |
 | `mrb_hash_fetch` | fn | ✅ | ✅ | `RHash::lookup2` |
-| `mrb_hash_foreach` | fn | ✅ | ✅ | `RHash::foreach` — magnus's shape: each pair converted through `TryConvert`, the closure answering `ForEach::{Continue,Stop}` or an `Err` (magnus's `Delete` is dropped: mruby's foreach has no delete path); a closure `Err` or panic stops the walk and surfaces as `Err`; a visit that changes the pair count ends the walk with `RuntimeError` "hash modified" (below mruby 4.1 the walk runs over a copy of the pairs and checks the count itself, since mruby's own walk overruns a deletion ahead of it); `RHash::to_hash_map` / `to_btree_map` convert each pair inside the same walk |
+| `mrb_hash_foreach` | fn | ✅ | ✅ | `RHash::foreach` — magnus's shape: each pair converted through `TryConvert`, the closure answering `ForEach::{Continue,Stop}` or an `Err` (magnus's `Delete` is dropped: mruby's foreach has no delete path); a closure `Err` or panic stops the walk and surfaces as `Err`; a visit that changes the pairs ends the walk where mruby's walk raises for it (below mruby 4.1 the walk runs over a copy of the pairs, since mruby's own walk overruns a deletion ahead of it); `RHash::to_hash_map` / `to_btree_map` convert each pair inside the same walk |
 | `mrb_hash_get` | fn | ✅ | ✅ | `RHash::aref` |
 | `mrb_hash_key_p` | fn | ✅ | ✅ | `RHash::has_key` |
 | `mrb_hash_keys` | fn | ✅ | ✅ | `RHash::keys` |
