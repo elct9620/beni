@@ -116,9 +116,10 @@ impl RString {
     /// String, the dispatching counterpart of `buf_append`, the way Ruby's
     /// `String#concat` accepts a non-string argument. A non-string
     /// `other` runs the same coercion as `ReprValue::to_r_string`, which
-    /// may raise; appending to a frozen receiver raises `FrozenError`.
-    /// The call runs under exception protection, so either
-    /// surfaces as `Err` rather than long-jumping.
+    /// may raise. Appending to a frozen receiver then raises
+    /// `FrozenError`, even when `other` is or coerces to an empty String,
+    /// as `buf_append` does. The call runs under exception protection, so
+    /// either surfaces as `Err` rather than long-jumping.
     #[inline]
     pub fn concat(self, mrb: &Mrb, other: Value) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -131,6 +132,10 @@ impl RString {
             unsafe {
                 sys::mrb_str_concat(mrb.as_ptr(), self.0.as_raw(), other.as_raw());
             }
+            // An append that returned to a frozen receiver appended no
+            // bytes, which mruby before 4.1 lets through.
+            #[cfg(mruby_lt_4_1)]
+            self.refuse_frozen(mrb);
         })
     }
 

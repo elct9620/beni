@@ -265,8 +265,20 @@ fn concat_surfaces_frozen_receiver_as_err() {
             .expect("the test source must compile and run"),
     )
     .expect("a frozen String literal is String-tagged");
-    let result = frozen.concat(&mrb, mrb.str_new(b"more").unwrap().as_value());
-    assert!(matches!(result, Err(Error::Exception(_))));
+    let frozen_error = mrb.exc_get(c"FrozenError").unwrap();
+    // An argument that is, or coerces to, an empty String appends no bytes
+    // and is refused all the same.
+    for other in [b"more".as_slice(), b""] {
+        let Err(err) = frozen.concat(&mrb, mrb.str_new(other).unwrap().as_value()) else {
+            panic!("a frozen receiver refuses {other:?}");
+        };
+        assert!(err.is_kind_of(&mrb, frozen_error));
+    }
+    let Err(err) = frozen.concat(&mrb, beni::value::qnil().as_value()) else {
+        panic!("a frozen receiver refuses nil");
+    };
+    assert!(err.is_kind_of(&mrb, frozen_error));
+    assert_eq!(frozen.owned_bytes(&mrb), b"fixed".to_vec());
 }
 
 #[test]
