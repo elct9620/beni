@@ -215,6 +215,17 @@ impl Mrb {
     /// `vendor/mruby/src/hash.c`). Mirrors magnus's `Ruby::hash_new_capa`.
     #[inline]
     pub fn hash_new_capa(&self, capa: usize) -> Result<RHash, Error> {
+        // mruby sizes the entry table as `sizeof(hash_entry) * capa` in a
+        // `size_t` (`ea_resize`, `vendor/mruby/src/hash.c`): on a 32-bit
+        // target a capacity it accepts can wrap that product, leaving a
+        // table smaller than the capacity it records. Such a capacity gets
+        // the refusal mruby gives one its table cannot hold.
+        if capa
+            .checked_mul(core::mem::size_of::<[sys::mrb_value; 2]>())
+            .is_none()
+        {
+            return Err(crate::try_convert::argument_error(self, "hash too big"));
+        }
         let capa = crate::value::narrow_len(capa);
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;
