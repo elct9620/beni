@@ -441,6 +441,25 @@ fn cmp_yields_none_for_a_number_against_nan() {
 }
 
 #[test]
+fn equality_answers_a_value_against_itself_without_dispatch() {
+    let mrb = open_mrb();
+
+    // Identity decides before any method runs, so a NaN is equal to itself.
+    let nan = f32::NAN.into_value(&mrb);
+    assert!(matches!(nan.equal(&mrb, nan), Ok(true)));
+    assert!(matches!(nan.eql(&mrb, nan), Ok(true)));
+
+    // A raising `==` / `eql?` is never reached for the object itself.
+    let obj = mrb
+        .eval::<Value>(
+            "o = Object.new; def o.==(x); raise 'no'; end; def o.eql?(x); raise 'no'; end; o",
+        )
+        .expect("the test source must compile and run");
+    assert!(matches!(obj.equal(&mrb, obj), Ok(true)));
+    assert!(matches!(obj.eql(&mrb, obj), Ok(true)));
+}
+
+#[test]
 fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
     use core::cmp::Ordering;
 

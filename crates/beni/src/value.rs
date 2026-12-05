@@ -507,10 +507,12 @@ pub trait ReprValue: private::ReprValue {
         widen(unsafe { sys::mrb_obj_id(self.as_value().0) })
     }
 
-    /// `mrb_equal(mrb, self, other)` — Ruby `==` equality. May run a
-    /// user-defined `==`, so it runs under the same protection as
-    /// exception protection: `Ok(bool)` for the comparison, or `Err` when the
-    /// dispatched method raises.
+    /// `mrb_equal(mrb, self, other)` — Ruby `==` equality. A value
+    /// `is_equal` to `other` answers `true` without running `==`, as
+    /// magnus's `equal` does, so a NaN equals itself while `cmp` yields
+    /// nothing for it. Any other pair may run a user-defined `==`, so it
+    /// runs under exception protection: `Ok(bool)` for the comparison, or
+    /// `Err` when the dispatched method raises.
     #[inline]
     fn equal<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<bool, Error> {
         mrb.protect(|mrb| {
@@ -524,8 +526,10 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_eql(mrb, self, other)` — Ruby `eql?`, the stricter equality
-    /// `Hash` keys use. May run a user-defined `eql?`, so like `equal`
-    /// it runs under protection: `Ok(bool)` or `Err` on a raise.
+    /// `Hash` keys use. A value `is_equal` to `other` answers `true`
+    /// without running `eql?`, as in `equal`; any other pair may run a
+    /// user-defined `eql?`, so it runs under protection: `Ok(bool)` or
+    /// `Err` on a raise.
     #[inline]
     fn eql<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<bool, Error> {
         mrb.protect(|mrb| {

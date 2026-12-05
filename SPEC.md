@@ -1173,14 +1173,14 @@ These operations test identity, equality, order, and type:
 |---|---|
 | `equal?` | object identity — the same object or not; a total predicate |
 | `object_id` | mruby's integer identifier: one object always answers the same id, while distinct values may share one, a Float's id deriving from its value; dispatches nothing, never raises; total |
-| `==` / `eql?` | Ruby value and hash-key equality; may run a user-defined `==` or `eql?` |
+| `==` / `eql?` | Ruby value and hash-key equality; a value `equal?` to the other is equal to it without running any method, mirroring `magnus`; any other pair may run a user-defined `==` or `eql?` |
 | comparison | three-way order by Ruby's `<=>`: less, equal, or greater |
 | `is_a?` | an instance of a given class or module, walking the ancestry as Ruby's `is_a?` does |
 | `instance_of?` | a direct instance of a given class or module |
 | class | the class the value belongs to |
 | `respond_to?` | whether the value answers to a named method; a total predicate |
 
-A comparison yields nothing when the two values are incomparable. It may run a user-defined `<=>`, and a raise inside it surfaces as an `Err`. It is distinct from equality: it ranks rather than tests sameness.
+A comparison yields nothing when the two values are incomparable. It may run a user-defined `<=>`, and a raise inside it surfaces as an `Err`. It is distinct from equality: it ranks rather than tests sameness, so a NaN is equal to itself while a comparison of it with itself yields nothing.
 
 For `instance_of?`, only the class the value belongs to matches, so neither a superclass nor a module ever does.
 
