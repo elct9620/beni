@@ -322,8 +322,8 @@ impl RArray {
         })
     }
 
-    /// mruby 4.1's `join_ary` (`vendor/mruby/src/array.c`): the same
-    /// calls in the same order, with each entered array held in
+    /// mruby 4.1's walk (`join_ary`, `vendor/mruby/src/array.c`): the
+    /// same calls in the same order, with each entered array held in
     /// `entered` until the walk leaves it. A raise long-jumps across this
     /// frame, so it holds no value that needs dropping.
     #[cfg(not(mruby_lt_4_1))]
