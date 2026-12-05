@@ -1387,19 +1387,19 @@ fn arithmetic_computes_on_integers_and_floats() {
     let mrb = open_mrb();
 
     // Integer operands yield an Integer result, like Ruby's 2 + 3 == 5.
-    let sum = integer(&mrb, 2)
-        .add(&mrb, 3i32.into_value(&mrb))
+    let sum: Integer = integer(&mrb, 2)
+        .add(&mrb, integer(&mrb, 3))
         .expect("2 + 3 computes");
-    assert_eq!(i32::try_convert(sum, &mrb).ok(), Some(5));
+    assert_eq!(i32::try_convert(sum.as_value(), &mrb).ok(), Some(5));
     // Subtraction and multiplication follow the same Integer path.
-    let diff = integer(&mrb, 10)
-        .sub(&mrb, 4i32.into_value(&mrb))
+    let diff: i32 = integer(&mrb, 10)
+        .sub(&mrb, integer(&mrb, 4))
         .expect("10 - 4 computes");
-    assert_eq!(i32::try_convert(diff, &mrb).ok(), Some(6));
-    let product = integer(&mrb, 6)
-        .mul(&mrb, 7i32.into_value(&mrb))
+    assert_eq!(diff, 6);
+    let product: i32 = integer(&mrb, 6)
+        .mul(&mrb, integer(&mrb, 7))
         .expect("6 * 7 computes");
-    assert_eq!(i32::try_convert(product, &mrb).ok(), Some(42));
+    assert_eq!(product, 42);
 }
 
 #[test]
@@ -1409,48 +1409,42 @@ fn arithmetic_widens_a_mixed_operand_to_float() {
     // A float operand widens the result to a Float, like Ruby's
     // 2 + 3.5 == 5.5; f64::from_value reads only the Float tag, so a Some
     // confirms the result is a Float, not an Integer.
-    let sum = integer(&mrb, 2)
-        .add(&mrb, 3.5f32.into_value(&mrb))
-        .expect("2 + 3.5 computes");
+    let half =
+        Float::from_value(3.5f32.into_value(&mrb)).expect("a float converts to a Float handle");
+    let sum: Value = integer(&mrb, 2).add(&mrb, half).expect("2 + 3.5 computes");
     assert_eq!(f64::try_convert(sum, &mrb).ok(), Some(5.5));
     // The float receiver path widens the same way.
-    let product = Float::from_value(1.5f32.into_value(&mrb))
+    let product: Value = Float::from_value(1.5f32.into_value(&mrb))
         .expect("a float converts to a Float handle")
-        .mul(&mrb, 4i32.into_value(&mrb))
+        .mul(&mrb, integer(&mrb, 4))
         .expect("1.5 * 4 computes");
     assert_eq!(f64::try_convert(product, &mrb).ok(), Some(6.0));
 }
 
 #[test]
-fn arithmetic_rejects_a_non_numeric_operand() {
+fn arithmetic_rejects_a_numeric_it_does_not_know() {
     let mrb = open_mrb();
 
-    // mrb_num_add dispatches on the numeric tag: a non-numeric right
-    // operand raises TypeError, caught into Err rather than long-jumping.
-    assert!(matches!(
-        integer(&mrb, 1).add(&mrb, beni::value::qnil().as_value()),
-        Err(Error::Exception(_))
-    ));
     // A Numeric of a Ruby subclass is no number mrb_num_add knows, so it
-    // raises the TypeError mruby names, caught the same way.
+    // raises the TypeError mruby names, caught into Err rather than
+    // long-jumping, as receiver and as operand.
     let custom = mrb
         .eval::<NumericValue>("class BeniCustomNumber < Numeric; end; BeniCustomNumber.new")
         .expect("a Ruby subclass of Numeric converts to NumericValue");
-    match custom.add(&mrb, 1i32.into_value(&mrb)) {
-        Err(Error::Exception(exc)) => assert_eq!(exc.classname(&mrb), "TypeError"),
-        other => panic!("a custom Numeric receiver must raise TypeError, got {other:?}"),
+    for added in [
+        custom.add::<_, Value>(&mrb, integer(&mrb, 1)),
+        integer(&mrb, 1).add::<_, Value>(&mrb, custom),
+    ] {
+        match added {
+            Err(Error::Exception(exc)) => assert_eq!(exc.classname(&mrb), "TypeError"),
+            other => panic!("a custom Numeric must raise TypeError, got {other:?}"),
+        }
     }
     // The VM stays usable after the protected raise.
-    assert_eq!(
-        i32::try_convert(
-            integer(&mrb, 1)
-                .add(&mrb, 1i32.into_value(&mrb))
-                .expect("the VM survives the protected raise"),
-            &mrb
-        )
-        .ok(),
-        Some(2)
-    );
+    let sum: i32 = integer(&mrb, 1)
+        .add(&mrb, integer(&mrb, 1))
+        .expect("the VM survives the protected raise");
+    assert_eq!(sum, 2);
 }
 
 #[test]
@@ -1465,7 +1459,7 @@ fn arithmetic_surfaces_integer_overflow_as_err() {
     // overflow is forced at any width.
     let max = Integer::from_value(beni::sys::mrb_int::MAX.into_value(&mrb))
         .expect("an integer converts to an Integer handle");
-    match max.add(&mrb, 1i32.into_value(&mrb)) {
+    match max.add::<_, Value>(&mrb, integer(&mrb, 1)) {
         Err(Error::Exception(exc)) => {
             // A fixed-width config stays strict: the surfaced exception is
             // exactly the RangeError the SPEC mandates for that config.

@@ -765,8 +765,7 @@ to `5.5`. The result stays in mruby's value domain:
 | both integers, result beyond the configured integer width, against a bigint archive | an `Integer` of the arbitrary-width tag |
 | either operand a float | a `Float`; the integer operand widens |
 | integer arithmetic exceeding the configured integer width, against any other archive | an `Err` carrying a `RangeError` |
-| non-numeric left operand | an `Err` carrying a `TypeError` |
-| non-numeric right operand | an `Err` carrying a `TypeError` |
+| either operand of a Ruby subclass of `Numeric` | an `Err` carrying a `TypeError` |
 
 Each operation dispatches its receiver on the numeric tag rather than trusting
 it. magnus offers no mruby-native arithmetic — its `coerce_bin` routes through
@@ -1230,7 +1229,7 @@ Arithmetic adds, subtracts, or multiplies two numeric values into a new numeric 
 | both integers, result fits the configured integer width | an `Integer` of the fixed-width tag |
 | both integers, result beyond the configured integer width, against a bigint archive | an `Integer` of the arbitrary-width tag |
 | either operand a float | a `Float` |
-| either operand non-numeric | `Err` carrying a `TypeError` |
+| either operand of a Ruby subclass of `Numeric` | `Err` carrying a `TypeError` |
 | integer arithmetic exceeds the configured integer width, against any other archive | `Err` carrying a `RangeError` |
 
 ##### Splat coercion

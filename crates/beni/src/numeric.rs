@@ -52,30 +52,41 @@ impl TryConvert for NumericValue {
 /// by the handles it is implemented on. magnus's operators route through
 /// CRuby's coercion protocol (`rb_num_coerce_bin`), which mruby has no
 /// counterpart to, so these anchor on mruby's own `mrb_num_add`,
-/// `mrb_num_sub`, and `mrb_num_mul`, which answer only a numeric receiver.
+/// `mrb_num_sub`, and `mrb_num_mul`, which answer only numeric operands.
+/// They take the operand and answer the result as `coerce_bin` does: a
+/// `Numeric` in, a `TryConvert` out.
 ///
 /// ```compile_fail
 /// fn numeric<T: beni::Numeric>() {}
 /// numeric::<beni::Value>();
+/// ```
+///
+/// A value of another kind is no operand:
+///
+/// ```compile_fail
+/// fn add(mrb: &beni::Mrb, n: beni::Integer) -> Result<beni::Value, beni::Error> {
+///     use beni::Numeric;
+///     n.add(mrb, beni::value::qnil())
+/// }
 /// ```
 pub trait Numeric: ReprValue + Copy {
     /// Add `other` to `self`, Ruby's `+` on `Integer` and `Float` — `2 + 3`
     /// to `5`, `2 + 3.5` to `5.5`. The result stays an mruby `Value`: an
     /// Integer when both operands are integers and the result fits the
     /// configured integer width, a Float when either operand is a float, the
-    /// mixed case widening the integer operand. `mrb_num_add` dispatches its
-    /// receiver on the numeric tag, so a non-numeric operand, or a receiver
-    /// of a Ruby subclass of `Numeric`, raises `TypeError`
-    /// and an integer result past the configured width raises `RangeError` —
-    /// against a bigint archive it is an arbitrary-width Integer instead;
-    /// both raises run under exception protection, surfacing as `Err` rather than
-    /// long-jumping. The obsolete macro `mrb_num_plus` aliases `mrb_num_add`.
+    /// mixed case widening the integer operand, converted to `U`.
+    /// `mrb_num_add` dispatches on the numeric tag, so an operand of a Ruby
+    /// subclass of `Numeric` raises `TypeError`, and an integer result past
+    /// the configured width raises `RangeError` — against a bigint archive
+    /// it is an arbitrary-width Integer instead; both raises run under
+    /// exception protection, surfacing as `Err` rather than long-jumping.
+    /// The obsolete macro `mrb_num_plus` aliases `mrb_num_add`.
     #[inline]
-    fn add<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<Value, Error> {
-        mrb.protect(|mrb| {
+    fn add<T: Numeric, U: TryConvert>(self, mrb: &Mrb, other: T) -> Result<U, Error> {
+        let v = mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self` and
             // `other` originate from the same VM. `mrb_num_add` raises
-            // `TypeError` on a non-numeric operand and `RangeError` on an
+            // `TypeError` on an operand it does not know and `RangeError` on an
             // integer result past the configured width — both caught by
             // `protect` into `Err`.
             Value::from_raw_unchecked(unsafe {
@@ -85,22 +96,18 @@ pub trait Numeric: ReprValue + Copy {
                     other.as_value().as_raw(),
                 )
             })
-        })
+        })?;
+        U::try_convert(v, mrb)
     }
 
     /// Subtract `other` from `self`, Ruby's `-` on `Integer` and `Float`. The
-    /// result type and raises mirror `Numeric::add`: an Integer when both
-    /// operands are integers and the result fits the configured width, a Float
-    /// when either is a float; a non-numeric operand raises `TypeError` and an
-    /// integer result past the configured width raises `RangeError` (an
-    /// arbitrary-width Integer against a bigint archive), both caught by
-    /// exception protection. The obsolete macro `mrb_num_minus` aliases
-    /// `mrb_num_sub`.
+    /// result and raises mirror `Numeric::add`. The obsolete macro
+    /// `mrb_num_minus` aliases `mrb_num_sub`.
     #[inline]
-    fn sub<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<Value, Error> {
-        mrb.protect(|mrb| {
+    fn sub<T: Numeric, U: TryConvert>(self, mrb: &Mrb, other: T) -> Result<U, Error> {
+        let v = mrb.protect(|mrb| {
             // SAFETY: as `Numeric::add`. `mrb_num_sub` raises `TypeError` on
-            // a non-numeric operand and `RangeError` on an integer result
+            // an operand it does not know and `RangeError` on an integer result
             // past the configured width — both caught by `protect`.
             Value::from_raw_unchecked(unsafe {
                 sys::mrb_num_sub(
@@ -109,21 +116,17 @@ pub trait Numeric: ReprValue + Copy {
                     other.as_value().as_raw(),
                 )
             })
-        })
+        })?;
+        U::try_convert(v, mrb)
     }
 
     /// Multiply `self` by `other`, Ruby's `*` on `Integer` and `Float`. The
-    /// result type and raises mirror `Numeric::add`: an Integer when both
-    /// operands are integers and the result fits the configured width, a Float
-    /// when either is a float; a non-numeric operand raises `TypeError` and an
-    /// integer result past the configured width raises `RangeError` (an
-    /// arbitrary-width Integer against a bigint archive), both caught by
-    /// exception protection.
+    /// result and raises mirror `Numeric::add`.
     #[inline]
-    fn mul<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<Value, Error> {
-        mrb.protect(|mrb| {
+    fn mul<T: Numeric, U: TryConvert>(self, mrb: &Mrb, other: T) -> Result<U, Error> {
+        let v = mrb.protect(|mrb| {
             // SAFETY: as `Numeric::add`. `mrb_num_mul` raises `TypeError` on
-            // a non-numeric operand and `RangeError` on an integer result
+            // an operand it does not know and `RangeError` on an integer result
             // past the configured width — both caught by `protect`.
             Value::from_raw_unchecked(unsafe {
                 sys::mrb_num_mul(
@@ -132,7 +135,8 @@ pub trait Numeric: ReprValue + Copy {
                     other.as_value().as_raw(),
                 )
             })
-        })
+        })?;
+        U::try_convert(v, mrb)
     }
 }
 
