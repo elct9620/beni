@@ -1,5 +1,5 @@
-use crate::support::open_mrb;
 use crate::support::OwnedBytes;
+use crate::support::{open_mrb, pending_exception};
 use beni::prelude::*;
 use beni::{Ccontext, DumpOptions, Error, Module, Mrb, RString, TryConvert, Value};
 
@@ -15,7 +15,7 @@ fn eval_evaluates_a_valid_expression_to_its_value() {
 
     assert_eq!(i32::try_convert(got, &mrb).ok(), Some(3));
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "a successful eval must leave no pending exception"
     );
 }
@@ -33,7 +33,7 @@ fn eval_surfaces_a_raising_script_as_err() {
         other => panic!("a Ruby raise must surface as Error::Exception, got {other}"),
     }
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the pending exception must be cleared as the Err crosses out"
     );
 }
@@ -58,7 +58,7 @@ fn eval_surfaces_a_parse_failure_with_its_location() {
         other => panic!("a parse failure must surface as Error::Syntax, got {other}"),
     }
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "a program that never compiled leaves no exception on the handle"
     );
 }
@@ -112,7 +112,7 @@ fn structural_failure(mrb: &Mrb, blob: &[u8]) -> String {
         "the class mruby's own irep loader reports the same condition under"
     );
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(mrb).is_nil(),
         "the error carries the exception, so nothing stays pending"
     );
     err.message(mrb)
@@ -182,7 +182,7 @@ fn load_irep_hands_back_an_exception_the_program_raised() {
         "the program's own exception, not the loader's ScriptError"
     );
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the error carries the exception, so nothing stays pending"
     );
     assert!(err.message(&mrb).contains("from the loaded program"));

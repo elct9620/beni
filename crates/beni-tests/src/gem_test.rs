@@ -1,4 +1,4 @@
-use crate::support::open_mrb;
+use crate::support::{open_mrb, pending_exception};
 use beni::prelude::*;
 use beni::{Error, Gem, Module, Mrb, TryConvert, Value};
 
@@ -57,9 +57,9 @@ fn init_gem_installs_the_gem_surface() {
         .load_nstring(b"BeniGem::Widget.new.answer")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "evaluating the gem surface must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     assert_eq!(i32::try_convert(got, &mrb).ok(), Some(42));
 }

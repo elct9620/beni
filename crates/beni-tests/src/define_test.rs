@@ -1,4 +1,4 @@
-use crate::support::{open_mrb, same_object, Is};
+use crate::support::{open_mrb, pending_exception, same_object, Is};
 use beni::prelude::*;
 use beni::{IntoValue, Module, Mrb, RClass, TryConvert, Value};
 
@@ -161,7 +161,10 @@ fn class_defined_answers_a_total_bool_for_top_level_names() {
     // An undefined name reads `false` instead of raising — the
     // predicate is total.
     assert!(!mrb.class_defined(c"BeniNeverDefined"));
-    assert!(mrb.pending_exc().is_nil(), "the predicate must not raise");
+    assert!(
+        pending_exception(&mrb).is_nil(),
+        "the predicate must not raise"
+    );
 }
 
 #[test]
@@ -234,9 +237,9 @@ fn define_error_yields_an_exception_class_ruby_code_rescues() {
         )
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the rescue must leave no pending exception: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     assert_eq!(got.to_string(&mrb), "BeniRaisedError:raised from Rust");
 }
@@ -508,7 +511,7 @@ fn define_global_const_surfaces_a_frozen_object_as_err() {
 
     assert!(err.is_kind_of(&mrb, frozen_error));
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the caught exception must not stay pending"
     );
 }

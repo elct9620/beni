@@ -1,4 +1,4 @@
-use crate::support::{hashes_on_the_heap, open_mrb, Is};
+use crate::support::{hashes_on_the_heap, open_mrb, pending_exception, Is};
 use beni::prelude::*;
 use beni::scan_args::scan_args;
 use beni::TryConvert;
@@ -183,9 +183,9 @@ fn block_given_reports_whether_a_block_was_passed() {
         .load_nstring(b"$beni_block_recv.block_report")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the predicate must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     assert_eq!(bool::try_convert(without, &mrb).ok(), Some(false));
 

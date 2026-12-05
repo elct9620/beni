@@ -2,7 +2,7 @@ use beni::prelude::*;
 use beni::{Error, IntoValue, Mrb, RArray, RString, TryConvert, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::support::{open_mrb, Is};
+use crate::support::{open_mrb, pending_exception, Is};
 use beni::Module;
 
 static TYPE_ERROR_BODY_RAN: AtomicBool = AtomicBool::new(false);
@@ -326,9 +326,9 @@ fn a_returned_handle_reaches_ruby_as_the_object_it_names() {
             .load_nstring::<beni::Value>(probe.as_bytes())
             .expect("the probe must compile and run");
         assert!(
-            mrb.pending_exc().is_nil(),
+            pending_exception(&mrb).is_nil(),
             "`{probe}` must not raise: {}",
-            mrb.pending_exc().to_string(&mrb)
+            pending_exception(&mrb).to_string(&mrb)
         );
         assert!(
             got.is::<beni::Qtrue>(),

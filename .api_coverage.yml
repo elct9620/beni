@@ -508,7 +508,6 @@ get_args_formats:
   "!": { status: covered, via: "scan_args + TryConvert<Option<T>>, or Mrb::block_proc's required block" }
   "+": { status: covered, via: "scan_args + ReprValue::check_frozen" }
 subsumed:
-  mrb_check_error: "`Mrb::clear_error` — clears the pending exception through `mrb_clear_error` when one is set (`mrb_check_error`, `vendor/mruby/src/error.c`); whether one was set, the bool it returns, is what `Mrb::pending_exc` answers before the clear"
   mrb_intern_cstr: "`IntoId` for `&CStr` — interns the bytes before the NUL through `Mrb::intern`, the length the `CStr` carries standing in for the C form's `strlen`"
   mrb_debug_get_position: "`DebugInspector::frame_lineno` with `DebugInspector::frame_path` — both reads in one call"
   mrb_istruct_copy: "`Inline::set` with `Inline::get` — the payload copied between two inline structs of the same type, whose layout the type already carries"
@@ -597,6 +596,7 @@ declined:
   mrb_ro_data_p: "tests whether a C pointer falls in the binary's read-only section (`mrb_ro_data_p`, `vendor/mruby/include/mruby/value.h`), mruby's own string-literal optimisation — it takes a pointer, not a value, and no typed caller holds one to ask about"
   mrb_cptr_value: "boxes a bare `void*` into a value — the graduation rule: a raw pointer crossing into the typed domain, and reading it back answers the same untyped pointer, so no typed shape carries more than the raw call. mruby uses it as the context an `mrb_ensure` callback reads (`mrb_addrinfo_getaddrinfo`, `vendor/mruby/mrbgems/mruby-socket/src/socket.c`), which a Rust closure carries; Rust data an object owns crosses through `TypedData`"
   mrb_obj_itself: "answers its receiver (`mrb_obj_itself`, `vendor/mruby/src/object.c`), which a typed caller already holds"
+  mrb_check_error: "answers whether an exception is pending and clears it (`mrb_check_error`, `vendor/mruby/src/error.c`); a typed operation clears the slot before it answers, so a typed caller never finds one pending, and what a raw `beni::sys` call leaves there is cleared by `Mrb::clear_error`"
 conditional:
   mrb_locale_from_utf8: "`_WIN32` — the header (`mrb_locale_from_utf8`, `vendor/mruby/include/mruby.h`) makes it an identity macro off Windows, where there is no encoding to convert"
   mrb_locale_free: "`_WIN32` — see `mrb_locale_from_utf8`"

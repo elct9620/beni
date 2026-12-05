@@ -1,4 +1,4 @@
-use crate::support::{open_mrb, same_object, Is, OwnedBytes};
+use crate::support::{open_mrb, pending_exception, same_object, Is, OwnedBytes};
 use beni::prelude::*;
 use beni::{
     ExceptionClass, FromValue, IntoValue, RArray, RClass, RHash, RModule, RObject, RString,
@@ -117,9 +117,9 @@ fn container_downcast_includes_subclass_instances() {
         .load_nstring::<beni::Value>(b"class MyAry < Array; end; MyAry.new")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the Array subclass must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     // The tag, not the classname, decides: the instance reports
@@ -155,9 +155,9 @@ fn class_family_downcasts_accept_exactly_their_own_tags() {
             .load_nstring(source)
             .expect("the test source must compile and run");
         assert!(
-            mrb.pending_exc().is_nil(),
+            pending_exception(&mrb).is_nil(),
             "evaluating the source must not raise: {}",
-            mrb.pending_exc().to_string(&mrb)
+            pending_exception(&mrb).to_string(&mrb)
         );
 
         let label = String::from_utf8_lossy(source);
@@ -218,9 +218,9 @@ fn exception_class_downcast_accepts_exactly_exception_classes() {
             .load_nstring(source)
             .expect("the test source must compile and run");
         assert!(
-            mrb.pending_exc().is_nil(),
+            pending_exception(&mrb).is_nil(),
             "evaluating the source must not raise: {}",
-            mrb.pending_exc().to_string(&mrb)
+            pending_exception(&mrb).to_string(&mrb)
         );
         assert_eq!(
             ExceptionClass::from_value(value).is_some(),
@@ -506,5 +506,5 @@ fn a_pair_whose_key_raises_while_the_hash_stores_it_is_left_out() {
     let hash = RHash::from_value(map.try_into_value(&mrb).unwrap()).expect("a Hash");
 
     assert_eq!(hash.len(), 1);
-    assert!(mrb.pending_exc().is_nil());
+    assert!(pending_exception(&mrb).is_nil());
 }

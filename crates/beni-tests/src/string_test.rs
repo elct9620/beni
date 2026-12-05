@@ -1,5 +1,5 @@
-use crate::support::OwnedBytes;
 use crate::support::{open_mrb, same_object};
+use crate::support::{pending_exception, OwnedBytes};
 use beni::prelude::*;
 use beni::TryConvert;
 use beni::{Ccontext, Error, FromValue, IntoValue, RString, TryIntoValue};
@@ -61,9 +61,9 @@ fn buf_append_surfaces_frozen_receiver_as_err() {
     )
     .expect("a frozen String literal is String-tagged");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "freezing the string must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     let result = frozen.buf_append(&mrb, mrb.str_new(b"more").unwrap());
@@ -85,9 +85,9 @@ fn cat_surfaces_frozen_receiver_as_err() {
     )
     .expect("a frozen String literal is String-tagged");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "freezing the string must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     let result = frozen.cat(&mrb, b"more");

@@ -1,4 +1,4 @@
-use crate::support::open_mrb;
+use crate::support::{open_mrb, pending_exception};
 use beni::prelude::*;
 use beni::{IntoValue, Value};
 
@@ -93,7 +93,7 @@ fn keyed_operations_surface_a_raising_key_as_err() {
         b"class BeniBoomKey; def hash; raise 'no'; end; def eql?(o); raise 'no'; end; end; BeniBoomKey.new",
     ).expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the key class must not raise"
     );
 
@@ -142,7 +142,7 @@ fn read_surfaces_a_raising_default_as_err() {
     )
     .expect("a Hash is Hash-tagged");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "building the hash must not raise"
     );
 

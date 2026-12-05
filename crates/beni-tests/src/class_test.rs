@@ -1,4 +1,4 @@
-use crate::support::{open_mrb, same_object, Is};
+use crate::support::{open_mrb, pending_exception, same_object, Is};
 use beni::prelude::*;
 use beni::TryConvert;
 use beni::{
@@ -141,9 +141,9 @@ fn symbol_key_registers_private_singleton_and_module_function() {
         .load_nstring(b"BeniSymModFn.mod_seven")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "calling the Symbol-keyed module function must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 }
@@ -295,7 +295,10 @@ fn class_defined_answers_a_total_bool_within_a_namespace() {
     // An undefined nested name reads `false` instead of raising — the
     // predicate is total.
     assert!(!outer.class_defined(&mrb, c"NoSuchInner"));
-    assert!(mrb.pending_exc().is_nil(), "the predicate must not raise");
+    assert!(
+        pending_exception(&mrb).is_nil(),
+        "the predicate must not raise"
+    );
 }
 
 #[test]
@@ -307,7 +310,7 @@ fn new_instance_surfaces_a_raising_initialize_as_err() {
     cxt.load_nstring::<beni::Value>(b"class BeniBoomInit; def initialize; raise 'no'; end; end")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the class must not raise"
     );
 
@@ -334,7 +337,7 @@ fn registering_onto_a_frozen_class_surfaces_as_err() {
     cxt.load_nstring::<beni::Value>(b"class BeniFrozenReg; end; BeniFrozenReg.freeze")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining and freezing must not raise"
     );
     let class = mrb
@@ -368,7 +371,7 @@ fn private_method_rejects_public_dispatch_but_is_attached() {
     // SAFETY: `mrb` is alive; the code literal is NUL-terminated.
     // `mrb_load_string` absorbs the raise into `mrb->exc`.
     let _ = unsafe { beni::sys::mrb_load_string(mrb.as_ptr(), c"BeniPrivate.new.secret".as_ptr()) };
-    let exc = mrb.pending_exc();
+    let exc = pending_exception(&mrb);
     assert!(
         !exc.is_nil(),
         "public dispatch of a private method must raise"
@@ -494,9 +497,9 @@ fn define_module_function_attaches_to_module_and_includers() {
         .load_nstring(b"BeniModFn.seven")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "calling the module function must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     assert_eq!(i64::try_convert(direct, &mrb).expect("an Integer"), 7);
 
@@ -508,9 +511,9 @@ fn define_module_function_attaches_to_module_and_includers() {
         )
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "calling the mixed-in private form must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     assert_eq!(i64::try_convert(included, &mrb).expect("an Integer"), 7);
 }
@@ -531,9 +534,9 @@ fn module_function_instance_form_is_private() {
     cxt.load_nstring::<beni::Value>(b"class BeniModUserPriv; include BeniModFnPriv; end")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the includer must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     // The mixed-in instance form is private: dispatching it with an
@@ -569,9 +572,9 @@ fn const_set_binds_a_constant_readable_from_ruby() {
         .load_nstring::<beni::Value>(b"BeniConstHost::ANSWER")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "reading the constant must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     assert!(
         got.is::<beni::Integer>(),
@@ -931,9 +934,9 @@ fn real_resolves_a_singleton_class_to_its_attached_object_class() {
         .load_nstring(b"BeniRealTarget.singleton_class")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "reaching the singleton class must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     let sclass = RClass::from_value(sclass_val).expect("a singleton class is a class handle");
 
@@ -961,7 +964,10 @@ fn error_new_builds_an_exception_of_the_class_without_raising() {
 
     // Building does not raise; the object carries the class and the
     // message verbatim, ready to ride out as the Err.
-    assert!(mrb.pending_exc().is_nil(), "Error::new must not raise");
+    assert!(
+        pending_exception(&mrb).is_nil(),
+        "Error::new must not raise"
+    );
     let Error::Exception(exc) = &err else {
         panic!("Error::new builds an exception")
     };
@@ -981,7 +987,7 @@ fn new_str_carries_an_existing_string_value_without_raising() {
     let message = mrb.str_new(b"already a string").unwrap();
     let exc = runtime_error.new_str(&mrb, message).as_value();
 
-    assert!(mrb.pending_exc().is_nil(), "new_str must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "new_str must not raise");
     assert_eq!(exc.classname(&mrb), "RuntimeError");
     assert_eq!(Error::Exception(exc).message(&mrb), "already a string");
 }
@@ -1008,7 +1014,7 @@ fn path_reads_the_qualified_namespace_chain() {
     assert_eq!(top.path(&mrb), Some("BeniPathTop".to_string()));
 
     // The read is total — it leaves no pending exception behind.
-    assert!(mrb.pending_exc().is_nil(), "path must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "path must not raise");
 }
 
 #[test]
@@ -1021,7 +1027,7 @@ fn path_yields_none_for_an_anonymous_class() {
     let anon =
         RClass::new(&mrb, object).expect("creating an anonymous class under Object must succeed");
     assert_eq!(anon.path(&mrb), None);
-    assert!(mrb.pending_exc().is_nil(), "path must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "path must not raise");
 }
 
 #[test]

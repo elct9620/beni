@@ -1,4 +1,4 @@
-use crate::support::open_mrb;
+use crate::support::{open_mrb, pending_exception};
 use beni::prelude::*;
 use beni::{Ccontext, Error, FromValue, IntoValue, Range};
 
@@ -56,7 +56,7 @@ fn from_value_downcasts_by_the_range_tag() {
         .load_nstring(b"(1..5)")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "building the range literal must not raise"
     );
     assert!(Range::from_value(range_val).is_some());

@@ -1,4 +1,4 @@
-use crate::support::{open_mrb, Is};
+use crate::support::{open_mrb, pending_exception, Is};
 use beni::prelude::*;
 use beni::{Ccontext, Error, Module, Mrb, TryConvert, Value};
 
@@ -33,7 +33,7 @@ fn load_nstring_surfaces_a_raise_as_an_exception_error() {
         other => panic!("a raise must surface as Error::Exception, got {other}"),
     }
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the exception crosses out as Err with the handle left clean"
     );
 }
@@ -60,7 +60,7 @@ fn load_nstring_surfaces_a_parse_failure_with_its_location() {
         other => panic!("a parse failure must surface as Error::Syntax, got {other}"),
     }
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "a program that never compiled leaves no exception on the handle"
     );
 }
@@ -369,7 +369,7 @@ fn a_filename_too_long_to_be_a_symbol_fails_each_load_with_argument_error() {
             "{what} must carry the ArgumentError, got {err}"
         );
     }
-    assert!(mrb.pending_exc().is_nil());
+    assert!(pending_exception(&mrb).is_nil());
 }
 
 #[test]

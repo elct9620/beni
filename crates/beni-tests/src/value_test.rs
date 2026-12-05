@@ -1,4 +1,4 @@
-use crate::support::{open_mrb, same_object, Is, OwnedBytes};
+use crate::support::{open_mrb, pending_exception, same_object, Is, OwnedBytes};
 use beni::prelude::*;
 use beni::scan_args::scan_args;
 use beni::TryConvert;
@@ -192,9 +192,9 @@ fn handle_downcasts_discriminate_module_range_and_exception() {
         .load_nstring::<beni::Value>(b"RuntimeError.new('boom')")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the literals must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     // Each handle accepts exactly its own tag.
@@ -239,9 +239,9 @@ fn to_string_reads_a_string_subclass_result() {
         b"class BeniSubStr < String; end; class BeniHasSubToS; def to_s; BeniSubStr.new('sub'); end; end; BeniHasSubToS.new",
     ).expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the classes must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     assert_eq!(obj.to_string(&mrb), "sub");
@@ -273,16 +273,16 @@ fn inspect_falls_back_to_the_default_render_on_a_raising_inspect() {
         )
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the class must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     // A raising user inspect renders the default form instead, and the
     // protect frame leaves no pending exception behind.
     assert!(obj.inspect(&mrb).starts_with("#<BoomInspect:0x"));
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the swallowed raise must not leave a pending exception"
     );
 }
@@ -367,9 +367,9 @@ fn equal_surfaces_a_raising_user_method_as_err() {
         .load_nstring::<beni::Value>(b"class Boom; def ==(o); raise 'no'; end; end; Boom.new")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the class must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     // Comparing dispatches the user `==`, which raises — the raise
@@ -390,9 +390,9 @@ fn eql_surfaces_a_raising_user_method_as_err() {
         )
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the class must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     // `eql?` short-circuits on identity: comparing the object to
@@ -444,9 +444,9 @@ fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
         .load_nstring::<beni::Value>(b"class Narrow; def <=>(o); -3; end; end; Narrow.new")
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the classes must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     let other = mrb.str_new(b"x").unwrap().as_value();
@@ -469,9 +469,9 @@ fn cmp_surfaces_a_raising_user_method_as_err() {
         )
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the class must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     // Comparing dispatches the user `<=>`, which raises — the raise
@@ -492,9 +492,9 @@ fn dup_and_clone_surface_a_raising_initialize_copy_as_err() {
         )
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "defining the class must not raise: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
 
     // Both copies run `initialize_copy`, which raises — surfaced as
@@ -528,7 +528,7 @@ fn check_frozen_guards_frozen_and_immediate_receivers() {
         other => unreachable!("the guard must surface as Error::Exception, got {other}"),
     }
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the caught raise must not leave a pending exception"
     );
 
@@ -792,7 +792,7 @@ fn dup_copies_state_into_an_independent_object() {
     let orig = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
 
     let orig = RObject::from_value(orig).expect("the source answers a plain object");
     let dup = RObject::from_value(orig.dup(&mrb).expect("dup does not raise"))
@@ -820,7 +820,7 @@ fn ivar_set_surfaces_a_frozen_receiver_as_err() {
     let frozen = cxt
         .load_nstring(b"Object.new.freeze")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let frozen = RObject::from_value(frozen).expect("the source answers a plain object");
     assert!(matches!(
         frozen.ivar_set(&mrb, x, one),
@@ -837,7 +837,7 @@ fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
     let module = cxt
         .load_nstring(b"module BeniConstHost; FOO = 7; end; BeniConstHost")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let module = RModule::from_value(module).expect("the source answers a module");
 
     // A defined constant reads back its value.
@@ -867,7 +867,7 @@ fn cvar_get_reads_a_class_variable_and_surfaces_an_absent_one_as_err() {
     let class = cxt
         .load_nstring(b"class BeniCvHost; @@count = 3; end; BeniCvHost")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let class = RClass::from_value(class).expect("the source answers a class");
 
     // A defined class variable reads back its value.
@@ -897,7 +897,7 @@ fn const_set_assigns_a_constant() {
     let module = cxt
         .load_nstring(b"module BeniConstWriteHost; end; BeniConstWriteHost")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let module = RModule::from_value(module).expect("the source answers a module");
 
     // A fresh constant assigned on a module reads back its value.
@@ -922,7 +922,7 @@ fn const_remove_removes_a_constant_and_treats_an_absent_one_as_a_no_op() {
     let module = cxt
         .load_nstring(b"module BeniConstRemoveHost; GONE = 5; end; BeniConstRemoveHost")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let module = RModule::from_value(module).expect("the source answers a module");
 
     // Removing a defined constant succeeds and clears its presence.
@@ -954,7 +954,7 @@ fn const_defined_at_answers_only_for_the_receivers_own_constant() {
           class BeniConstAtChild < BeniConstAtParent; end; BeniConstAtChild",
         )
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let child = RClass::from_value(child).expect("the source answers a class");
 
     let owned = mrb.intern(b"OWNED").expect("the name interns");
@@ -994,7 +994,7 @@ fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
     let class = cxt
         .load_nstring(b"class BeniCvWriteHost; end; BeniCvWriteHost")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let class = RClass::from_value(class).expect("the source answers a class");
 
     // A class variable assigned on a class reads back its value.
@@ -1014,7 +1014,7 @@ fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
     let frozen = cxt
         .load_nstring(b"BeniCvWriteHost.freeze")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "freezing must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "freezing must not raise");
     let frozen = RClass::from_value(frozen).expect("the source answers a class");
     assert!(matches!(
         frozen.cvar_set(&mrb, total, 6i32),
@@ -1034,7 +1034,7 @@ fn cvar_defined_tests_class_variable_presence_walking_the_ancestry() {
           class BeniCvChild < BeniCvParent; end; BeniCvChild",
         )
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let child = RClass::from_value(child).expect("the source answers a class");
 
     // A class variable defined on an ancestor is present on the
@@ -1057,7 +1057,7 @@ fn cvar_accessors_accept_a_singleton_class_receiver() {
     let sclass = cxt
         .load_nstring(b"class BeniCvSclassHost; end; BeniCvSclassHost.singleton_class")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let sclass = RClass::from_value(sclass).expect("a singleton class is a class handle");
 
     let sym = mrb.intern(b"@@through_sclass").expect("the name interns");
@@ -1079,7 +1079,7 @@ fn ivar_defined_tests_instance_variable_presence() {
     let obj = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let obj = RObject::from_value(obj).expect("the source answers a plain object");
 
     // A set instance variable is present; an unset one is not — the
@@ -1099,7 +1099,7 @@ fn ivar_remove_yields_the_former_value_and_clears_presence() {
     let obj = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let obj = RObject::from_value(obj).expect("the source answers a plain object");
 
     // Removing a set variable hands back its former value and leaves
@@ -1119,7 +1119,7 @@ fn ivar_remove_distinguishes_absent_from_a_removed_nil() {
     let obj = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, nil); o")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let obj = RObject::from_value(obj).expect("the source answers a plain object");
 
     // An absent variable yields None — distinct from a variable that
@@ -1146,7 +1146,7 @@ fn ivar_remove_surfaces_a_frozen_holder_as_err() {
     let frozen = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o.freeze; o")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
     let frozen = RObject::from_value(frozen).expect("the source answers a plain object");
     let x = mrb.intern(b"@x").expect("the name interns");
     assert!(matches!(
@@ -1164,7 +1164,7 @@ fn clone_carries_frozen_state_where_dup_drops_it() {
     let frozen = cxt
         .load_nstring::<beni::Value>(b"Object.new.freeze")
         .expect("the test source must compile and run");
-    assert!(mrb.pending_exc().is_nil(), "setup must not raise");
+    assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
 
     // clone is the deeper copy — it preserves the frozen state;
     // dup always yields an unfrozen object.
@@ -1209,9 +1209,9 @@ fn as_break_views_a_real_escaping_break() {
         .expect("the test source must compile and run");
 
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the protected yield must not leave a pending exception: {}",
-        mrb.pending_exc().to_string(&mrb)
+        pending_exception(&mrb).to_string(&mrb)
     );
     assert_eq!(i32::try_convert(got, &mrb).ok(), Some(88));
 }

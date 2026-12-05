@@ -9,6 +9,25 @@ pub fn open_mrb() -> Mrb {
     Mrb::open().expect("Mrb::open failed — is an mruby archive linked?")
 }
 
+/// The exception the interpreter holds pending, or `nil` when none is.
+/// A typed operation clears the slot before it answers, so a test reads
+/// it to prove nothing leaked, or after a raw `beni::sys` call that
+/// leaves its raise there. The slot keeps the exception alive until it
+/// is cleared.
+pub fn pending_exception(mrb: &Mrb) -> Value {
+    // SAFETY: `mrb` is a live interpreter, and a non-null `exc` is the
+    // exception object mruby left pending.
+    let exc = unsafe { (*mrb.as_ptr()).exc };
+    if exc.is_null() {
+        beni::value::qnil().as_value()
+    } else {
+        // SAFETY: `exc` points at a live exception object (see above).
+        unsafe {
+            <Value as beni::sys::FromRawValue>::from_raw(beni::sys::mrb_obj_value(exc.cast()))
+        }
+    }
+}
+
 /// How many fresh dynamic symbols interning runs the interpreter's
 /// symbol sweep: one past mruby 4.1's `MRB_SYMBOL_MAX`.
 #[cfg(mruby_gte_4_1)]

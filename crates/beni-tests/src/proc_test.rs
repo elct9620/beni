@@ -1,4 +1,4 @@
-use crate::support::{hashes_on_the_heap, open_mrb};
+use crate::support::{hashes_on_the_heap, open_mrb, pending_exception};
 use beni::prelude::*;
 use beni::TryConvert;
 use beni::{Ccontext, DumpOptions, Error, FromValue, IntoValue, Mrb, Proc, RArray, Value};
@@ -11,9 +11,9 @@ fn proc_from(mrb: &Mrb, src: &[u8]) -> Proc {
         .load_nstring(src)
         .expect("the test source must compile and run");
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(mrb).is_nil(),
         "compiling the proc literal must not raise: {}",
-        mrb.pending_exc().to_string(mrb)
+        pending_exception(mrb).to_string(mrb)
     );
     Proc::from_value(value).expect("a proc literal carries MRB_TT_PROC")
 }

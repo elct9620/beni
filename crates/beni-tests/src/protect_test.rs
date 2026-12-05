@@ -1,4 +1,4 @@
-use crate::support::open_mrb;
+use crate::support::{open_mrb, pending_exception};
 use beni::prelude::*;
 use beni::Error;
 
@@ -33,7 +33,7 @@ fn protect_surfaces_a_raw_binding_raise_as_err_on_a_clean_handle() {
         other => panic!("a Ruby raise must surface as Error::Exception, got {other}"),
     }
     assert!(
-        mrb.pending_exc().is_nil(),
+        pending_exception(&mrb).is_nil(),
         "the caught exception must not stay pending on the handle"
     );
 }

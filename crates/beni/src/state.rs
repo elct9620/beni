@@ -196,12 +196,9 @@ impl Mrb {
         unsafe { &*(mrb_ref as *const *mut sys::mrb_state as *const Mrb) }
     }
 
-    /// Return the currently pending mruby exception, or `nil` if
-    /// none. Reads `mrb->exc`
-    /// directly through the bindgen-exposed struct field; does NOT
-    /// clear the field — callers pair this with `Mrb::clear_error`
-    /// after they have captured class/message/backtrace.
-    pub fn pending_exc(&self) -> Value {
+    /// The pending exception, or `nil` when none is, left in the slot
+    /// for the caller to clear once it holds the exception.
+    pub(crate) fn pending_exc(&self) -> Value {
         // SAFETY: `self.state` is alive by the `&self` borrow. The
         // `exc` field is exposed by bindgen as `*mut RObject`; when
         // non-null it is the boxed exception's object pointer, which
