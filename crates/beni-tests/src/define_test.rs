@@ -148,19 +148,22 @@ fn module_get_surfaces_name_error_for_missing_module() {
 }
 
 #[test]
-fn class_defined_answers_a_total_bool_for_top_level_names() {
+fn const_defined_answers_a_total_bool_for_top_level_names() {
     let mrb = open_mrb();
+    let object = mrb.class_object();
 
-    // A defined top-level class reads `true` by name and by Symbol
-    // key — both route through `mrb_class_defined_id`.
-    mrb.define_class(c"BeniDefined", mrb.class_object())
+    // A defined top-level class reads `true` by name and by Symbol key.
+    mrb.define_class(c"BeniDefined", object)
         .expect("defining the class must succeed");
-    assert!(mrb.class_defined(c"BeniDefined"));
-    assert!(mrb.class_defined(beni::Symbol::new(&mrb, "BeniDefined").expect("the name interns")));
+    assert!(object.const_defined(&mrb, c"BeniDefined"));
+    assert!(object.const_defined(
+        &mrb,
+        beni::Symbol::new(&mrb, "BeniDefined").expect("the name interns")
+    ));
 
     // An undefined name reads `false` instead of raising — the
     // predicate is total.
-    assert!(!mrb.class_defined(c"BeniNeverDefined"));
+    assert!(!object.const_defined(&mrb, c"BeniNeverDefined"));
     assert!(
         pending_exception(&mrb).is_nil(),
         "the predicate must not raise"

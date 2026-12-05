@@ -108,24 +108,6 @@ pub trait Module: Object + private::ClassLike {
         })
     }
 
-    /// `mrb_class_defined_under_id(mrb, self, name)` — TRUE when a
-    /// class or module is defined under `self::name`. The name is a
-    /// symbol-or-name key (`IntoId`), routed through the `_id` form
-    /// like `class_get`. A total predicate: an undefined name reads
-    /// `false` rather than raising, so it is the precondition test
-    /// before a namespaced fetching lookup that would raise on a
-    /// missing name. A name too long to intern can never be bound, so
-    /// it reads `false` too.
-    fn class_defined<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
-        let Ok(sym) = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name) else {
-            return false;
-        };
-        // SAFETY: `mrb` is alive; `self` originates from the same
-        // VM; `sym` was interned against it. `mrb_class_defined_under_id`
-        // is a constant-existence lookup that does not raise.
-        unsafe { sys::mrb_class_defined_under_id(mrb.as_ptr(), self.raw(), sym.to_raw()) }
-    }
-
     /// `mrb_define_method_id(mrb, self, name, func, aspec)` — register
     /// an instance method from a `method!`-wrapped Rust function. The
     /// name is a symbol-or-name key (`IntoId`). The aspec is derived

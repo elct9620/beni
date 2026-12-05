@@ -47,10 +47,10 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_check_intern_str` | fn | ✅ | ✅ | `Mrb::check_symbol` — an mruby String value's bytes pass to the check this convenience wrapper forwards to |
 | `mrb_check_string_type` | fn | ✅ | ✅ | subsumed: `FromValue` -> `RString` — the nil-returning String tag check (`mrb_check_string_type`, `vendor/mruby/src/object.c`), see `mrb_check_array_type` |
 | `mrb_check_type` | fn | ✅ | ✅ | subsumed: the `FromValue` downcasts — the raising assertion over a raw `enum mrb_vtype` (`mrb_check_type`, `vendor/mruby/src/object.c`); every tag a typed caller can name has a downcast whose `None` it raises from, so the assertion tests nothing the typed surface cannot |
-| `mrb_class_defined` | fn | ✅ | ✅ | `Mrb::class_defined` with a name key — interns and routes through `mrb_class_defined_id` |
-| `mrb_class_defined_id` | fn | ✅ | ✅ | `Mrb::class_defined` with an `Id` key (the symbol-or-name key) — a total bool predicate, never raises |
-| `mrb_class_defined_under` | fn | ✅ | ✅ | `Module::class_defined` with a name key — interns and routes through `mrb_class_defined_under_id` |
-| `mrb_class_defined_under_id` | fn | ✅ | ✅ | `Module::class_defined` with an `Id` key (the symbol-or-name key) — a total bool predicate, never raises |
+| `mrb_class_defined` | fn | ✅ | ✅ | subsumed: `Module::const_defined` on `Mrb::class_object` — the same constant test on Object, the name key interned first |
+| `mrb_class_defined_id` | fn | ✅ | ✅ | subsumed: `Module::const_defined` on `Mrb::class_object` — the same constant test on Object |
+| `mrb_class_defined_under` | fn | ✅ | ✅ | subsumed: `Module::const_defined_at` — the same own-table constant test, the name key interned first |
+| `mrb_class_defined_under_id` | fn | ✅ | ✅ | subsumed: `Module::const_defined_at` — the same own-table constant test |
 | `mrb_class_get` | fn | ✅ | ✅ | `Mrb::class_get` with a name key — interns and routes through `mrb_class_get_id` |
 | `mrb_class_get_id` | fn | ✅ | ✅ | `Mrb::class_get` with an `Id` key (the symbol-or-name key, magnus `IntoId`) |
 | `mrb_class_get_under` | fn | ✅ | ✅ | `Module::class_get` with a name key — interns and routes through `mrb_class_get_under_id` |

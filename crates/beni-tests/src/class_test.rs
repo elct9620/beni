@@ -273,7 +273,7 @@ fn module_get_surfaces_err_for_missing_and_non_module() {
 }
 
 #[test]
-fn class_defined_answers_a_total_bool_within_a_namespace() {
+fn const_defined_at_answers_a_total_bool_within_a_namespace() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -284,17 +284,16 @@ fn class_defined_answers_a_total_bool_within_a_namespace() {
         .define_class(&mrb, c"Inner", object)
         .expect("defining the nested class must succeed");
 
-    // A defined nested name reads `true` by name and by Symbol key —
-    // both route through `mrb_class_defined_under_id`.
-    assert!(outer.class_defined(&mrb, c"Inner"));
-    assert!(outer.class_defined(
+    // A defined nested name reads `true` by name and by Symbol key.
+    assert!(outer.const_defined_at(&mrb, c"Inner"));
+    assert!(outer.const_defined_at(
         &mrb,
         beni::Symbol::new(&mrb, "Inner").expect("the name interns")
     ));
 
     // An undefined nested name reads `false` instead of raising — the
     // predicate is total.
-    assert!(!outer.class_defined(&mrb, c"NoSuchInner"));
+    assert!(!outer.const_defined_at(&mrb, c"NoSuchInner"));
     assert!(
         pending_exception(&mrb).is_nil(),
         "the predicate must not raise"
@@ -1309,13 +1308,13 @@ fn a_name_key_too_long_to_intern_surfaces_as_the_operations_own_argument_error()
 }
 
 #[test]
-fn class_defined_answers_false_for_a_name_too_long_to_intern() {
+fn const_defined_answers_false_for_a_name_too_long_to_intern() {
     let mrb = open_mrb();
     let name =
         std::ffi::CString::new(vec![b'a'; u16::MAX as usize]).expect("the name holds no NUL");
 
-    assert!(!mrb.class_defined(name.as_c_str()));
-    assert!(!mrb.class_object().class_defined(&mrb, name.as_c_str()));
+    assert!(!mrb.class_object().const_defined(&mrb, name.as_c_str()));
+    assert!(!mrb.class_object().const_defined_at(&mrb, name.as_c_str()));
 }
 
 #[test]
@@ -1333,7 +1332,7 @@ fn a_rust_string_key_reaches_the_same_definition_as_the_c_string_name() {
         .define_method(&mrb, String::from("answer"), beni::method!(answer_seven, 0))
         .expect("registering a method under a String key must succeed");
 
-    assert!(mrb.class_defined(c"BeniStrKeyed"));
+    assert!(mrb.class_object().const_defined(&mrb, c"BeniStrKeyed"));
     let instance = mrb
         .class_get(c"BeniStrKeyed")
         .expect("the class is fetchable by its C-string name")

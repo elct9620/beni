@@ -119,7 +119,7 @@ fn class_variable_and_constant_names_follow_ruby() {
     assert!(mrb.define_class(c"lower", class).is_err());
     assert!(mrb.define_module(c"__hidden__").is_err());
     assert!(!class.const_defined(&mrb, c"lower"));
-    assert!(!mrb.class_defined(c"__hidden__"));
+    assert!(!mrb.class_object().const_defined(&mrb, c"__hidden__"));
     assert!(class.cvar_set(&mrb, c"@@one", 1).is_ok());
     assert!(class.const_set(&mrb, c"BeniNamed", 1).is_ok());
 }

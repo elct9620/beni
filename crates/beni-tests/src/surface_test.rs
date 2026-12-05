@@ -329,7 +329,6 @@ fn full_api_surface_is_reachable_from_outside() {
     let _: for<'a> fn(&Mrb, &'a value::Opaque<RClass>) -> &'a RClass = Mrb::get_inner_ref;
     let _ = Mrb::check_id;
     let _ = Mrb::check_symbol;
-    let _ = Mrb::class_defined::<&core::ffi::CStr>;
     let _ = debug::DebugInspector::frame_depth;
     let _ = debug::DebugInspector::frame_path;
     let _ = debug::DebugInspector::frame_lineno;

@@ -9,7 +9,6 @@
 //!   * `mrb_module_new` — create an anonymous module, bound to no
 //!     constant name.
 //!   * `mrb_class_get` / `mrb_module_get` — look one up by name.
-//!   * `mrb_class_defined` — test whether one is defined by name.
 //!   * `mrb_exc_get_id` — look up a built-in exception class by name.
 //!   * `define_global_function` — register a module function of
 //!     `Kernel`.
@@ -112,25 +111,6 @@ impl Mrb {
             // SAFETY: as `define_module`.
             RClass::from_raw_unchecked(unsafe { sys::mrb_class_get_id(mrb.as_ptr(), sym) })
         })
-    }
-
-    /// `mrb_class_defined_id(mrb, name)` — TRUE when a class or module
-    /// is defined under `name` at top level. The name is a
-    /// symbol-or-name key (`IntoId`), routed through the `_id` form
-    /// like `class_get`. A total predicate: an undefined name reads
-    /// `false` rather than raising, so it is the precondition test
-    /// before a fetching lookup that would raise on a missing name. A
-    /// name too long to intern can never be bound, so it reads `false`
-    /// too.
-    #[inline]
-    pub fn class_defined<K: IntoId>(&self, name: K) -> bool {
-        let Ok(sym) = crate::symbol::key(self, crate::symbol::Namespace::Const, name) else {
-            return false;
-        };
-        // SAFETY: `self` is alive; `sym` was interned against the
-        // same VM. `mrb_class_defined_id` is a constant-existence
-        // lookup that does not raise.
-        unsafe { sys::mrb_class_defined_id(self.as_ptr(), sym.to_raw()) }
     }
 
     /// `mrb_exc_get_id(mrb, name)` — fetch the built-in exception

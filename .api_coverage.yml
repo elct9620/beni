@@ -135,10 +135,6 @@ typed:
   mrb_fiber_alive_p: "`Fiber::is_alive` — carried by the `fiber` capability feature"
   mrb_fiber_yield: "`Mrb::fiber_yield`, the `FiberYield` a registered method returns — carried by the `fiber` capability feature"
   mrb_check_frozen_value: "`ReprValue::check_frozen` — the frozen-state precondition guard, the `mrb_value` form a typed caller can reach"
-  mrb_class_defined: "`Mrb::class_defined` with a name key — interns and routes through `mrb_class_defined_id`"
-  mrb_class_defined_id: "`Mrb::class_defined` with an `Id` key (the symbol-or-name key) — a total bool predicate, never raises"
-  mrb_class_defined_under: "`Module::class_defined` with a name key — interns and routes through `mrb_class_defined_under_id`"
-  mrb_class_defined_under_id: "`Module::class_defined` with an `Id` key (the symbol-or-name key) — a total bool predicate, never raises"
   mrb_class_get: "`Mrb::class_get` with a name key — interns and routes through `mrb_class_get_id`"
   mrb_class_get_id: "`Mrb::class_get` with an `Id` key (the symbol-or-name key, magnus `IntoId`)"
   mrb_class_get_under: "`Module::class_get` with a name key — interns and routes through `mrb_class_get_under_id`"
@@ -513,6 +509,10 @@ get_args_formats:
   "!": { status: covered, via: "scan_args + TryConvert<Option<T>>, or Mrb::block_proc's required block" }
   "+": { status: covered, via: "scan_args + ReprValue::check_frozen" }
 subsumed:
+  mrb_class_defined: "`Module::const_defined` on `Mrb::class_object` — the same constant test on Object, the name key interned first"
+  mrb_class_defined_id: "`Module::const_defined` on `Mrb::class_object` — the same constant test on Object"
+  mrb_class_defined_under: "`Module::const_defined_at` — the same own-table constant test, the name key interned first"
+  mrb_class_defined_under_id: "`Module::const_defined_at` — the same own-table constant test"
   mrb_ary_unshift_values: "`RArray::unshift` — Ruby's `ary.unshift(*argv)`, the same array as unshifting each value, last first"
   mrb_intern_cstr: "`IntoId` for `&CStr` — interns the bytes before the NUL through `Mrb::intern`, the length the `CStr` carries standing in for the C form's `strlen`"
   mrb_debug_get_position: "`DebugInspector::frame_lineno` with `DebugInspector::frame_path` — both reads in one call"
