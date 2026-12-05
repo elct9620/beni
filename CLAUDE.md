@@ -44,6 +44,8 @@ Each package copies its upstream. Where a shape came from is never a reason to k
 
 For `beni`, magnus decides the name, signature, receiver, carrying trait, and whether an operation is `unsafe`. Read magnus from its latest release's source, and mruby from `vendor/mruby`, before a claim reaches SPEC or a comment. Growing `beni` toward magnus's surface is the product goal.
 
+What an operation answers is the running mruby release's C function: a user on each release sees that release's behavior. `beni` departs from it only for the guard a safe signature needs, and never answers as another release.
+
 ### Magnus Naming
 
 Names follow magnus's C function index (`src/lib.rs`), and a function it leaves unnamed takes the same rules.
