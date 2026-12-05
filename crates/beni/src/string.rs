@@ -457,13 +457,21 @@ impl RString {
     /// trailing junk or an empty string — raises `ArgumentError`. Without
     /// it, the parse reads the way Ruby's `String#to_i` does: the leading
     /// integer, ignoring trailing characters, and `0` when no integer
-    /// begins the bytes. Either way a positive `base` outside 2 through 36
-    /// raises `ArgumentError`, and an integer beyond the configured integer
+    /// begins the bytes. Either way a `base` naming no radix from 2 through
+    /// 36 raises `ArgumentError`, and an integer beyond the configured integer
     /// width of an archive without bigint raises `RangeError`. The call
     /// runs under exception protection, so each surfaces as `Err` rather
     /// than long-jumping.
     #[inline]
     pub fn to_integer(self, mrb: &Mrb, base: i32, badcheck: bool) -> Result<crate::Integer, Error> {
+        // mruby before 4.1 negates a negative base before checking it, which
+        // overflows the most negative `mrb_int`; 4.1 refuses that base
+        // first (`mrb_str_len_to_integer`, `vendor/mruby/src/string.c`).
+        #[cfg(all(mruby_lt_4_1, not(mrb_int64)))]
+        if base == i32::MIN {
+            let class = mrb.exc_get(c"ArgumentError")?;
+            return Err(Error::new(mrb, class, &format!("illegal radix {base}")));
+        }
         mrb.protect(|mrb| {
             // SAFETY: `self` is String-tagged by the newtype contract;
             // `mrb` is alive inside the protect frame. Each raise of

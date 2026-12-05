@@ -645,6 +645,23 @@ fn a_lenient_integer_parse_surfaces_an_illegal_radix_as_err() {
 }
 
 #[test]
+fn to_integer_surfaces_a_negative_base_past_any_radix_as_err() {
+    let mrb = open_mrb();
+
+    // A negative base names the radix it negates, so one past -36 is as
+    // illegal as a positive one past 36, down to the most negative base.
+    for base in [-37, i32::MIN] {
+        let Err(err) = mrb.str_new(b"10").unwrap().to_integer(&mrb, base, false) else {
+            panic!("base {base} names no radix");
+        };
+        assert!(
+            err.is_kind_of(&mrb, mrb.exc_get(c"ArgumentError").unwrap()),
+            "base {base} raises ArgumentError"
+        );
+    }
+}
+
+#[test]
 fn to_dbl_parses_a_float_string() {
     let mrb = open_mrb();
 
