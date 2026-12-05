@@ -552,11 +552,11 @@ pub trait ReprValue: private::ReprValue {
     /// are the same object, Ruby's `equal?`. A pure identity compare:
     /// it dispatches nothing, so it never raises and yields a `bool`.
     #[inline]
-    fn is_equal(self, mrb: &Mrb, other: Value) -> bool {
+    fn is_equal<T: ReprValue>(self, mrb: &Mrb, other: T) -> bool {
         // SAFETY: `mrb` is alive; `self` and `other` share the VM by
         // the interpreter pairing. `mrb_obj_equal` only inspects the
         // two values' identity.
-        unsafe { sys::mrb_obj_equal(mrb.as_ptr(), self.as_value().0, other.0) }
+        unsafe { sys::mrb_obj_equal(mrb.as_ptr(), self.as_value().0, other.as_value().0) }
     }
 
     /// `mrb_obj_id(self)` — a unique integer identifier for `self`,

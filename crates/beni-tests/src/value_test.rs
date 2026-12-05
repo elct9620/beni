@@ -326,6 +326,10 @@ fn equality_separates_value_eql_and_identity() {
     // not as a distinct equal-valued object.
     assert!(a.is_equal(&mrb, a));
     assert!(!a.is_equal(&mrb, b));
+
+    // Identity holds across handle types naming the same object.
+    let typed = mrb.str_new(b"hello").unwrap();
+    assert!(typed.as_value().is_equal(&mrb, typed));
 }
 
 #[test]

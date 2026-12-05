@@ -235,7 +235,7 @@ impl RArray {
     pub fn replace(self, mrb: &Mrb, other: RArray) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
             #[cfg(mruby_lt_4_1)]
-            if self.is_equal(mrb, other.as_value()) {
+            if self.is_equal(mrb, other) {
                 // SAFETY: `mrb` is alive inside the protect frame; the
                 // check raises `FrozenError` on a frozen receiver, caught
                 // by `protect`.

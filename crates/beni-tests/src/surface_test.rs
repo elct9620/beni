@@ -444,7 +444,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = <Value as ReprValue>::is_kind_of::<RClass>;
     let _ = <RObject as Object>::ivar_remove::<&core::ffi::CStr, Value>;
     let _ = <Value as ReprValue>::mul::<Value>;
-    let _ = <Value as ReprValue>::is_equal;
+    let _ = <Value as ReprValue>::is_equal::<Value>;
     let _ = <Value as ReprValue>::object_id;
     let _ = <RObject as Object>::singleton_class;
     let _ = <Value as ReprValue>::sub::<Value>;
