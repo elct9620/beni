@@ -32,17 +32,20 @@
 #                           each pair of adjacent supported mruby
 #                           releases: how many held, how many changed
 #                           and by how many statements, which no release
-#                           defines. Downloads the releases api:coverage
-#                           does; a query only, writes no file.
+#                           defines, and which held ones call a changed
+#                           function or macro. Downloads the releases
+#                           api:coverage does; a query only, writes no
+#                           file.
 #
 #   $ rake api:probe          — run the Ruby probes under tasks/probes/ on
 #   $ rake "api:probe[mrb_x]"   every supported release and print the
 #                             cases whose answers differ: the named C
 #                             functions, or else each one api:release_diff
-#                             finds changed, listing the changed ones no
-#                             probe covers. Builds each release's mruby
-#                             from upstream's default config under tmp/
-#                             once; a query only, gates nothing.
+#                             finds changed or calling a changed one,
+#                             listing those no probe covers. Builds each
+#                             release's mruby from upstream's default
+#                             config under tmp/ once; a query only, gates
+#                             nothing.
 #
 #   $ rake api:priority       — print the top 20 not-yet-typed embedder
 #   $ rake "api:priority[50]"   symbols in the order downstream calls
@@ -129,6 +132,8 @@ namespace :api do
            "#{result.changed.size} changed, #{result.undefined.size} without a definition"
       result.changed.each { |change| puts format("  +%<added>-4d -%<removed>-4d %<name>s", **change.to_h) }
       result.undefined.each { |name| puts "  undefined  #{name}" }
+      puts "[api:release_diff] #{result.callees.size} same definitions call a changed one"
+      result.callees.each { |callee| puts "  #{callee.name} -> #{callee.changed.join(", ")}" }
     end
   end
 end
@@ -159,7 +164,7 @@ namespace :api do
     changed = []
     if args.extras.empty?
       changed = BeniCoverage::ReleaseDiff.releases(BeniCoverage.mruby_version)
-                                         .flat_map { |*, result| result.changed.map(&:name) }.uniq
+                                         .flat_map { |*, result| result.leads }.uniq
     end
     begin
       names, unprobed = probe.scope(args.extras, changed, probe.available)

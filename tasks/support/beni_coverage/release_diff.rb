@@ -7,15 +7,22 @@ module BeniCoverage
   # definition is a function body, a header's static inline, a
   # function-like macro, or a definition written through such a macro;
   # every variant a name has, one per boxing mode, is compared together.
-  # A name no tree defines is counted apart and listed. The shims and
-  # helpers beni-sys defines itself are beni's code, not mruby's, so only
-  # what they call is compared. A tool's sources are left out: an
-  # mrbgem's `tools/` builds an executable, never the library beni links.
+  # A held definition still answers differently when what it calls
+  # changed, so each one is listed with its changed callees, one level
+  # deep: an mruby function, static or not, or a macro. A name no tree
+  # defines is counted apart and listed. The shims and helpers beni-sys
+  # defines itself are beni's code, not mruby's, so only what they call
+  # is compared. A tool's sources are left out: an mrbgem's `tools/`
+  # builds an executable, never the library beni links.
   module ReleaseDiff
-    Result = Data.define(:same, :changed, :undefined)
+    Result = Data.define(:same, :changed, :undefined, :callees) do
+      # The names whose answers may differ: those that changed, then the
+      # held ones calling a changed definition.
+      def leads = changed.map(&:name) + callees.map(&:name)
+    end
     Change = Data.define(:name, :added, :removed)
 
-    DEFINITION = /^(?:MRB_API\s+)?[A-Za-z_][\w\s*]*?\b(mrb_\w+)\s*\([^;{]*\)\s*\{/
+    DEFINITION = /^(?:MRB_API\s+)?[A-Za-z_][\w\s*]*?\b([a-z_]\w*)\s*\([^;{]*\)\s*\{/
     MACRO = /^[ \t]*#[ \t]*define[ \t]+(\w+)\(((?:[^\n]*\\\n)*[^\n]*)/
     WRAPPED = /^([A-Z][A-Z0-9_]*)\(\s*(?:MRB_API\s+)?[^;{()]*?\b(mrb_\w+)\s*\(/
     MACRO_CALL = /\b([A-Z][A-Z0-9_]+)\s*\(/
@@ -63,7 +70,8 @@ module BeniCoverage
       found = trees.map { |tree| bodies(tree) }
       undefined, held = names.partition { |name| found.none? { |defined| defined.key?(name) } }
       same, differs = held.partition { |name| unchanged?(name, found) }
-      Result.new(same:, changed: differs.map { |name| change(name, found) }, undefined:)
+      Result.new(same:, changed: differs.map { |name| change(name, found) }, undefined:,
+                 callees: CalleeDiff.held(same, found))
     end
 
     def unchanged?(name, found)
