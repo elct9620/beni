@@ -116,8 +116,9 @@ impl RString {
     }
 
     /// `mrb_str_resize(mrb, self, len)` — set this string's byte length
-    /// in place: shrinking drops the tail, growing leaves the new
-    /// trailing bytes undefined. The same handle keeps naming the
+    /// in place: shrinking drops the tail, growing extends it with zero
+    /// bytes, where mruby leaves them uninitialized, so a safe read never
+    /// reaches uninitialized memory. The same handle keeps naming the
     /// resized string. Resizing a frozen string raises `FrozenError`,
     /// and a `len` mruby's integer cannot hold (including a length at its
     /// maximum) raises `ArgumentError`; the call runs under
@@ -134,6 +135,7 @@ impl RString {
                 "string size too large",
             ));
         };
+        let old = self.len();
         mrb.protect_unit(|mrb| {
             // SAFETY: `self` is String-tagged by the newtype contract;
             // `mrb` is alive inside the protect frame. `mrb_str_resize`
@@ -142,7 +144,18 @@ impl RString {
             // a length at the integer maximum) — both long-jump, caught
             // by `protect`.
             unsafe { sys::mrb_str_resize(mrb.as_ptr(), self.0.as_raw(), len) };
-        })
+        })?;
+        let len = self.len();
+        if len > old {
+            // SAFETY: `mrb_str_resize` returned, so `mrb_str_modify` left
+            // this string owning a writable buffer of at least `len`
+            // bytes; `old..len` is the tail it grew and left unwritten.
+            unsafe {
+                let ptr = sys::mrb_rstring_ptr_func(self.0.as_raw()) as *mut u8;
+                core::ptr::write_bytes(ptr.add(old), 0, len - old);
+            }
+        }
+        Ok(())
     }
 
     /// `mrb_str_substr(mrb, self, beg, len)` — a substring by character

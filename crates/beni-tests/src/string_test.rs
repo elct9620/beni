@@ -282,12 +282,14 @@ fn resize_truncates_and_extends_in_place() {
     s.resize(&mrb, 5).expect("shrinking succeeds");
     assert_eq!(s.owned_bytes(&mrb), b"Hello".to_vec());
 
-    // Growing extends the length; the original prefix is preserved,
-    // the new tail's contents are unspecified, so only the length is
-    // asserted.
+    // Growing keeps the prefix and extends it with zero bytes, past both
+    // the embedded buffer and a heap one.
     s.resize(&mrb, 8).expect("growing succeeds");
-    assert_eq!(s.len(), 8);
-    assert_eq!(&s.owned_bytes(&mrb)[..5], b"Hello");
+    assert_eq!(s.owned_bytes(&mrb), b"Hello\0\0\0".to_vec());
+    s.resize(&mrb, 4096).expect("growing succeeds");
+    let bytes = s.owned_bytes(&mrb);
+    assert_eq!(&bytes[..5], b"Hello");
+    assert!(bytes[5..].iter().all(|&b| b == 0));
 }
 
 #[test]
