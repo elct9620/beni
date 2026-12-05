@@ -544,6 +544,7 @@ subsumed:
   mrb_check_hash_type: "`FromValue` -> `RHash` — the nil-returning Hash tag check (`mrb_check_hash_type`, `vendor/mruby/src/object.c`), see `mrb_check_array_type`"
   mrb_check_string_type: "`FromValue` -> `RString` — the nil-returning String tag check (`mrb_check_string_type`, `vendor/mruby/src/object.c`), see `mrb_check_array_type`"
   mrb_check_type: "the `FromValue` downcasts — the raising assertion over a raw `enum mrb_vtype` (`mrb_check_type`, `vendor/mruby/src/object.c`); every tag a typed caller can name has a downcast whose `None` it raises from, so the assertion tests nothing the typed surface cannot"
+  RARRAY_GETMEM: "`RArray::as_slice` — the macro writes the pointer and length `RARRAY_PTR` and `RARRAY_LEN` read into two out-parameters (`RARRAY_GETMEM`, `vendor/mruby/include/mruby/array.h`); a slice carries both"
 declined:
   MRB_ARGS_ARG: "an aspec no typed registration declares: magnus's arities name no optional count, so `scan_args` reads optionals under arity `-1` or `-2`"
   MRB_ARGS_BLOCK: "an aspec flag no typed registration declares: magnus's arities name no block, which `Mrb::block_proc` or `scan_args` reads"
@@ -597,10 +598,14 @@ declined:
   mrb_cptr_value: "boxes a bare `void*` into a value — the graduation rule: a raw pointer crossing into the typed domain, and reading it back answers the same untyped pointer, so no typed shape carries more than the raw call. mruby uses it as the context an `mrb_ensure` callback reads (`mrb_addrinfo_getaddrinfo`, `vendor/mruby/mrbgems/mruby-socket/src/socket.c`), which a Rust closure carries; Rust data an object owns crosses through `TypedData`"
   mrb_obj_itself: "answers its receiver (`mrb_obj_itself`, `vendor/mruby/src/object.c`), which a typed caller already holds"
   mrb_check_error: "answers whether an exception is pending and clears it (`mrb_check_error`, `vendor/mruby/src/error.c`); a typed operation clears the slot before it answers, so a typed caller never finds one pending, and what a raw `beni::sys` call leaves there is cleared by `Mrb::clear_error`"
+  mrb_nan_serial_next: "takes the next NaN count the float boxing macros stamp into a NaN (`mrb_nan_serial_next`, `vendor/mruby/include/mruby/value.h`); `IntoValue` for a Rust float already boxes through `mrb_float_value`, which draws it"
+  mrb_stream_is_unreadable: "asks whether a C `FILE*` fails its first read (`mrb_stream_is_unreadable`, `vendor/mruby/include/mruby/compile.h`); it takes no interpreter, and a Rust caller reads its source through `std::io` before handing the bytes to a load"
 conditional:
   mrb_locale_from_utf8: "`_WIN32` — the header (`mrb_locale_from_utf8`, `vendor/mruby/include/mruby.h`) makes it an identity macro off Windows, where there is no encoding to convert"
   mrb_locale_free: "`_WIN32` — see `mrb_locale_from_utf8`"
   mrb_utf8_from_locale: "`_WIN32` — see `mrb_locale_from_utf8`"
   mrb_utf8_free: "`_WIN32` — see `mrb_locale_from_utf8`"
+  mrb_mbs_to_wcs: "`_WIN32` — declared only on Windows (`mrb_mbs_to_wcs`, `vendor/mruby/include/mruby.h`): a code-page conversion between C buffers, the step `mrb_utf8_from_locale` and `mrb_locale_from_utf8` take"
+  mrb_wcs_to_mbs: "`_WIN32` — see `mrb_mbs_to_wcs`"
   mrb_msvc_snprintf: "`_MSC_VER` — MSVC's `snprintf` shim, absent from every toolchain beni builds with"
   mrb_gc_free_range: "`MRB_RANGE_EMBED` — beni's ABI names no boxing mode, and mruby then defaults to `MRB_WORD_BOXING` (`MRB_WORD_BOXING`, `vendor/mruby/include/mrbconf.h`), which embeds a Range's bounds and expands the macro to `((void)0)` (`mrb_gc_free_range`, `vendor/mruby/include/mruby/range.h`)"
