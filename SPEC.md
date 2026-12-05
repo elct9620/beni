@@ -1194,7 +1194,7 @@ These operations call, render, copy, or freeze a value:
 |---|---|
 | dispatch | call a Ruby method by symbol-or-name key with an argument list, returning its result through `TryConvert` into the requested type |
 | inspect | the value's debug string, Ruby's `inspect`; runs a user-defined `inspect` |
-| default render | the default `to_s` form as a new string; total, running no user Ruby |
+| default render | the default `to_s` form as a new string, running no user Ruby; an `Err` carrying `ArgumentError` past the string length limit |
 | `dup` | copy the object, running its `initialize_copy`; may raise |
 | string coercion | the value as a string, by the rules below; may raise |
 | freeze | freeze the value in place |
@@ -1202,7 +1202,7 @@ These operations call, render, copy, or freeze a value:
 
 Dispatch can also pass an explicit block — a typed `Proc` the method yields to — alongside the argument list. The plain dispatch is the no-block call; a caller wanting no block uses it rather than passing a nil block.
 
-A raise inside `inspect` yields the default render instead, as `magnus`'s `inspect` falls back to it, and a render answered as a Rust string replaces each byte sequence that is not UTF-8 with U+FFFD. Default render gives `#<ClassName>` for an immediate and `#<ClassName:0x...>` for a heap object. It builds from the class name without dispatching the value's own `to_s`.
+A raise inside `inspect` yields the default render instead, as `magnus`'s `inspect` falls back to it, and the class name where the default render is past the string length limit; a render answered as a Rust string replaces each byte sequence that is not UTF-8 with U+FFFD. Default render gives `#<ClassName>` for an immediate and `#<ClassName:0x...>` for a heap object. It builds from the class name without dispatching the value's own `to_s`.
 
 A `dup` copy is unfrozen and carries no singleton class; an immediate returns itself. The frozen check is a precondition guard, and an immediate counts as frozen.
 

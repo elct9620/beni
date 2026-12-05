@@ -299,7 +299,10 @@ fn any_to_s_renders_the_default_object_form() {
     let obj = cxt
         .load_nstring::<beni::Value>(b"class Plain; end; Plain.new")
         .expect("the test source must compile and run");
-    let rendered = obj.any_to_s(&mrb).owned_bytes(&mrb);
+    let rendered = obj
+        .any_to_s(&mrb)
+        .expect("a short class path renders")
+        .owned_bytes(&mrb);
     assert!(
         rendered.starts_with(b"#<Plain:0x"),
         "expected the default heap-object form, got {:?}",

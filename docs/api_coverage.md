@@ -28,7 +28,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `MRB_ARGS_REQ` | macro | ✅ | ✅ | a typed method's positional arity, derived by `Module::define_method` |
 | `MRB_ARGS_REST` | macro | ❌ | ✅ | defined as `MRB_ARGS_ANY` |
 | `mrb_alloca` | macro | ❌ | 🚫 | declined: VM scratch allocator, a `#define` over `mrb_temp_alloc` — see `mrb_malloc` |
-| `mrb_any_to_s` | fn | ✅ | ✅ | `ReprValue::any_to_s` — the default `to_s` render (`#<ClassName:0x...>`) built from the class name; unlike `ReprValue::to_r_string` it dispatches no `to_s`, and unlike `ReprValue::inspect` it runs no user `inspect`. Total, so it returns the RString directly |
+| `mrb_any_to_s` | fn | ✅ | ✅ | `ReprValue::any_to_s` — the default `to_s` render (`#<ClassName:0x...>`) built from the class name; unlike `ReprValue::to_r_string` it dispatches no `to_s`, and unlike `ReprValue::inspect` it runs no user `inspect`; a render past the string length limit answers `Err` |
 | `mrb_argnum_error` | fn | ✅ | ✅ | `Mrb::check_arity` |
 | `mrb_as_float` | macro | ✅ | ✅ | `TryConvert` for `f64` — the Float coercion read out, `Float::try_convert` then `Float::to_f64`; answers `f64`, which holds every configured float width |
 | `mrb_as_int` | macro | ✅ | ✅ | `TryConvert` for the Rust integers — the narrowed Integer coercion read out, `Integer::try_convert` then `Integer::to_i64` |

@@ -249,22 +249,24 @@ pub trait ReprValue: private::ReprValue {
     /// The value rendered through `to_r_string` — its `to_s` — and
     /// copied out as an owned Rust `String`, as magnus's `Display`
     /// renders a value. Where that coercion raises, the `any_to_s` render
-    /// stands in, so the render never fails.
+    /// stands in, and the class name where that render passes the string
+    /// length limit, so the render never fails.
     ///
     /// Bytes are read by length, so an embedded NUL survives. Each byte
     /// sequence that is not UTF-8 reads as U+FFFD.
     #[inline]
     fn to_string(self, mrb: &Mrb) -> String {
-        self.to_r_string(mrb)
-            .unwrap_or_else(|_| self.any_to_s(mrb))
-            .as_value()
-            .string_lossy(mrb)
+        match self.to_r_string(mrb).or_else(|_| self.any_to_s(mrb)) {
+            Ok(s) => s.as_value().string_lossy(mrb),
+            Err(_) => self.classname(mrb),
+        }
     }
 
     /// `mrb_inspect(mrb, self)` — the value's debug string, Ruby's
     /// `inspect`, copied out as an owned Rust `String`. Mirrors magnus's
     /// `inspect`: where the value's `inspect` raises, the `any_to_s`
-    /// render stands in, so the render never fails. Each byte sequence
+    /// render stands in, and the class name where that render passes the
+    /// string length limit, so the render never fails. Each byte sequence
     /// that is not UTF-8 reads as U+FFFD.
     #[inline]
     fn inspect(self, mrb: &Mrb) -> String {
@@ -274,25 +276,31 @@ pub trait ReprValue: private::ReprValue {
             // `inspect` and may raise — caught by `protect` into `Err`.
             Value::from_raw_unchecked(unsafe { sys::mrb_inspect(mrb.as_ptr(), self.as_value().0) })
         })
-        .unwrap_or_else(|_| self.any_to_s(mrb).as_value())
-        .string_lossy(mrb)
+        .or_else(|_| self.any_to_s(mrb).map(ReprValue::as_value))
+        .map_or_else(|_| self.classname(mrb), |s| s.string_lossy(mrb))
     }
 
     /// `mrb_any_to_s(mrb, self)` — the value's default `to_s` render as a
     /// new `RString`: `#<ClassName>` for an immediate, `#<ClassName:0x...>`
     /// for a heap object. Built from the class name without dispatching the
     /// value's own `to_s`, so it is the render `to_r_string` falls back to
-    /// and runs no user Ruby — total, returning the string directly.
+    /// and runs no user Ruby. A render whose growing buffer passes the
+    /// archive's string length limit (`mrb_str_cat`,
+    /// `vendor/mruby/src/string.c`) surfaces as `Err` carrying mruby's
+    /// `ArgumentError`, under exception protection.
     #[inline]
-    fn any_to_s(self, mrb: &Mrb) -> crate::RString {
-        // SAFETY: `mrb` is alive; `self` originates from the same VM.
-        // `mrb_any_to_s` reads the class name and object id only, so it
-        // returns a String-tagged value without dispatching user Ruby —
-        // the unchecked wrap accepts it.
-        let v = Value::from_raw_unchecked(unsafe {
-            sys::mrb_any_to_s(mrb.as_ptr(), self.as_value().0)
-        });
-        unsafe { RString::from_value_unchecked(v) }
+    fn any_to_s(self, mrb: &Mrb) -> Result<crate::RString, Error> {
+        mrb.protect(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame; `self`
+            // originates from the same VM. `mrb_any_to_s` reads the class
+            // name and object id only, dispatching no user Ruby, and
+            // returns a String-tagged value; its length-limit raise is
+            // caught by `protect`.
+            let v = Value::from_raw_unchecked(unsafe {
+                sys::mrb_any_to_s(mrb.as_ptr(), self.as_value().0)
+            });
+            unsafe { RString::from_value_unchecked(v) }
+        })
     }
 
     /// `mrb_funcall_argv(mrb, self, sym, argc, argv)` — invoke
