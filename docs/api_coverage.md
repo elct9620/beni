@@ -174,8 +174,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_prepend_module` | fn | ✅ | ✅ | `Module::prepend_module` |
 | `mrb_print_backtrace` | fn | ✅ | ❌ |  |
 | `mrb_print_error` | fn | ✅ | 🚫 | declined: writes the pending exception and its backtrace to the process's standard error (`mrb_print_error`, `vendor/mruby/src/error.c`) — no typed shape carries a write to the host's stderr, and SPEC holds the same line for the compiler's diagnostics: where a diagnostic is written is the host's choice, not beni's. `Error::message` and `Error::backtrace` hand a Rust caller the same text to write where it chooses |
-| `mrb_raise` | fn | ✅ | ✅ | `ExceptionClass::raise` |
-| `mrb_raisef` | fn | ✅ | ✅ | subsumed: `ExceptionClass::raise`, `Error::new` — the formatting variant of `mrb_raise`, whose body builds the message through mruby's own format engine and ends in the same `mrb_exc_raise` (`mrb_raisef`, `vendor/mruby/src/error.c`); a Rust caller formats the message in Rust before handing it over, the magnus-aligned shape SPEC's error contract names, so the engine is a means the Rust shape already carries rather than a capability of its own |
+| `mrb_raise` | fn | ✅ | ✅ | subsumed: `Error::new` — the body is `mrb_exc_raise(mrb, mrb_exc_new_str(mrb, c, mrb_str_new_cstr(mrb, msg)))` (`mrb_raise`, `vendor/mruby/src/error.c`); a method body returns the `Err` it builds and the dispatch bridge raises it, so a Rust string slice carries the message the C form measures |
+| `mrb_raisef` | fn | ✅ | ✅ | subsumed: `Error::new` — the formatting variant of `mrb_raise`, whose body builds the message through mruby's own format engine and ends in the same `mrb_exc_raise` (`mrb_raisef`, `vendor/mruby/src/error.c`); a Rust caller formats the message in Rust before handing it over, the magnus-aligned shape SPEC's error contract names, so the engine is a means the Rust shape already carries rather than a capability of its own |
 | `mrb_realloc` | fn | ✅ | 🚫 | declined: VM allocator — see `mrb_malloc` |
 | `mrb_realloc_simple` | fn | ✅ | 🚫 | declined: VM allocator, the non-raising variant — see `mrb_malloc` |
 | `mrb_recursive_func_p` | fn | ✅ | ❌ |  |

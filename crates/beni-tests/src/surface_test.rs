@@ -158,7 +158,6 @@ fn full_api_surface_is_reachable_from_outside() {
         let _ = RClass::set_instance_inline_tt::<Packed>;
     }
     let _ = InlineType::<i32>::new;
-    let _ = ExceptionClass::raise;
     let _ = ExceptionClass::new_str;
     let _ = <RClass as Module>::define_class::<&core::ffi::CStr>;
     let _ = <RClass as Module>::define_module::<&core::ffi::CStr>;

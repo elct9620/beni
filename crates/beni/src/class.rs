@@ -307,25 +307,6 @@ impl ExceptionClass {
         self.0
     }
 
-    /// `mrb_raise(mrb, self, msg)` — raise an exception of this class
-    /// with `msg`. Diverges — `mrb_raise` long-jumps out and never
-    /// returns to the caller.
-    ///
-    /// # Safety
-    ///
-    /// Only callable from contexts that mruby may unwind out of (C
-    /// bridges, `mrb_funcall` handlers, `mrb_protect_error` bodies).
-    /// The raise leaves the frames it crosses without returning through
-    /// them, and whether their destructors run is not guaranteed. None of
-    /// them may hold anything that could need dropping.
-    #[inline]
-    pub unsafe fn raise(self, mrb: &Mrb, msg: &core::ffi::CStr) -> ! {
-        // SAFETY: bridge frame — caller upholds the unwind contract.
-        // `mrb_raise` is declared as never returning and the binding
-        // carries that, so it satisfies the diverging signature.
-        unsafe { sys::mrb_raise(mrb.as_ptr(), self.0, msg.as_ptr()) }
-    }
-
     /// An exception of this class carrying `msg`, built without running
     /// `initialize`; `Error::new` is the public form. A message past the
     /// string length limit yields the `ArgumentError` mruby raises for it
