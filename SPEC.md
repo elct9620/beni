@@ -1292,37 +1292,41 @@ A top-level constant binds on the live `Mrb` handle as a constant assignment on 
 
 ##### Global variables
 
-A global variable belongs to the interpreter rather than to any value. So it reads, assigns, removes, and is defined as virtual on the live `Mrb` handle, symbol-or-name keyed; a key without a leading `$` names the global with one:
+A global variable belongs to the interpreter rather than to any value. So it reads, assigns, removes, and is defined as virtual on the live `Mrb` handle, symbol-or-name keyed. A key without a leading `$` names the global with one:
 
 | Operation | Behavior | `Err` when |
 |---|---|---|
 | read | converted through `TryConvert`; unset reads as `nil` | the conversion fails; a virtual getter raises |
 | remove | removing an unset global is a no-op | never |
 | assign | takes the value through `TryIntoValue` | the key or conversion fails; a virtual setter raises |
-| define virtual, from mruby 4.1 | backs the name with a getter and a setter, replacing any global or virtual global of that name | the key fails |
+| define virtual, from mruby 4.1 | replaces the name's global, virtual or not, with a getter and a setter | the key fails |
 
 The removal never dispatches Ruby, and removes a virtual global's getter and
 setter with it.
 
+###### Virtual globals
+
 A virtual global answers every read, Ruby's and the handle's, through its
-getter, and passes every assignment to its setter instead of storing the
-value. mruby calls both without a payload, so each is a Rust function wrapped
-for the registration, as a method body is, and closes over no state. A
-definition takes both: mruby calls the setter on every assignment, so a
-read-only global is one whose setter answers `Err`. mruby 4.0 has no virtual
-globals, so the definition exists from mruby 4.1 only. `magnus` offers no
-counterpart to CRuby's virtual variables.
+getter. It passes every assignment to its setter instead of storing the value.
+mruby calls both without a payload. So each is a Rust function wrapped for the
+registration, as a method body is, and closes over no state.
 
 | The Rust function | Takes | The Ruby code receives |
 |---|---|---|
 | getter | the interpreter | the value it returns |
-| setter | the interpreter and the assigned value through `TryConvert` | the assignment done, the value the setter returns discarded |
+| setter | the interpreter and the assigned value through `TryConvert` | the assignment done, the setter's value discarded |
 
-Each returns as a Rust-defined proc's body does, a `TryIntoValue` value or a
-`Result` of one, so neither returns a fiber yield. Its `Err`, a conversion
-`Err`, or a panic's exception carrying the panic's message is raised to the
-Ruby code reading or assigning the global, and answers the handle's read or
-assignment as its `Err`; a panic never unwinds into mruby's C frames.
+A definition takes both, since mruby calls the setter on every assignment; a
+read-only global's setter answers `Err`. Each returns as a Rust-defined proc's
+body does, a `TryIntoValue` value or a `Result` of one, so neither returns a
+fiber yield.
+
+Its `Err`, a conversion `Err`, or a panic's exception carrying the panic's
+message is raised to the Ruby code reading or assigning the global. The same
+error answers the handle's read or assignment as its `Err`.
+
+mruby 4.0 has no virtual globals, so the definition exists from mruby 4.1
+only. `magnus` offers no counterpart to CRuby's virtual variables.
 
 #### Classes, modules, and methods
 
