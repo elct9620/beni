@@ -30,12 +30,6 @@ class TestCoverageCalleeDiff < Minitest::Test
 
   def setup
     @root = Dir.mktmpdir
-    @trees = %w[old new].zip(["return 0;", "check(n); return 0;"]).map do |name, helper|
-      File.join(@root, name).tap do |tree|
-        FileUtils.mkdir_p(File.join(tree, "src"))
-        File.write(File.join(tree, "src/y.c"), format(SOURCE, helper:))
-      end
-    end
   end
 
   def teardown
@@ -43,7 +37,33 @@ class TestCoverageCalleeDiff < Minitest::Test
   end
 
   def test_a_held_definition_lists_the_changed_functions_it_calls
-    assert_equal [BeniCoverage::CalleeDiff::Callee.new(name: "mrb_forward", changed: %w[helper])],
-                 BeniCoverage::ReleaseDiff.compare(%w[mrb_forward mrb_kept], @trees).callees
+    trees = write_trees("return 0;", "check(n); return 0;")
+
+    assert_equal [BeniCoverage::CalleeDiff::Callee.new(name: "mrb_forward", changed: %w[helper])], callees(trees)
+  end
+
+  def test_a_static_callee_is_read_from_the_callers_own_file
+    trees = write_trees("return 0;", "return 0;")
+    write(trees.last, "src/z.c", "static int\nhelper(int n)\n{\n  other(n);\n}\n")
+
+    assert_empty callees(trees)
+  end
+
+  private
+
+  def callees(trees)
+    BeniCoverage::ReleaseDiff.compare(%w[mrb_forward mrb_kept], trees).callees
+  end
+
+  def write_trees(*helpers)
+    %w[old new].zip(helpers).map do |name, helper|
+      File.join(@root, name).tap { |tree| write(tree, "src/y.c", format(SOURCE, helper:)) }
+    end
+  end
+
+  def write(tree, path, source)
+    full = File.join(tree, path)
+    FileUtils.mkdir_p(File.dirname(full))
+    File.write(full, source)
   end
 end

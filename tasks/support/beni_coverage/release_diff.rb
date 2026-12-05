@@ -3,17 +3,14 @@
 module BeniCoverage
   # The mruby C functions and macros beni calls, compared definition by
   # definition between two releases: where a new release changed the code
-  # under beni's feet, for a reader to weigh before beni supports it. A
-  # definition is a function body, a header's static inline, a
-  # function-like macro, or a definition written through such a macro;
-  # every variant a name has, one per boxing mode, is compared together.
+  # under beni's feet, for a reader to weigh before beni supports it.
+  # Every variant a name has, one per boxing mode, is compared together.
   # A held definition still answers differently when what it calls
   # changed, so each one is listed with its changed callees, one level
   # deep: an mruby function, static or not, or a macro. A name no tree
   # defines is counted apart and listed. The shims and helpers beni-sys
   # defines itself are beni's code, not mruby's, so only what they call
-  # is compared. A tool's sources are left out: an mrbgem's `tools/`
-  # builds an executable, never the library beni links.
+  # is compared.
   module ReleaseDiff
     Result = Data.define(:same, :changed, :undefined, :callees) do
       # The names whose answers may differ: those that changed, then the
@@ -22,9 +19,6 @@ module BeniCoverage
     end
     Change = Data.define(:name, :added, :removed)
 
-    DEFINITION = /^(?:MRB_API\s+)?[A-Za-z_][\w\s*]*?\b([a-z_]\w*)\s*\([^;{]*\)\s*\{/
-    MACRO = /^[ \t]*#[ \t]*define[ \t]+(\w+)\(((?:[^\n]*\\\n)*[^\n]*)/
-    WRAPPED = /^([A-Z][A-Z0-9_]*)\(\s*(?:MRB_API\s+)?[^;{()]*?\b(mrb_\w+)\s*\(/
     MACRO_CALL = /\b([A-Z][A-Z0-9_]+)\s*\(/
 
     module_function
@@ -61,17 +55,24 @@ module BeniCoverage
 
     def own(header, lib_rs)
       helpers = Frequency.strip_comments(File.read(lib_rs)).scan(/\bpub (?:unsafe )?fn (mrb_\w+)/).flatten
-      header.scan(DEFINITION).flatten + helpers
+      header.scan(Definitions::DEFINITION).flatten + helpers
     end
 
     # How +names+ fare from the first of +trees+, an older release's mruby
     # tree, to the second.
     def compare(names, trees)
-      found = trees.map { |tree| bodies(tree) }
-      undefined, held = names.partition { |name| found.none? { |defined| defined.key?(name) } }
-      same, differs = held.partition { |name| unchanged?(name, found) }
+      files = trees.map { |tree| Definitions.files(tree) }
+      found = files.map { |defined| Definitions.merge(defined) }
+      undefined, same, differs = classify(names, found)
       Result.new(same:, changed: differs.map { |name| change(name, found) }, undefined:,
-                 callees: CalleeDiff.held(same, found))
+                 callees: CalleeDiff.held(same, files))
+    end
+
+    # +names+ split into those no release defines, those every release
+    # defines alike, and the rest.
+    def classify(names, found)
+      undefined, held = names.partition { |name| found.none? { |defined| defined.key?(name) } }
+      [undefined, *held.partition { |name| unchanged?(name, found) }]
     end
 
     def unchanged?(name, found)
@@ -88,72 +89,6 @@ module BeniCoverage
     # How many statements +count+ holds beyond +other+.
     def surplus(count, other)
       count.sum { |statement, n| [n - other.fetch(statement, 0), 0].max }
-    end
-
-    # Each mruby definition the library sources under +tree+ hold, as its
-    # statements with comments and spacing dropped.
-    def bodies(tree)
-      sources(tree).each_with_object({}) do |path, found|
-        source = Frequency.strip_comments(File.read(path, encoding: "UTF-8", invalid: :replace))
-        functions(source, found)
-        macros(source, found)
-      end
-    end
-
-    def sources(tree)
-      Dir.glob(File.join(tree, "{include,src,mrbgems}", "**", "*.{c,h}")).reject { |path| path.include?("/tools/") }
-    end
-
-    def functions(source, found)
-      source.to_enum(:scan, DEFINITION).each do
-        match = Regexp.last_match
-        (found[match[1]] ||= []).concat(statements(source[match.begin(0)...body_end(source, match.end(0))]))
-      end
-    end
-
-    # A function-like macro's replacement, and a function written through
-    # one: the invocation and the macro it names, compared together.
-    def macros(source, found)
-      defined = source.scan(MACRO).to_h { |name, rest| [name, statements(rest.delete("\\"))] }
-      defined.each { |name, body| (found[name] ||= []).concat(body) }
-      wrapped(source, defined, found)
-    end
-
-    def wrapped(source, defined, found)
-      source.to_enum(:scan, WRAPPED).each do
-        match = Regexp.last_match
-        (found[match[2]] ||= []).concat(statements(invocation(source, match)) + defined.fetch(match[1], []))
-      end
-    end
-
-    # The text of the macro invocation +match+ opens, through its closing
-    # parenthesis.
-    def invocation(source, match)
-      source[match.begin(0)...paren_end(source, match.begin(0) + match[1].length + 1)]
-    end
-
-    # Where the body whose opening brace ends at +from+ closes.
-    def body_end(source, from)
-      closing(source, from, "{", "}")
-    end
-
-    # Where the argument list whose opening parenthesis ends at +from+ closes.
-    def paren_end(source, from)
-      closing(source, from, "(", ")")
-    end
-
-    def closing(source, from, open, close)
-      depth = 1
-      index = from
-      while depth.positive? && index < source.length
-        depth += { open => 1, close => -1 }.fetch(source[index], 0)
-        index += 1
-      end
-      index
-    end
-
-    def statements(body)
-      body.split(/(?<=[;{}])/).map { |piece| piece.gsub(/\s+/, " ").strip }.reject(&:empty?)
     end
   end
 end
