@@ -57,7 +57,8 @@ require_relative "beni_coverage/report"
 # and each named with the typed item it was admitted for.
 #
 # The +release_diff+ query compares, body by body, the C functions beni
-# calls between adjacent supported releases (+ReleaseDiff+), so a new
+# calls, and those it cites without calling, between adjacent supported
+# releases (+ReleaseDiff+), so a new
 # release's changes under beni are counted rather than recalled. The
 # +probe+ query runs Ruby code reaching those functions on each release
 # (+Probe+), so a changed definition's answers are compared, not guessed.

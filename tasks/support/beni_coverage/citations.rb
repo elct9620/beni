@@ -16,6 +16,17 @@ module BeniCoverage
       (tracked_text(root) - skip).flat_map { |path| drift(path, File.read(File.join(root, path)), trees) }
     end
 
+    # The C names the citations in the text files git tracks under
+    # +root+ give as evidence, leaving out the paths in +skip+: a
+    # function, macro, type, or field, never a Ruby method.
+    def names(root, skip: [])
+      (tracked_text(root) - skip).flat_map { |path| named(File.read(File.join(root, path))) }.uniq.sort
+    end
+
+    def named(text)
+      text.scan(CITED).flat_map { |symbols, _file| symbols.scan(/`(\w+)`/).flatten }
+    end
+
     def tracked_text(root)
       IO.popen(["git", "-C", root, "ls-files", "-z"], &:read).split("\0").select do |path|
         full = File.join(root, path)

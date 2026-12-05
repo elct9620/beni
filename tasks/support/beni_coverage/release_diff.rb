@@ -23,15 +23,21 @@ module BeniCoverage
 
     module_function
 
-    # Each pair of adjacent supported releases with how the C functions
-    # and macros beni calls changed between them, oldest pair first. +staged+ is the
-    # release the vendor tree holds.
-    def releases(staged)
-      names = called(BENI_SRC, File.dirname(WRAPPER_H))
+    # Each pair of adjacent supported releases with how +names+ changed
+    # between them, oldest pair first: by default the C functions and
+    # macros beni calls. +staged+ is the release the vendor tree holds.
+    def releases(staged, names = called(BENI_SRC, File.dirname(WRAPPER_H)))
       trees = Releases::SUPPORTED.keys.zip(Releases.source_roots(staged))
       trees.each_cons(2).map do |(older, old_tree), (newer, new_tree)|
         [older, newer, compare(names, [old_tree, new_tree])]
       end
+    end
+
+    # The mruby names beni's tracked files cite as evidence but its code
+    # never calls: definitions beni copies or reads through. The report
+    # is left out: it copies the manifest's citations.
+    def cited_uncalled
+      Citations.names(ROOT, skip: [OUTPUT.delete_prefix("#{ROOT}/")]) - called(BENI_SRC, File.dirname(WRAPPER_H))
     end
 
     # The mruby names the typed crate under +beni_src+ calls through

@@ -62,6 +62,12 @@ class TestCoverageCitations < Minitest::Test
     assert_empty drift("(`symbol`, `#{V}/<path>`)")
   end
 
+  def test_the_cited_names_are_the_c_symbols_without_ruby_methods
+    assert_equal %w[mrb_both mrb_old MRB_ENV_LEN],
+                 BeniCoverage::Citations.named("(`mrb_both`,\n/// `mrb_old`, `#{SRC}/x.c`) " \
+                                               "(`NameError#initialize`, `MRB_ENV_LEN`, `#{SRC}/x.c`)")
+  end
+
   private
 
   def drift(text)

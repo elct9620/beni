@@ -33,9 +33,12 @@
 #                           releases: how many held, how many changed
 #                           and by how many statements, which no release
 #                           defines, and which held ones call a changed
-#                           function or macro. Downloads the releases
-#                           api:coverage does; a query only, writes no
-#                           file.
+#                           function or macro. Then the same for the
+#                           definitions the tracked files cite as
+#                           evidence but beni never calls: what it
+#                           copies or reads through. Downloads the
+#                           releases api:coverage does; a query only,
+#                           writes no file.
 #
 #   $ rake api:probe          — run the Ruby probes under tasks/probes/ on
 #   $ rake "api:probe[mrb_x]"   every supported release and print the
@@ -120,22 +123,33 @@ namespace :api do
 end
 
 # What a newer supported release changed under the C functions and
-# macros beni calls — a query for whoever weighs that release, so it
+# macros beni calls, and under the definitions it cites but copies or
+# reads through instead — a query for whoever weighs that release, so it
 # gates nothing.
 namespace :api do
   desc "Compare the C functions and macros beni calls between adjacent supported mruby releases"
   task :release_diff do
     abort "[api:release_diff] vendored headers absent; run rake beni:vendor:setup first" unless BeniCoverage.headers?
 
-    BeniCoverage::ReleaseDiff.releases(BeniCoverage.mruby_version).each do |older, newer, result|
+    staged = BeniCoverage.mruby_version
+    BeniCoverage::ReleaseDiff.releases(staged).each do |older, newer, result|
       puts "[api:release_diff] #{older} -> #{newer}: #{result.same.size} same, " \
            "#{result.changed.size} changed, #{result.undefined.size} without a definition"
-      result.changed.each { |change| puts format("  +%<added>-4d -%<removed>-4d %<name>s", **change.to_h) }
       result.undefined.each { |name| puts "  undefined  #{name}" }
-      puts "[api:release_diff] #{result.callees.size} same definitions call a changed one"
-      result.callees.each { |callee| puts "  #{callee.name} -> #{callee.changed.join(", ")}" }
+      print_release_diff(result)
+    end
+    BeniCoverage::ReleaseDiff.releases(staged, BeniCoverage::ReleaseDiff.cited_uncalled).each do |older, newer, result|
+      puts "[api:release_diff] cited, not called, #{older} -> #{newer}: #{result.same.size} same, " \
+           "#{result.changed.size} changed, #{result.undefined.size} not a function or macro"
+      print_release_diff(result)
     end
   end
+end
+
+def print_release_diff(result)
+  result.changed.each { |change| puts format("  +%<added>-4d -%<removed>-4d %<name>s", **change.to_h) }
+  puts "[api:release_diff] #{result.callees.size} same definitions call a changed one"
+  result.callees.each { |callee| puts "  #{callee.name} -> #{callee.changed.join(", ")}" }
 end
 
 # The gate the default task runs: the record held to the repo's own
