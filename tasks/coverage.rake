@@ -27,13 +27,13 @@
 #                           Downloads every other supported mruby
 #                           release into tmp/ to mark what only some
 #                           releases declare.
-#   $ rake api:release_diff — compare the C functions beni calls, body
-#                           by body, between each pair of adjacent
-#                           supported mruby releases: how many held,
-#                           how many changed and by how many statements,
-#                           how many have no C body to compare. Downloads
-#                           the releases api:coverage does; a query
-#                           only, writes no file.
+#   $ rake api:release_diff — compare the C functions and macros beni
+#                           calls, definition by definition, between
+#                           each pair of adjacent supported mruby
+#                           releases: how many held, how many changed
+#                           and by how many statements, which no release
+#                           defines. Downloads the releases api:coverage
+#                           does; a query only, writes no file.
 #
 #   $ rake api:priority       — print the top 20 not-yet-typed embedder
 #   $ rake "api:priority[50]"   symbols in the order downstream calls
@@ -107,17 +107,19 @@ namespace :api do
   end
 end
 
-# What a newer supported release changed under the C functions beni
-# calls — a query for whoever weighs that release, so it gates nothing.
+# What a newer supported release changed under the C functions and
+# macros beni calls — a query for whoever weighs that release, so it
+# gates nothing.
 namespace :api do
-  desc "Compare the C functions beni calls between adjacent supported mruby releases"
+  desc "Compare the C functions and macros beni calls between adjacent supported mruby releases"
   task :release_diff do
     abort "[api:release_diff] vendored headers absent; run rake beni:vendor:setup first" unless BeniCoverage.headers?
 
     BeniCoverage::ReleaseDiff.releases(BeniCoverage.mruby_version).each do |older, newer, result|
       puts "[api:release_diff] #{older} -> #{newer}: #{result.same.size} same, " \
-           "#{result.changed.size} changed, #{result.bodiless.size} without a C body"
+           "#{result.changed.size} changed, #{result.undefined.size} without a definition"
       result.changed.each { |change| puts format("  +%<added>-4d -%<removed>-4d %<name>s", **change.to_h) }
+      result.undefined.each { |name| puts "  undefined  #{name}" }
     end
   end
 end
