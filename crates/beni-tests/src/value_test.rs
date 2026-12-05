@@ -427,6 +427,20 @@ fn cmp_ranks_comparable_values_and_yields_none_for_incomparable() {
 }
 
 #[test]
+fn cmp_yields_none_for_a_number_against_nan() {
+    let mrb = open_mrb();
+
+    // NaN has no order against any number, from either side.
+    let nan = f32::NAN.into_value(&mrb);
+    let one = 1i32.into_value(&mrb);
+    let half = 0.5f32.into_value(&mrb);
+    assert!(matches!(nan.cmp(&mrb, half), Ok(None)));
+    assert!(matches!(half.cmp(&mrb, nan), Ok(None)));
+    assert!(matches!(one.cmp(&mrb, nan), Ok(None)));
+    assert!(matches!(nan.cmp(&mrb, nan), Ok(None)));
+}
+
+#[test]
 fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
     use core::cmp::Ordering;
 

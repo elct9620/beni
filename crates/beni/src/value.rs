@@ -544,11 +544,23 @@ pub trait ReprValue: private::ReprValue {
     /// than assuming a -1 / 0 / 1 magnitude. `Ok(None)` yields nothing when
     /// the values are incomparable (Ruby `<=>` yielding `nil`), and `Err`
     /// when the dispatched comparison raises. Distinct from `equal` /
-    /// `eql`, which test sameness rather than rank.
+    /// `eql`, which test sameness rather than rank. A number against a
+    /// NaN Float is incomparable on every release, as mruby 4.1's
+    /// `cmpnum_total` answers; mruby 4.0's `cmpnum` ranks the pair `0`.
+    ///
+    /// magnus has no counterpart; beni keeps it for `mrb_cmp`'s native
+    /// ranking of numbers and strings, which dispatches no `<=>` the way
+    /// `funcall` must (`mrb_cmp`, `vendor/mruby/src/numeric.c`). On an
+    /// `RString` with the prelude imported, `a.cmp(&b)` names this method;
+    /// `Ord` reads as `a < b` or `Ord::cmp(&a, &b)`.
     #[inline]
     fn cmp<T: ReprValue>(self, mrb: &Mrb, other: T) -> Result<Option<core::cmp::Ordering>, Error> {
         // `mrb_cmp` reserves -2 to flag two incomparable values.
         const INCOMPARABLE: i64 = -2;
+        #[cfg(mruby_lt_4_1)]
+        if unordered_number(self.as_value(), other.as_value()) {
+            return Ok(None);
+        }
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // and `other` share the VM. `mrb_cmp` may dispatch `<=>`
@@ -675,6 +687,19 @@ macro_rules! class_backed_repr {
     };
 }
 pub(crate) use class_backed_repr;
+
+/// Whether mruby 4.0's `mrb_cmp` would rank a NaN pair: a numeric
+/// receiver (`cmpnum`'s operand) with a NaN Float on either side, which
+/// `cmpnum` falls through to `0` where 4.1 answers the pair unordered.
+#[cfg(mruby_lt_4_1)]
+fn unordered_number(lhs: Value, rhs: Value) -> bool {
+    // SAFETY: each `unbox_float` runs only on a Float-tagged value.
+    let nan = |v: Value| v.tag() == sys::MRB_TT_FLOAT && unsafe { v.unbox_float() }.is_nan();
+    matches!(
+        lhs.tag(),
+        sys::MRB_TT_INTEGER | sys::MRB_TT_FLOAT | sys::MRB_TT_BIGINT
+    ) && (nan(lhs) || nan(rhs))
+}
 
 impl Value {
     /// Wrap a raw `mrb_value` the caller has established this VM
