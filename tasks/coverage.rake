@@ -35,6 +35,15 @@
 #                           defines. Downloads the releases api:coverage
 #                           does; a query only, writes no file.
 #
+#   $ rake api:probe          — run the Ruby probes under tasks/probes/ on
+#   $ rake "api:probe[mrb_x]"   every supported release and print the
+#                             cases whose answers differ: the named C
+#                             functions, or else each one api:release_diff
+#                             finds changed, listing the changed ones no
+#                             probe covers. Builds each release's mruby
+#                             from upstream's default config under tmp/
+#                             once; a query only, gates nothing.
+#
 #   $ rake api:priority       — print the top 20 not-yet-typed embedder
 #   $ rake "api:priority[50]"   symbols in the order downstream calls
 #                             them, the worklist for what to graduate
@@ -136,5 +145,34 @@ namespace :api do
     abort "[api:formats] get_args format lens drift detected" unless problems.empty?
 
     puts "[api:formats] #{specifiers.size} read specifiers all recorded"
+  end
+end
+
+# What a changed definition answers on each supported release, read
+# through the probes — leads for a reader, so it gates nothing.
+namespace :api do
+  desc "Run the Ruby probes of C functions beni calls on every supported mruby release"
+  task :probe do |_task, args|
+    abort "[api:probe] vendored headers absent; run rake beni:vendor:setup first" unless BeniCoverage.headers?
+
+    probe = BeniCoverage::Probe
+    changed = []
+    if args.extras.empty?
+      changed = BeniCoverage::ReleaseDiff.releases(BeniCoverage.mruby_version)
+                                         .flat_map { |*, result| result.changed.map(&:name) }.uniq
+    end
+    begin
+      names, unprobed = probe.scope(args.extras, changed, probe.available)
+    rescue ArgumentError => e
+      abort "[api:probe] #{e.message}"
+    end
+    interpreters = probe.interpreters
+    names.each do |name|
+      outputs = probe.run(name, interpreters)
+      cases = probe.differing(outputs)
+      puts "[api:probe] #{name}: #{cases.size} of #{outputs.values.flat_map(&:keys).uniq.size} cases differ"
+      cases.each { |c| puts "  #{c.label}: #{c.answers.map { |release, answer| "#{release} #{answer}" }.join(" | ")}" }
+    end
+    puts "[api:probe] changed without a probe: #{unprobed.join(", ")}" unless unprobed.empty?
   end
 end

@@ -43,8 +43,12 @@ module BeniCoverage
     # unpacks under +tmp/+, beside the vendor tree it leaves alone.
     def self.source_root(release)
       vendor_dir = File.join(ROOT, "tmp", "coverage-releases", release)
-      toolchain = Beni::Vendor.mruby(vendor_dir:, version: release,
-                                     sha256: SUPPORTED.fetch(release))
+      stage(Beni::Vendor.mruby(vendor_dir:, version: release, sha256: SUPPORTED.fetch(release)))
+    end
+
+    # Unpack +toolchain+ under +tmp/+, downloading its tarball only when
+    # none is cached, and answer where it landed.
+    def self.stage(toolchain)
       toolchain.fetch unless File.exist?(toolchain.tarball_path)
       toolchain.install
       toolchain.final_dir

@@ -8,6 +8,7 @@ require_relative "beni_coverage/aliases"
 require_relative "beni_coverage/releases"
 require_relative "beni_coverage/citations"
 require_relative "beni_coverage/release_diff"
+require_relative "beni_coverage/probe"
 require_relative "beni_coverage/release_range"
 require_relative "beni_coverage/coverage"
 require_relative "beni_coverage/frequency"
@@ -55,7 +56,9 @@ require_relative "beni_coverage/report"
 #
 # The +release_diff+ query compares, body by body, the C functions beni
 # calls between adjacent supported releases (+ReleaseDiff+), so a new
-# release's changes under beni are counted rather than recalled.
+# release's changes under beni are counted rather than recalled. The
+# +probe+ query runs Ruby code reaching those functions on each release
+# (+Probe+), so a changed definition's answers are compared, not guessed.
 #
 # The +priority+ query is a separate concern from the report: it orders
 # the not-yet-typed surface by what downstream calls (+Frequency+,
