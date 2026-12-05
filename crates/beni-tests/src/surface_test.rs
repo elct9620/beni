@@ -365,7 +365,6 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::exception_zero_div_error;
     let _ = Mrb::gc_start;
     let _ = Mrb::gc_add_region;
-    let _ = Mrb::gc_register_mark_object::<Value>;
     let _ = Mrb::gv_remove::<&core::ffi::CStr>;
     let _ = Mrb::hash_new_capa;
     let _ = Mrb::incremental_gc;
@@ -506,6 +505,14 @@ fn fiber_surface_is_reachable_from_outside() {
 #[cfg(mruby_lt_4_1)]
 #[test]
 fn array_root_registry_surface_is_reachable_from_outside() {
+    let _ = Mrb::gc_register_mark_object::<Value>;
+}
+
+/// The never-released root where mruby's registry is a counted table,
+/// which refuses none.
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn counted_root_registry_surface_is_reachable_from_outside() {
     let _ = Mrb::gc_register_mark_object::<Value>;
 }
 

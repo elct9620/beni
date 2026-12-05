@@ -35,7 +35,7 @@ pub const SWEEPING_INTERNS: usize = beni_sys::MRB_SYMBOL_MAX as usize + 1;
 
 /// mruby 4.0 frees no symbol before the interpreter closes, so no
 /// number of interns sweeps one.
-#[cfg(not(mruby_gte_4_1))]
+#[cfg(mruby_lt_4_1)]
 pub const SWEEPING_INTERNS: usize = 0;
 
 /// Held by every test that sweeps symbols, so no two sweep at once.

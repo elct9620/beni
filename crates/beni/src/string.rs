@@ -380,7 +380,7 @@ impl RString {
         // SAFETY: `s` is String-tagged by the newtype contract;
         // `mrb_str_dup_frozen` answers `s` or a fresh String-tagged copy,
         // so the unchecked wrap is sound.
-        #[cfg(not(mruby_lt_4_1))]
+        #[cfg(mruby_gte_4_1)]
         unsafe {
             RString::from_value_unchecked(Value::from_raw_unchecked(sys::mrb_str_dup_frozen(
                 mrb.as_ptr(),

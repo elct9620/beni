@@ -305,7 +305,7 @@ impl RArray {
     #[inline]
     pub fn join<T: IntoRString>(self, mrb: &Mrb, sep: T) -> Result<RString, Error> {
         let sep = sep.into_r_string(mrb)?;
-        #[cfg(not(mruby_lt_4_1))]
+        #[cfg(mruby_gte_4_1)]
         return self.join_held(mrb, sep);
         #[cfg(mruby_lt_4_1)]
         mrb.protect(|mrb| {
@@ -326,7 +326,7 @@ impl RArray {
     /// same calls in the same order, with each entered array held in
     /// `entered` until the walk leaves it. A raise long-jumps across this
     /// frame, so it holds no value that needs dropping.
-    #[cfg(not(mruby_lt_4_1))]
+    #[cfg(mruby_gte_4_1)]
     fn join_held(self, mrb: &Mrb, sep: RString) -> Result<RString, Error> {
         let joined = mrb.protect(|mrb| {
             let m = mrb.as_ptr();

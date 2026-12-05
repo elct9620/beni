@@ -30,7 +30,7 @@ impl Mrb {
     /// Rooting an immediate value is a no-op, immediates being values
     /// the collector never reclaims. Mirrors magnus's
     /// `Ruby::gc_register_mark_object`.
-    #[cfg(not(mruby_lt_4_1))]
+    #[cfg(mruby_gte_4_1)]
     pub fn gc_register_mark_object<T: ReprValue>(&self, value: T) {
         // SAFETY: `self` is alive by the `&self` borrow and `value`
         // originates from the same VM; the registry only records the
@@ -85,7 +85,7 @@ pub struct BoxValue<'mrb, T: ReprValue> {
 impl<'mrb, T: ReprValue> BoxValue<'mrb, T> {
     /// Root `value` in `mrb` until the guard drops.
     pub fn new(mrb: &'mrb Mrb, value: T) -> Self {
-        #[cfg(not(mruby_lt_4_1))]
+        #[cfg(mruby_gte_4_1)]
         // SAFETY: `mrb` is alive by the borrow and `value` originates from
         // the same VM; the guard's drop removes this one registration.
         unsafe {
@@ -116,7 +116,7 @@ impl<T: ReprValue> AsRef<T> for BoxValue<'_, T> {
 
 impl<T: ReprValue> Drop for BoxValue<'_, T> {
     fn drop(&mut self) {
-        #[cfg(not(mruby_lt_4_1))]
+        #[cfg(mruby_gte_4_1)]
         // SAFETY: `self.mrb` is alive by the borrow, and this guard made
         // exactly one registration of the value, which this undoes.
         unsafe {

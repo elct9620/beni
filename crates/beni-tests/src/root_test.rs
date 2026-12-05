@@ -330,7 +330,7 @@ fn register(mrb: &beni::Mrb, value: beni::Value) {
     #[cfg(mruby_lt_4_1)]
     mrb.gc_register_mark_object(value)
         .expect("the registry records the root");
-    #[cfg(not(mruby_lt_4_1))]
+    #[cfg(mruby_gte_4_1)]
     mrb.gc_register_mark_object(value);
 }
 

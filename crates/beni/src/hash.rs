@@ -350,7 +350,7 @@ impl RHash {
             None => self.pair_buffer(mrb),
         }
         .and_then(|snapshot| self.walk_snapshot(mrb, snapshot, visit));
-        #[cfg(not(mruby_lt_4_1))]
+        #[cfg(mruby_gte_4_1)]
         let walked = self.walk_live(mrb, held, visit);
         walked
     }

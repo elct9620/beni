@@ -218,7 +218,7 @@ impl Mrb {
         })))
     }
 
-    #[cfg(not(mruby_lt_4_1))]
+    #[cfg(mruby_gte_4_1)]
     fn read_global(&self, id: crate::Id) -> Result<Value, Error> {
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; the id was
