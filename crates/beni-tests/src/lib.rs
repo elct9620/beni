@@ -52,4 +52,6 @@ mod try_convert_test;
 mod typed_data_test;
 mod user_data_test;
 mod value_test;
+#[cfg(mruby_gte_4_1)]
+mod virtual_global_test;
 mod wrap_test;

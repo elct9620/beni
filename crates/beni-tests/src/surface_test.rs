@@ -525,6 +525,21 @@ fn gc_scheduler_surface_is_reachable_from_outside() {
     let _ = Mrb::is_gc_scheduler_pending;
 }
 
+/// The virtual globals mruby 4.1 introduced.
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn virtual_global_surface_is_reachable_from_outside() {
+    fn _surface_gv_getter(_mrb: &Mrb) -> i32 {
+        0
+    }
+    fn _surface_gv_setter(_mrb: &Mrb, _val: Value) {}
+    let _ = Mrb::gv_define_virtual::<&core::ffi::CStr>;
+    let _ = beni::method::GvGetter::new;
+    let _ = beni::method::GvSetter::new;
+    let _ = beni::gv_getter!(_surface_gv_getter);
+    let _ = beni::gv_setter!(_surface_gv_setter);
+}
+
 /// The debug hooks' surface, present where the archive carries them and
 /// gated as `beni` gates it.
 #[cfg(mrb_debug_hook)]

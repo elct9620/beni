@@ -227,6 +227,7 @@ typed:
   mrb_get_args: "scan_args — the magnus-shaped frame read; the format string's specifier vocabulary is measured in the get_args_formats lens below, not by this single symbol"
   mrb_get_argv: "the argument slice or array a `-1` or `-2` registration receives — a copy of the call's arguments, a non-empty keyword hash last; a fixed arity's arguments when a keyword-less call passes its own count"
   mrb_get_mid: "`Mrb::mid` — the name the running call reached its method by, the alias itself through an alias, `None` where no method runs (the id mruby records as 0)"
+  mrb_gv_define_virtual: "`Mrb::gv_define_virtual` with `gv_getter!` / `gv_setter!`"
   mrb_gv_get: Mrb::gv_get
   mrb_gv_remove: Mrb::gv_remove
   mrb_gv_set: Mrb::gv_set

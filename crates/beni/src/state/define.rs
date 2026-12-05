@@ -228,6 +228,32 @@ impl Mrb {
         })
     }
 
+    /// `mrb_gv_define_virtual(mrb, sym, get, set)` — back the global
+    /// variable named by a symbol-or-name key (`IntoId`), `$` prefixed
+    /// when it lacks one, with a getter and a setter, from mruby 4.1:
+    /// every read, Ruby's and `gv_get`'s, answers through the getter, and
+    /// every assignment goes to the setter instead of being stored. It
+    /// replaces any global or virtual global of the name, and `gv_remove`
+    /// removes it. Both are required, mruby calling the setter on every
+    /// assignment, so a read-only global's setter answers `Err`. Its
+    /// `Err` is the key's. magnus offers no counterpart to CRuby's
+    /// `rb_define_virtual_variable`.
+    #[cfg(mruby_gte_4_1)]
+    pub fn gv_define_virtual<K: IntoId>(
+        &self,
+        name: K,
+        getter: crate::method::GvGetter,
+        setter: crate::method::GvSetter,
+    ) -> Result<(), Error> {
+        let sym = crate::symbol::key(self, crate::symbol::Namespace::Gvar, name)?.to_raw();
+        // SAFETY: `self` is alive; `sym` was interned against it. The
+        // definition allocates the hook's holder and stores it in the
+        // globals table, raising nothing but the out-of-memory error
+        // every allocation can.
+        unsafe { sys::mrb_gv_define_virtual(self.as_ptr(), sym, Some(getter.0), Some(setter.0)) };
+        Ok(())
+    }
+
     /// `mrb_gv_remove(mrb, sym)` — remove the global variable named by a
     /// symbol-or-name key (`IntoId`), `$` prefixed when it lacks one.
     /// Removing an unset global is a

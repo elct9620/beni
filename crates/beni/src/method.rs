@@ -40,6 +40,11 @@
 //! Like magnus's macros, they accept function items and
 //! non-capturing closures; a capturing closure fails to compile
 //! because the expansion nests it inside an `extern "C" fn`.
+//!
+//! From mruby 4.1, `gv_getter!` and `gv_setter!` expand a bridge the same
+//! way for a virtual global's getter and setter, which mruby also calls
+//! without a payload. They return as a Rust-defined proc's body does
+//! (`BlockReturn`), so neither yields a fiber.
 
 use crate::{sys::AsRawValue, Error, Mrb, TryConvert, Value};
 use beni_sys as sys;
@@ -61,6 +66,81 @@ impl MethodDef {
     #[doc(hidden)]
     pub const fn new(func: crate::mrb_func_t, arity: i8) -> Self {
         Self { func, arity }
+    }
+}
+
+/// A virtual global's getter, produced by `gv_getter!` and consumed by
+/// `Mrb::gv_define_virtual`. mruby 4.1 calls it without a payload, so
+/// it wraps a Rust function that closes over no state.
+#[cfg(mruby_gte_4_1)]
+#[derive(Copy, Clone)]
+pub struct GvGetter(pub(crate) unsafe extern "C" fn(*mut sys::mrb_state) -> sys::mrb_value);
+
+#[cfg(mruby_gte_4_1)]
+impl GvGetter {
+    /// Plumbing constructor for `gv_getter!`, which expands in the
+    /// consumer's crate.
+    #[doc(hidden)]
+    pub const fn new(func: unsafe extern "C" fn(*mut sys::mrb_state) -> sys::mrb_value) -> Self {
+        Self(func)
+    }
+}
+
+/// A virtual global's setter, produced by `gv_setter!` and consumed by
+/// `Mrb::gv_define_virtual`; called, as the getter is, without a payload.
+#[cfg(mruby_gte_4_1)]
+#[derive(Copy, Clone)]
+pub struct GvSetter(pub(crate) unsafe extern "C" fn(*mut sys::mrb_state, sys::mrb_value));
+
+#[cfg(mruby_gte_4_1)]
+impl GvSetter {
+    /// Plumbing constructor for `gv_setter!`, which expands in the
+    /// consumer's crate.
+    #[doc(hidden)]
+    pub const fn new(func: unsafe extern "C" fn(*mut sys::mrb_state, sys::mrb_value)) -> Self {
+        Self(func)
+    }
+}
+
+/// The typed crossing of a `gv_getter!` bridge: run `f` under the panic
+/// boundary and answer its value, or raise its `Err` to the Ruby code
+/// reading the global.
+///
+/// # Safety
+///
+/// As `raise_error`: the bridge frame only.
+#[cfg(mruby_gte_4_1)]
+#[doc(hidden)]
+pub unsafe fn gv_getter_call<F, R>(f: F, mrb: &Mrb) -> sys::mrb_value
+where
+    F: FnOnce(&Mrb) -> R,
+    R: BlockReturn,
+{
+    // SAFETY: forwarded from the caller's bridge-frame contract.
+    unsafe { handle_error(mrb, || f(mrb).into_block_return(mrb)) }.as_raw()
+}
+
+/// The typed crossing of a `gv_setter!` bridge: convert the assigned
+/// value, run `f` under the panic boundary, and raise a conversion `Err`
+/// or `f`'s `Err` to the Ruby code assigning the global.
+///
+/// # Safety
+///
+/// As `raise_error`: the bridge frame only.
+#[cfg(mruby_gte_4_1)]
+#[doc(hidden)]
+pub unsafe fn gv_setter_call<F, T, R>(f: F, mrb: &Mrb, val: sys::mrb_value)
+where
+    F: FnOnce(&Mrb, T) -> R,
+    T: TryConvert,
+    R: BlockReturn,
+{
+    let val = Value::from_raw_unchecked(val);
+    // SAFETY: forwarded from the caller's bridge-frame contract.
+    unsafe {
+        handle_error(mrb, || {
+            f(mrb, T::try_convert(val, mrb)?).into_block_return(mrb)
+        });
     }
 }
 
@@ -804,5 +884,68 @@ macro_rules! __method_arity {
             unsafe { $crate::method::$trait_::call_handle_error(f, mrb, self_) }
         }
         $crate::method::MethodDef::new(bridge, $arity)
+    }};
+}
+
+/// Wrap a Rust function as a virtual global's getter for
+/// `Mrb::gv_define_virtual`, from mruby 4.1. The function takes the
+/// interpreter and returns as a Rust-defined proc's body does; its `Err`
+/// or panic is raised to the Ruby code reading the global. Like
+/// `method!`, it accepts a function item or a non-capturing closure.
+///
+/// ```
+/// # use beni::{gv_getter, gv_setter, Error, Mrb};
+/// fn answer(_mrb: &Mrb) -> i32 {
+///     42
+/// }
+/// fn read_only(mrb: &Mrb, _val: beni::Value) -> Result<(), Error> {
+///     Err(Error::new(mrb, mrb.exception_name_error()?, "$answer is read-only"))
+/// }
+/// # fn register(mrb: &Mrb) -> Result<(), Error> {
+/// mrb.gv_define_virtual(c"$answer", gv_getter!(answer), gv_setter!(read_only))?;
+/// # Ok(())
+/// # }
+/// ```
+#[cfg(mruby_gte_4_1)]
+#[macro_export]
+macro_rules! gv_getter {
+    ($f:expr) => {{
+        unsafe extern "C" fn bridge(mrb: *mut $crate::sys::mrb_state) -> $crate::sys::mrb_value {
+            // Evaluated outside the unsafe block so caller-supplied
+            // code is never silently wrapped in it.
+            let f = $f;
+            // SAFETY: mruby invokes the getter with a live state pointer
+            // that outlives the call, its `ud` the typed surface's slot
+            // or empty.
+            let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
+            // SAFETY: this is the bridge frame the raise contract names.
+            unsafe { $crate::method::gv_getter_call(f, mrb) }
+        }
+        $crate::method::GvGetter::new(bridge)
+    }};
+}
+
+/// Wrap a Rust function as a virtual global's setter for
+/// `Mrb::gv_define_virtual`, from mruby 4.1. The function takes the
+/// interpreter and the assigned value through `TryConvert`, and returns
+/// as a Rust-defined proc's body does, its value discarded; a conversion
+/// `Err`, its `Err`, or a panic is raised to the Ruby code assigning the
+/// global. See `gv_getter!`.
+#[cfg(mruby_gte_4_1)]
+#[macro_export]
+macro_rules! gv_setter {
+    ($f:expr) => {{
+        unsafe extern "C" fn bridge(mrb: *mut $crate::sys::mrb_state, val: $crate::sys::mrb_value) {
+            // Evaluated outside the unsafe block so caller-supplied
+            // code is never silently wrapped in it.
+            let f = $f;
+            // SAFETY: mruby invokes the setter with a live state pointer
+            // that outlives the call, its `ud` the typed surface's slot
+            // or empty.
+            let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
+            // SAFETY: this is the bridge frame the raise contract names.
+            unsafe { $crate::method::gv_setter_call(f, mrb, val) }
+        }
+        $crate::method::GvSetter::new(bridge)
     }};
 }

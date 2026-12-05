@@ -645,7 +645,7 @@ measured.
 | `mrb_gc_scheduler_pending` | 4.1 only | typed | `Mrb::is_gc_scheduler_pending` — whether a step is worth taking once collection is handed over |
 | `mrb_gc_step` | 4.1 only | typed | `Mrb::gc_step` — one step whoever drives collection, answering the work it did |
 | `mrb_gc_unregister` | 4.1 only | typed | `BoxValue`'s drop — undoes the one registration its `BoxValue::new` took, the registry counting registrations (`mrb_gc_unregister`, `vendor/mruby/src/gc.c`) |
-| `mrb_gv_define_virtual` | 4.1 only | owed |  |
+| `mrb_gv_define_virtual` | 4.1 only | typed | `Mrb::gv_define_virtual` with `gv_getter!` / `gv_setter!` |
 | `mrb_mbs_to_wcs` | 4.1 only | conditional | `_WIN32` — declared only on Windows (`mrb_mbs_to_wcs`, `vendor/mruby/include/mruby.h`): a code-page conversion between C buffers, the step `mrb_utf8_from_locale` and `mrb_locale_from_utf8` take |
 | `mrb_nan_serial_next` | 4.1 only | declined | takes the next NaN count the float boxing macros stamp into a NaN (`mrb_nan_serial_next`, `vendor/mruby/include/mruby/value.h`); `IntoValue` for a Rust float already boxes through `mrb_float_value`, which draws it |
 | `mrb_str_dup_frozen` | 4.1 only | typed | RString::new_frozen |

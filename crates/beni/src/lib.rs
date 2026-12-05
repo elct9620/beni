@@ -15,7 +15,9 @@
 //!                      try_convert    (TryConvert, the argument crossing)
 //!                      scan_args      (magnus-shaped frame reads)
 //!                      method         (method! / function! bridges +
-//!                                      MethodN / FunctionN crossing)
+//!                                      MethodN / FunctionN crossing;
+//!                                      gv_getter! / gv_setter! from
+//!                                      mruby 4.1)
 //!                      gem            (Gem trait + Mrb::init_gem)
 //!                      debug          (DebugInspector; code fetch hook
 //!                                      + TraceArg where the archive
