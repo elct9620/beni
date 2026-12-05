@@ -397,6 +397,16 @@ impl RString {
     /// length limit surfaces as `Err` carrying mruby's `ArgumentError`.
     #[inline]
     pub fn plus(self, mrb: &Mrb, other: RString) -> Result<RString, Error> {
+        // mruby adds the two lengths as `mrb_int` before checking the sum
+        // (`mrb_str_plus`, `vendor/mruby/src/string.c`), an overflow C
+        // leaves undefined; a sum past the integer gets the refusal mruby
+        // gives a sum that wraps negative.
+        if sys::mrb_int::try_from(self.len() + other.len()).is_err() {
+            return Err(crate::try_convert::argument_error(
+                mrb,
+                "negative (or overflowed) string size",
+            ));
+        }
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self` and
             // `other` are String-tagged by the newtype contract and share

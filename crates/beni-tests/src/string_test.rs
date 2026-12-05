@@ -430,6 +430,32 @@ fn cat_refuses_a_length_past_mrubys_integer() {
 
 #[test]
 #[cfg(all(target_pointer_width = "64", not(mrb_int64)))]
+fn plus_refuses_a_sum_past_mrubys_integer() {
+    // Two strings just over half a 32-bit `mrb_int` sum past it. An
+    // archive whose string length limit refuses the operands never
+    // reaches the sum.
+    let mrb = open_mrb();
+    let half = vec![0u8; (i32::MAX as usize).div_ceil(2) + 1];
+    let Ok(s) = mrb.str_new(&half) else {
+        return;
+    };
+    let Err(err) = s.plus(&mrb, s) else {
+        panic!("the sum does not fit");
+    };
+    assert!(
+        err.is_kind_of(
+            &mrb,
+            mrb.exc_get(c"ArgumentError")
+                .expect("a core exception class")
+        ),
+        "got {}",
+        err.message(&mrb)
+    );
+    assert_eq!(err.message(&mrb), "negative (or overflowed) string size");
+}
+
+#[test]
+#[cfg(all(target_pointer_width = "64", not(mrb_int64)))]
 fn substr_saturates_an_out_of_width_beg_rather_than_wrapping() {
     // An out-of-width beg is only representable when `isize` is wider
     // than `mrb_int`, i.e. a 32-bit `mrb_int` on a 64-bit target. Under
