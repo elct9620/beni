@@ -408,11 +408,11 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_float_to_integer` | fn | ✅ | ✅ | `Float::to_integer` — the Integer a Float truncates toward zero (Ruby's Float#to_i); raises RangeError on an infinite or NaN float |
 | `mrb_int_to_cstr` | fn | ✅ | ❌ |  |
 | `mrb_integer_to_str` | fn | ✅ | ✅ | `Integer::to_r_string_radix` — render an Integer to an RString in a radix (Ruby's Integer#to_s(base)); raises ArgumentError on a radix outside 2 through 36 |
-| `mrb_num_add` | fn | ✅ | ✅ | `ReprValue::add` — add two numeric values (Ruby's `+` on Integer / Float); dispatches the operands on the numeric tag, raising TypeError on a non-numeric operand and RangeError on an integer result past the configured width |
+| `mrb_num_add` | fn | ✅ | ✅ | `Numeric::add` — add two numeric values (Ruby's `+` on Integer / Float); dispatches the operands on the numeric tag, raising TypeError on a non-numeric operand and RangeError on an integer result past the configured width |
 | `mrb_num_minus` | macro | ❌ | ✅ | defined as `mrb_num_sub` |
-| `mrb_num_mul` | fn | ✅ | ✅ | `ReprValue::mul` — multiply two numeric values (Ruby's `*` on Integer / Float); raises like `ReprValue::add` (TypeError on a non-numeric operand, RangeError on an integer result past the configured width) |
+| `mrb_num_mul` | fn | ✅ | ✅ | `Numeric::mul` — multiply two numeric values (Ruby's `*` on Integer / Float); raises like `Numeric::add` (TypeError on a non-numeric operand, RangeError on an integer result past the configured width) |
 | `mrb_num_plus` | macro | ❌ | ✅ | defined as `mrb_num_add` |
-| `mrb_num_sub` | fn | ✅ | ✅ | `ReprValue::sub` — subtract two numeric values (Ruby's `-` on Integer / Float); raises like `ReprValue::add` (TypeError on a non-numeric operand, RangeError on an integer result past the configured width) |
+| `mrb_num_sub` | fn | ✅ | ✅ | `Numeric::sub` — subtract two numeric values (Ruby's `-` on Integer / Float); raises like `Numeric::add` (TypeError on a non-numeric operand, RangeError on an integer result past the configured width) |
 ## mruby/proc.h
 
 | Symbol | Kind | sys | typed | Note |

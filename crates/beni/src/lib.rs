@@ -120,7 +120,9 @@ pub mod value;
 /// The traits whose methods the typed handles are used through, imported
 /// anonymously — magnus's `prelude`: `use beni::prelude::*;`.
 pub mod prelude {
-    pub use crate::{Class as _, FromValue as _, Module as _, Object as _, ReprValue as _};
+    pub use crate::{
+        Class as _, FromValue as _, Module as _, Numeric as _, Object as _, ReprValue as _,
+    };
 }
 
 pub use state::arena::ArenaScope;
@@ -142,7 +144,7 @@ pub use hash::{ForEach, RHash};
 pub use inline_struct::{Inline, InlineStruct, InlineType};
 pub use method::MethodDef;
 pub use module::Module;
-pub use numeric::NumericValue;
+pub use numeric::{Numeric, NumericValue};
 pub use object::Object;
 pub use parse::ParseMessage;
 pub use proc::{DumpOptions, Proc};

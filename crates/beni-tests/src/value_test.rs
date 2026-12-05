@@ -3,8 +3,8 @@ use beni::prelude::*;
 use beni::scan_args::scan_args;
 use beni::TryConvert;
 use beni::{
-    Ccontext, Error, FromValue, IntoValue, Module, Mrb, Proc, RArray, RClass, RModule, RObject,
-    Symbol, Value,
+    Ccontext, Error, Float, FromValue, Integer, IntoValue, Module, Mrb, NumericValue, Proc, RArray,
+    RClass, RModule, RObject, Symbol, Value,
 };
 
 /// Yielder method that ends a block at the boundary:
@@ -1322,19 +1322,19 @@ fn arithmetic_computes_on_integers_and_floats() {
     let mrb = open_mrb();
 
     // Integer operands yield an Integer result, like Ruby's 2 + 3 == 5.
-    let sum = 2i32
-        .into_value(&mrb)
+    let sum = mrb
+        .integer_from_i64(2)
         .add(&mrb, 3i32.into_value(&mrb))
         .expect("2 + 3 computes");
     assert_eq!(i32::try_convert(sum, &mrb).ok(), Some(5));
     // Subtraction and multiplication follow the same Integer path.
-    let diff = 10i32
-        .into_value(&mrb)
+    let diff = mrb
+        .integer_from_i64(10)
         .sub(&mrb, 4i32.into_value(&mrb))
         .expect("10 - 4 computes");
     assert_eq!(i32::try_convert(diff, &mrb).ok(), Some(6));
-    let product = 6i32
-        .into_value(&mrb)
+    let product = mrb
+        .integer_from_i64(6)
         .mul(&mrb, 7i32.into_value(&mrb))
         .expect("6 * 7 computes");
     assert_eq!(i32::try_convert(product, &mrb).ok(), Some(42));
@@ -1347,14 +1347,14 @@ fn arithmetic_widens_a_mixed_operand_to_float() {
     // A float operand widens the result to a Float, like Ruby's
     // 2 + 3.5 == 5.5; f64::from_value reads only the Float tag, so a Some
     // confirms the result is a Float, not an Integer.
-    let sum = 2i32
-        .into_value(&mrb)
+    let sum = mrb
+        .integer_from_i64(2)
         .add(&mrb, 3.5f32.into_value(&mrb))
         .expect("2 + 3.5 computes");
     assert_eq!(f64::try_convert(sum, &mrb).ok(), Some(5.5));
     // The float receiver path widens the same way.
-    let product = 1.5f32
-        .into_value(&mrb)
+    let product = Float::from_value(1.5f32.into_value(&mrb))
+        .expect("a float converts to a Float handle")
         .mul(&mrb, 4i32.into_value(&mrb))
         .expect("1.5 * 4 computes");
     assert_eq!(f64::try_convert(product, &mrb).ok(), Some(6.0));
@@ -1367,21 +1367,23 @@ fn arithmetic_rejects_a_non_numeric_operand() {
     // mrb_num_add dispatches on the numeric tag: a non-numeric right
     // operand raises TypeError, caught into Err rather than long-jumping.
     assert!(matches!(
-        1i32.into_value(&mrb)
+        mrb.integer_from_i64(1)
             .add(&mrb, beni::value::qnil().as_value()),
         Err(Error::Exception(_))
     ));
-    // A non-numeric receiver is rejected the same way.
-    assert!(matches!(
-        beni::value::qnil()
-            .as_value()
-            .add(&mrb, 1i32.into_value(&mrb)),
-        Err(Error::Exception(_))
-    ));
+    // A Numeric of a Ruby subclass is no number mrb_num_add knows, so it
+    // raises the TypeError mruby names, caught the same way.
+    let custom = mrb
+        .eval::<NumericValue>("class BeniCustomNumber < Numeric; end; BeniCustomNumber.new")
+        .expect("a Ruby subclass of Numeric converts to NumericValue");
+    match custom.add(&mrb, 1i32.into_value(&mrb)) {
+        Err(Error::Exception(exc)) => assert_eq!(exc.classname(&mrb), "TypeError"),
+        other => panic!("a custom Numeric receiver must raise TypeError, got {other:?}"),
+    }
     // The VM stays usable after the protected raise.
     assert_eq!(
         i32::try_convert(
-            1i32.into_value(&mrb)
+            mrb.integer_from_i64(1)
                 .add(&mrb, 1i32.into_value(&mrb))
                 .expect("the VM survives the protected raise"),
             &mrb
@@ -1401,7 +1403,8 @@ fn arithmetic_surfaces_integer_overflow_as_err() {
     // RangeError, caught into Err; a bigint config promotes the result to
     // a BigInt and returns it. The bound is read from beni::sys::mrb_int so the
     // overflow is forced at any width.
-    let max = beni::sys::mrb_int::MAX.into_value(&mrb);
+    let max = Integer::from_value(beni::sys::mrb_int::MAX.into_value(&mrb))
+        .expect("an integer converts to an Integer handle");
     match max.add(&mrb, 1i32.into_value(&mrb)) {
         Err(Error::Exception(exc)) => {
             // A fixed-width config stays strict: the surfaced exception is

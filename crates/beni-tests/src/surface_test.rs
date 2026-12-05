@@ -392,7 +392,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RString::to_integer;
     let _ = Symbol::dump;
     let _ = Symbol::name_bytes;
-    let _ = <Value as ReprValue>::add::<Value>;
+    let _ = <Integer as Numeric>::add::<Value>;
     let _ = Float::to_f64;
     let _ = Integer::to_i64;
     let _ = Integer::to_i8;
@@ -438,11 +438,11 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = <Value as ReprValue>::is_instance_of::<RClass>;
     let _ = <Value as ReprValue>::is_kind_of::<RClass>;
     let _ = <RObject as Object>::ivar_remove::<&core::ffi::CStr, Value>;
-    let _ = <Value as ReprValue>::mul::<Value>;
+    let _ = <Integer as Numeric>::mul::<Value>;
     let _ = <Value as ReprValue>::is_equal::<Value>;
     let _ = <Value as ReprValue>::object_id;
     let _ = <RObject as Object>::singleton_class;
-    let _ = <Value as ReprValue>::sub::<Value>;
+    let _ = <Integer as Numeric>::sub::<Value>;
     let _ = RArray::to_ary;
     let _ = <Value as ReprValue>::to_bool;
     let _ = <Value as ReprValue>::to_sym;
