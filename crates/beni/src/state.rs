@@ -63,7 +63,7 @@ pub(crate) mod slot;
 pub mod symbol;
 pub mod user_data;
 
-use crate::{Error, ReprValue, Value};
+use crate::{Error, Value};
 use beni_sys as sys;
 use core::ptr::NonNull;
 
@@ -134,7 +134,8 @@ impl Mrb {
         // with `mrb->exc` set — core or gem init failed (vendored
         // `src/state.c`). That state is not a usable interpreter;
         // dropping `mrb` here closes it.
-        if !mrb.pending_exc().is_nil() {
+        // SAFETY: `mrb.state` is the live state `mrb_open` returned.
+        if !unsafe { (*mrb.state.as_ptr()).exc }.is_null() {
             return Err(MrbOpenError);
         }
         Ok(mrb)
@@ -196,40 +197,27 @@ impl Mrb {
         unsafe { &*(mrb_ref as *const *mut sys::mrb_state as *const Mrb) }
     }
 
-    /// The pending exception, or `nil` when none is, left in the slot
-    /// for the caller to clear once it holds the exception.
-    pub(crate) fn pending_exc(&self) -> Value {
-        // SAFETY: `self.state` is alive by the `&self` borrow. The
-        // `exc` field is exposed by bindgen as `*mut RObject`; when
-        // non-null it is the boxed exception's object pointer, which
-        // `mrb_obj_value` reifies into the matching `mrb_value`.
-        let exc = unsafe { (*self.state.as_ptr()).exc };
-        if exc.is_null() {
-            Value::from_raw_unchecked(unsafe { sys::mrb_nil_value() })
-        } else {
-            // The handle is the exception's only root while it is
-            // pending, so the arena holds it before a caller clears it.
-            self.hold(Value::from_raw_unchecked(unsafe {
-                sys::mrb_obj_value(exc as *mut core::ffi::c_void)
-            }))
-        }
-    }
-
     /// What an operation that reached mruby answers: its value, or the
     /// exception it raised, arena-protected and cleared from the handle
     /// as it crosses out. Every load answers through here, so a raise
     /// reaches a Rust caller in one shape whatever compiled the program.
     pub(crate) fn outcome(&self, value: Value) -> Result<Value, Error> {
-        let exc = self.pending_exc();
-        if exc.is_nil() {
-            Ok(value)
-        } else {
-            // SAFETY: `self.state` is alive by the `&self` borrow;
-            // `mrb_clear_error` only clears `mrb->exc`, and `pending_exc`
-            // already holds `exc` in the arena, so it stays reachable.
-            unsafe { sys::mrb_clear_error(self.as_ptr()) };
-            Err(Error::Exception(exc))
+        // SAFETY: `self.state` is alive by the `&self` borrow. The `exc`
+        // field is exposed by bindgen as `*mut RObject`; when non-null it
+        // is the boxed exception's object pointer.
+        let exc = unsafe { (*self.state.as_ptr()).exc };
+        if exc.is_null() {
+            return Ok(value);
         }
+        // The handle is the exception's only root while it is pending, so
+        // the arena holds it before the handle is cleared.
+        let exc = self.hold(Value::from_raw_unchecked(unsafe {
+            sys::mrb_obj_value(exc as *mut core::ffi::c_void)
+        }));
+        // SAFETY: `mrb_clear_error` only clears `mrb->exc`; the arena
+        // keeps `exc` reachable.
+        unsafe { sys::mrb_clear_error(self.as_ptr()) };
+        Err(Error::Exception(exc))
     }
 
     /// Run one complete GC cycle, reclaiming every object unreachable
