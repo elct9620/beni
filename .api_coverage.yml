@@ -514,7 +514,7 @@ subsumed:
   mrb_funcall_argv1: "`ReprValue::funcall` — `mrb_funcall_argv` with one argument spelled out (`mrb_funcall_argv1`, `vendor/mruby/include/mruby.h`); the argument slice carries the count"
   mrb_funcall_argv2: "`ReprValue::funcall` — `mrb_funcall_argv` with two arguments spelled out, see `mrb_funcall_argv1`"
   mrb_funcall_id: "`ReprValue::funcall` — the varargs form taking a pre-interned `mrb_sym`; the symbol-or-name key already reaches it, and the argument slice carries `argc`"
-  mrb_yield: "`Proc::call` — the one-argument form of `mrb_yield_argv` (`mrb_yield`, `vendor/mruby/src/vm.c`, passes `1, &arg` to the same `yield_with_attr`); a Rust slice of one carries it"
+  mrb_yield: "`Mrb::yield_value` — the one-argument form of `mrb_yield_argv` (`mrb_yield`, `vendor/mruby/src/vm.c`), yielding to the current call's block"
   mrb_load_irep_buf: "`Mrb::load_irep` — the read-and-run form, split to name the failed check"
   mrb_load_irep: "`Mrb::load_irep` — the unbounded form; a slice carries the length"
   mrb_read_irep: "`Mrb::read_irep` — the unbounded form; a slice carries the length"

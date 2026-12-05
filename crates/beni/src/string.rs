@@ -433,9 +433,8 @@ impl RString {
     /// The bytes as an owned, NUL-terminated `CString` for a C boundary. A
     /// C string cannot carry an embedded NUL, so this read is fallible: an
     /// embedded NUL yields the `ArgumentError` mruby raises for it
-    /// (`check_null_byte`, `vendor/mruby/src/string.c`). Mirrors magnus's
-    /// `RString::to_c_string`, which builds the `CString` from a copy of
-    /// the bytes rather than terminating the string's own buffer.
+    /// (`check_null_byte`, `vendor/mruby/src/string.c`). The `CString`
+    /// holds a copy of the bytes. Mirrors magnus's `RString::to_c_string`.
     #[inline]
     pub fn to_c_string(self, mrb: &Mrb) -> Result<std::ffi::CString, Error> {
         match std::ffi::CString::new(self.copy_bytes()) {

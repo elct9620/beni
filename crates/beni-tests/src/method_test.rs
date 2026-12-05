@@ -679,6 +679,56 @@ fn block_proc_reads_the_passed_block_or_raises_without_one() {
     assert_eq!(err.message(&mrb), "no block given");
 }
 
+fn yield_one(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
+    mrb.yield_value(5)
+}
+
+fn yield_two(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
+    mrb.yield_values((5, 7))
+}
+
+fn yield_spread(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
+    let vals = mrb.ary_new();
+    vals.push(mrb, 5i32.into_value(mrb))?;
+    vals.push(mrb, 7i32.into_value(mrb))?;
+    mrb.yield_splat(vals)
+}
+
+#[test]
+fn yields_reach_the_passed_block_as_rubys_yield_does() {
+    let mrb = open_mrb();
+    let class = fresh_class(&mrb, c"BeniYields");
+    class
+        .define_method(&mrb, c"yield_one", beni::method!(yield_one, 0))
+        .expect("registering the method must succeed");
+    class
+        .define_method(&mrb, c"yield_two", beni::method!(yield_two, 0))
+        .expect("registering the method must succeed");
+    class
+        .define_method(&mrb, c"yield_spread", beni::method!(yield_spread, 0))
+        .expect("registering the method must succeed");
+
+    let got: Vec<i32> = mrb
+        .eval(
+            "y = BeniYields.new; \
+             [y.yield_one { |a, b| a.to_i + b.to_i }, \
+              y.yield_two { |a, b| a * 10 + b }, \
+              y.yield_spread { |a, b| a * 10 + b }, \
+              y.yield_two { |a| a }]",
+        )
+        .expect("each block runs");
+    assert_eq!(got, vec![5, 57, 57, 5]);
+
+    let argument_error = mrb.exc_get(c"ArgumentError").unwrap();
+    for call in ["yield_one", "yield_two", "yield_spread"] {
+        let err = mrb
+            .eval::<Value>(&format!("BeniYields.new.{call}"))
+            .expect_err("no block was passed");
+        assert!(err.is_kind_of(&mrb, argument_error));
+        assert_eq!(err.message(&mrb), "no block given");
+    }
+}
+
 struct Refusal(&'static str);
 
 impl beni::error::IntoError for Refusal {

@@ -320,6 +320,9 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::assoc_new::<Value, Value>;
     let _ = Mrb::block_given;
     let _ = Mrb::block_proc;
+    let _ = Mrb::yield_value::<Value, Value>;
+    let _ = Mrb::yield_values::<(Value,), Value>;
+    let _ = Mrb::yield_splat::<Value>;
     let _ = Mrb::check_arity::<core::ops::Range<usize>>;
     let _ = Mrb::mid;
     let _: fn(&Mrb, value::Opaque<RClass>) -> RClass = Mrb::get_inner;

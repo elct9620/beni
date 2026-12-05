@@ -2,7 +2,10 @@
 //! required argument, the arguments an any-arity method receives, the
 //! name the call reached its method by, and whether a block was passed.
 
-use crate::{Error, FromValue, Id, Mrb, ReprValue, Value};
+use crate::{
+    sys::AsRawValue, ArgList, Error, FromValue, Id, IntoValue, Mrb, RArray, ReprValue, TryConvert,
+    Value,
+};
 use beni_sys as sys;
 
 impl Mrb {
@@ -44,12 +47,6 @@ impl Mrb {
     /// `ArgumentError` "no block given" mruby's required-block read
     /// raises when it was passed none. Mirrors magnus's
     /// `Ruby::block_proc`.
-    ///
-    /// A block is yielded to through this read and `Proc::call`, where
-    /// magnus offers `yield_value`, `yield_values`, and `yield_splat`:
-    /// those yield to CRuby's implicit current block, and mruby's yield
-    /// takes the block as an argument (`mrb_yield_argv`,
-    /// `vendor/mruby/src/vm.c`).
     #[inline]
     pub fn block_proc(&self) -> Result<crate::Proc, Error> {
         let mut block = sys::mrb_value::zeroed();
@@ -67,6 +64,47 @@ impl Mrb {
         })?;
         // SAFETY: a `&!` read that returns wrote the passed Proc.
         Ok(unsafe { crate::Proc::from_value_unchecked(Value::from_raw_unchecked(block)) })
+    }
+
+    /// Yield `val` to the block the current call was passed, its value
+    /// converted to `U`. Mirrors magnus's `Ruby::yield_value`. mruby's
+    /// yield takes the block as an argument (`mrb_yield_argv`,
+    /// `vendor/mruby/src/vm.c`), so this reads it as `block_proc` does,
+    /// with that read's `Err` for a call passed none; a raise in the block
+    /// surfaces as `Err`, as from `Proc::call`.
+    #[inline]
+    pub fn yield_value<T: IntoValue, U: TryConvert>(&self, val: T) -> Result<U, Error> {
+        self.block_proc()?.call(self, (val,))
+    }
+
+    /// Yield `vals` to the current call's block as separate arguments, as
+    /// `yield_value` yields one. Mirrors magnus's `Ruby::yield_values`.
+    #[inline]
+    pub fn yield_values<T: ArgList, U: TryConvert>(&self, vals: T) -> Result<U, Error> {
+        self.block_proc()?.call(self, vals)
+    }
+
+    /// Yield `vals`' elements to the current call's block as separate
+    /// arguments, Ruby's `yield *vals`, as `yield_value` yields one.
+    /// Mirrors magnus's `Ruby::yield_splat`.
+    #[inline]
+    pub fn yield_splat<T: TryConvert>(&self, vals: RArray) -> Result<T, Error> {
+        let block = self.block_proc()?;
+        let v = self.protect(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame, which
+            // catches a raise in the block; `block` is Proc-tagged and
+            // `vals` Array-tagged from the same VM, and mruby copies the
+            // arguments onto its stack before the block runs.
+            Value::from_raw_unchecked(unsafe {
+                sys::mrb_yield_argv(
+                    mrb.as_ptr(),
+                    block.as_value().as_raw(),
+                    sys::mrb_rarray_len_func(vals.as_raw()),
+                    sys::mrb_rarray_ptr_func(vals.as_raw()),
+                )
+            })
+        })?;
+        T::try_convert(v, self)
     }
 }
 
