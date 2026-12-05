@@ -1896,7 +1896,7 @@ A **root** keeps a value reachable independently of the arena and of any Ruby re
 
 | Shape | Answers | Root released |
 |---|---|---|
-| `Mrb::gc_register_mark_object` | nothing | never |
+| `Mrb::gc_register_mark_object` | nothing, or an `Err` where the running release's registry refuses the root | never |
 | `BoxValue::new` | a `BoxValue` guard | when that guard drops |
 
 `Mrb::gc_register_mark_object` roots a value for the interpreter's remaining lifetime, so the value is never reclaimed. It is the shape for a value an embedder holds as long as the VM itself, such as a cached class handle. Rooting an immediate value is a no-op, immediates being values the collector never reclaims.

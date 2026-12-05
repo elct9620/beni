@@ -23,7 +23,9 @@ static TABLE: Lazy<RArray> = Lazy::new(|mrb| {
 
 /// Store `v` in a free slot, reusing a released one when the free list
 /// has any and growing the table when it does not. A refused write
-/// roots `v` permanently instead.
+/// roots `v` permanently instead; with both records full, more roots
+/// are held at once than mruby can record, and the guard panics rather
+/// than answer an unrooted value.
 pub(super) fn claim(mrb: &Mrb, v: Value) -> usize {
     let table = mrb.get_inner(&TABLE);
     let stored = match free_head(mrb, table) {
@@ -37,7 +39,8 @@ pub(super) fn claim(mrb: &Mrb, v: Value) -> usize {
         }
     };
     stored.unwrap_or_else(|_| {
-        mrb.gc_register_mark_object(v);
+        mrb.gc_register_mark_object(v)
+            .expect("mruby records no more roots than its Array limit");
         PERMANENT
     })
 }

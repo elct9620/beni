@@ -499,6 +499,14 @@ fn fiber_surface_is_reachable_from_outside() {
     let _ = Mrb::fiber_yield::<()>;
 }
 
+/// The never-released root where mruby's registry is an Array, whose
+/// refusal it answers as a `Result`.
+#[cfg(mruby_lt_4_1)]
+#[test]
+fn array_root_registry_surface_is_reachable_from_outside() {
+    let _ = Mrb::gc_register_mark_object::<Value>;
+}
+
 /// The debug hooks' surface, present where the archive carries them and
 /// gated as `beni` gates it.
 #[cfg(mrb_debug_hook)]

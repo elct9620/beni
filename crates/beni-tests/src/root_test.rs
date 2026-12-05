@@ -69,7 +69,7 @@ fn a_registered_value_survives_collection() {
         // end is what leaves the root as its only hold.
         let scope = mrb.arena_scope();
         let obj = mrb.wrap_as(RootedProbe, class).as_value();
-        mrb.gc_register_mark_object(obj);
+        register(&mrb, obj);
         drop(scope);
     }
     for _ in 0..64 {
@@ -199,7 +199,7 @@ fn releasing_a_root_leaves_a_permanent_root_over_the_value() {
         let scope = mrb.arena_scope();
         let obj = mrb.wrap_as(PermanentProbe, class).as_value();
         let root = BoxValue::new(&mrb, obj);
-        mrb.gc_register_mark_object(obj);
+        register(&mrb, obj);
         drop(scope);
         drop(root);
     }
@@ -321,5 +321,41 @@ fn a_guard_converted_into_a_value_leaves_it_held_by_the_arena() {
         CONVERTED_DROPS.load(Ordering::SeqCst),
         1,
         "the arena is the converted value's only hold"
+    );
+}
+
+/// Root `value` for good, through the shape each release gives
+/// `gc_register_mark_object`.
+fn register(mrb: &beni::Mrb, value: beni::Value) {
+    #[cfg(mruby_lt_4_1)]
+    mrb.gc_register_mark_object(value)
+        .expect("the registry records the root");
+    #[cfg(not(mruby_lt_4_1))]
+    mrb.gc_register_mark_object(value);
+}
+
+#[cfg(mruby_lt_4_1)]
+#[test]
+fn a_root_past_the_registrys_array_limit_answers_err() {
+    // mruby 4.0 records never-released roots in one Array, which holds
+    // at most 131072 entries (`MRB_ARY_LENGTH_MAX`).
+    let mrb = open_mrb();
+    let argument_error = mrb
+        .exc_get(c"ArgumentError")
+        .expect("a core exception class");
+    for _ in 0..131072 {
+        let scope = mrb.arena_scope();
+        register(&mrb, mrb.str_new(b"rooted").unwrap().as_value());
+        drop(scope);
+    }
+
+    let err = mrb
+        .gc_register_mark_object(mrb.str_new(b"one more").unwrap())
+        .expect_err("the registry is full");
+
+    assert!(
+        err.is_kind_of(&mrb, argument_error),
+        "got {}",
+        err.message(&mrb)
     );
 }

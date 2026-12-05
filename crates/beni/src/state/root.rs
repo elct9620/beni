@@ -16,11 +16,13 @@
 //! 4.1 the guard takes a slot in an array the interpreter holds instead,
 //! the per-root identity the registry lacks there.
 
+#[cfg(mruby_lt_4_1)]
+use crate::Error;
 use crate::{sys::AsRawValue, Mrb, ReprValue};
 use beni_sys as sys;
 
 impl Mrb {
-    /// Root `v` for this interpreter's remaining lifetime, so it stays
+    /// Root `value` for this interpreter's remaining lifetime, so it stays
     /// reachable for the collector however the arena moves and whether
     /// or not Ruby references it. The root is never released, so the
     /// value is never reclaimed — the shape for a value an embedder
@@ -28,11 +30,33 @@ impl Mrb {
     /// Rooting an immediate value is a no-op, immediates being values
     /// the collector never reclaims. Mirrors magnus's
     /// `Ruby::gc_register_mark_object`.
+    #[cfg(not(mruby_lt_4_1))]
     pub fn gc_register_mark_object<T: ReprValue>(&self, value: T) {
         // SAFETY: `self` is alive by the `&self` borrow and `value`
         // originates from the same VM; the registry only records the
         // value, and this shape never removes it again.
         unsafe { sys::mrb_gc_register(self.as_ptr(), value.as_value().as_raw()) };
+    }
+
+    /// Root `value` for this interpreter's remaining lifetime, so it stays
+    /// reachable for the collector however the arena moves and whether
+    /// or not Ruby references it. The root is never released, so the
+    /// value is never reclaimed — the shape for a value an embedder
+    /// holds as long as the VM itself, such as a cached class handle.
+    /// Rooting an immediate value is a no-op, immediates being values
+    /// the collector never reclaims. Mirrors magnus's
+    /// `Ruby::gc_register_mark_object`, but answers a `Result`: before
+    /// mruby 4.1 the registry is an Array, which refuses a root past its
+    /// length limit with an `ArgumentError`, surfaced as `Err`
+    /// (`mrb_gc_register`, `vendor/mruby/src/gc.c`).
+    #[cfg(mruby_lt_4_1)]
+    pub fn gc_register_mark_object<T: ReprValue>(&self, value: T) -> Result<(), Error> {
+        self.protect_unit(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame, which
+            // catches the refusal, and `value` originates from the same VM;
+            // this shape never removes the root again.
+            unsafe { sys::mrb_gc_register(mrb.as_ptr(), value.as_value().as_raw()) };
+        })
     }
 }
 
