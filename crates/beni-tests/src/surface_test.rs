@@ -163,12 +163,11 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = <RClass as Module>::module_get::<&core::ffi::CStr>;
     let _ = <RClass as Module>::define_method::<&core::ffi::CStr>;
     let _ = <RClass as Module>::define_private_method::<&core::ffi::CStr>;
-    let _ = <RClass as Module>::define_module_function::<&core::ffi::CStr>;
     let _ = <RModule as Module>::define_class::<&core::ffi::CStr>;
     let _ = <RModule as Module>::define_error::<&core::ffi::CStr>;
     let _ = <RModule as Module>::define_method::<&core::ffi::CStr>;
     let _ = <RModule as Module>::define_private_method::<&core::ffi::CStr>;
-    let _ = <RModule as Module>::define_module_function::<&core::ffi::CStr>;
+    let _ = RModule::define_module_function::<&core::ffi::CStr>;
     let _ = <RClass as Object>::define_singleton_method::<&core::ffi::CStr>;
     let _ = <RModule as Object>::define_singleton_method::<&core::ffi::CStr>;
     let _ = <ExceptionClass as Module>::define_method::<&core::ffi::CStr>;

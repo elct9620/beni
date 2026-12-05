@@ -161,29 +161,6 @@ pub trait Module: Object + private::ClassLike {
         })
     }
 
-    /// `mrb_define_module_function_id(mrb, self, name, func, aspec)` —
-    /// register a module function: one call defines both a private
-    /// instance method, for a class that mixes the module in, and a
-    /// singleton method on the module object, the way Ruby's
-    /// `module_function` exposes `Math.sqrt`. The name is a
-    /// symbol-or-name key (`IntoId`). The aspec derivation and
-    /// rejection contract match `define_method`.
-    fn define_module_function<K: IntoId>(
-        self,
-        mrb: &Mrb,
-        name: K,
-        method: MethodDef,
-    ) -> Result<(), Error> {
-        let sym = name.into_id(mrb)?.to_raw();
-        protect_register(mrb, method, |mrb, raw, aspec| {
-            // SAFETY: as `define_method` — same signature, same
-            // contract.
-            unsafe {
-                sys::mrb_define_module_function_id(mrb.as_ptr(), self.raw(), sym, raw, aspec)
-            };
-        })
-    }
-
     /// `mrb_define_alias_id(mrb, self, new, old)` — bind `new` as a
     /// second name for the existing method `old` on this class or module,
     /// so a core method can be preserved before it is overridden. Both
@@ -417,6 +394,47 @@ pub trait Module: Object + private::ClassLike {
         // SAFETY: `mrb` is alive; `self` is a class or module of the
         // same VM, the receiver `mrb_cv_defined` reads unchecked.
         unsafe { sys::mrb_cv_defined(mrb.as_ptr(), self.as_value().0, sym) }
+    }
+}
+
+impl RModule {
+    /// `mrb_define_module_function_id(mrb, self, name, func, aspec)` —
+    /// register a module function: one call defines both a private
+    /// instance method, for a class that mixes the module in, and a
+    /// singleton method on the module object, the way Ruby's
+    /// `module_function` exposes `Math.sqrt`. The name is a
+    /// symbol-or-name key (`IntoId`). The aspec derivation and
+    /// rejection contract match `Module::define_method`. Mirrors magnus's
+    /// `RModule::define_module_function`: a module's alone, as `Class`
+    /// undefines `module_function` (`mrb_init_class`,
+    /// `vendor/mruby/src/class.c`).
+    ///
+    /// ```compile_fail
+    /// # use beni::prelude::*;
+    /// fn on_a_class(mrb: &beni::Mrb, f: beni::MethodDef) {
+    ///     let _ = mrb.class_object().define_module_function(mrb, c"helper", f);
+    /// }
+    /// ```
+    pub fn define_module_function<K: IntoId>(
+        self,
+        mrb: &Mrb,
+        name: K,
+        method: MethodDef,
+    ) -> Result<(), Error> {
+        let sym = name.into_id(mrb)?.to_raw();
+        protect_register(mrb, method, |mrb, raw, aspec| {
+            // SAFETY: as `define_method` — same signature, same
+            // contract.
+            unsafe {
+                sys::mrb_define_module_function_id(
+                    mrb.as_ptr(),
+                    self.as_internal(),
+                    sym,
+                    raw,
+                    aspec,
+                )
+            };
+        })
     }
 }
 

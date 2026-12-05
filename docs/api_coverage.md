@@ -77,8 +77,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_define_method` | fn | ✅ | ✅ | `Module::define_method` with a name key — interns and routes through `mrb_define_method_id` |
 | `mrb_define_method_id` | fn | ✅ | ✅ | `Module::define_method` with an `Id` key (the symbol-or-name key) |
 | `mrb_define_module` | fn | ✅ | ✅ | `Mrb::define_module` with a name key — interns and routes through `mrb_define_module_id` |
-| `mrb_define_module_function` | fn | ✅ | ✅ | `Module::define_module_function` with a name key — interns and routes through `mrb_define_module_function_id` |
-| `mrb_define_module_function_id` | fn | ✅ | ✅ | `Module::define_module_function` with an `Id` key (the symbol-or-name key) |
+| `mrb_define_module_function` | fn | ✅ | ✅ | `RModule::define_module_function` with a name key — interns and routes through `mrb_define_module_function_id` |
+| `mrb_define_module_function_id` | fn | ✅ | ✅ | `RModule::define_module_function` with an `Id` key (the symbol-or-name key) |
 | `mrb_define_module_id` | fn | ✅ | ✅ | `Mrb::define_module` with an `Id` key (the symbol-or-name key) |
 | `mrb_define_module_under` | fn | ✅ | ✅ | `Module::define_module` with a name key — interns and routes through `mrb_define_module_under_id` |
 | `mrb_define_module_under_id` | fn | ✅ | ✅ | `Module::define_module` with an `Id` key (the symbol-or-name key) |
