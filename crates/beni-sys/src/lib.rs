@@ -113,9 +113,8 @@ impl mrb_value {
     }
 }
 
-// `Mrb::pending_exc` and `Mrb::set_pending_exc` (in the `beni`
-// wrapper crate) read / write `mrb_state.exc` through bindgen's
-// struct accessor. Pin the field's offset so a future bindgen run or
+// The `beni` wrapper crate reads the pending exception from
+// `mrb_state.exc` through bindgen's struct accessor. Pin the field's offset so a future bindgen run or
 // mruby vendor bump that shifts it fails at compile time rather than
 // silently reading the wrong slot. The field sits after `jmp` / `c` /
 // `root_c` / `globals` (four pointer-sized fields); the opaque `mrb_gc`
@@ -124,7 +123,7 @@ impl mrb_value {
 const _: () = assert!(
     core::mem::offset_of!(mrb_state, exc) == 4 * core::mem::size_of::<*const core::ffi::c_void>(),
     "mrb_state.exc offset diverged from the vendored mruby layout — \
-     the pending-exception helpers read this field directly"
+     the pending-exception read uses this field directly"
 );
 
 /// Read `mrb->object_class` from a raw `*mut mrb_state`. Companion

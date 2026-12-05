@@ -155,7 +155,7 @@ fn a_walk_err_exception_outlives_the_walk() {
 }
 
 #[test]
-fn a_pending_exception_outlives_its_clearing() {
+fn a_raised_exception_outlives_its_clearing() {
     static DROPS: AtomicUsize = AtomicUsize::new(0);
     let mrb = open_mrb();
     let runtime_error = mrb
@@ -165,16 +165,19 @@ fn a_pending_exception_outlives_its_clearing() {
         let exc = runtime_error.new_str(&mrb, mrb.str_new("staged".as_bytes()).unwrap());
         exc.ivar_set(&mrb, "@probe", obj)
             .expect("ivar_set must succeed");
-        // SAFETY: `exc` is an exception object from this VM.
-        unsafe { mrb.set_pending_exc(exc.as_value()) };
+        mrb.gv_set("$staged", exc).expect("gv_set must succeed");
     });
 
-    let read = mrb.pending_exc();
-    mrb.clear_error();
+    // The raise happens in a method whose frame is gone by the time the
+    // load returns, so the pending exception is the exception's only
+    // root until the load clears it on the way out.
+    let err = mrb
+        .eval::<Value>("def raise_staged; e = $staged; $staged = nil; raise e; end; raise_staged")
+        .expect_err("the program raises");
     mrb.gc_start();
 
-    assert_held(&DROPS, "a pending exception");
-    assert!(!read.is_nil());
+    assert_held(&DROPS, "a raised exception");
+    assert!(matches!(err, beni::Error::Exception(_)));
 }
 
 /// Run a program that empties every Array `ObjectSpace` reaches, then

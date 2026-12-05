@@ -191,20 +191,10 @@ fn pending_exc_reads_the_slot_and_clear_error_empties_it() {
     // A fresh VM has no pending exception.
     assert!(mrb.pending_exc().is_nil());
 
-    // Install a real exception object; the read hands it back
-    // without clearing the slot.
-    let runtime_error = mrb
-        .exc_get(c"RuntimeError")
-        .expect("RuntimeError is a core class");
-    let exc = runtime_error
-        .new_str(
-            &mrb,
-            mrb.str_new("installed by the test".as_bytes()).unwrap(),
-        )
-        .as_value();
-    // SAFETY: `exc` is the exception object `new_str` just built
-    // on this VM.
-    unsafe { mrb.set_pending_exc(exc) };
+    // A raise outside any protect frame leaves its exception in the
+    // slot; the read hands it back without clearing it.
+    // SAFETY: `mrb` is alive; the code literal is NUL-terminated.
+    let _ = unsafe { beni::sys::mrb_load_string(mrb.as_ptr(), c"raise 'staged'".as_ptr()) };
     assert_eq!(mrb.pending_exc().classname(&mrb), "RuntimeError");
     assert_eq!(mrb.pending_exc().classname(&mrb), "RuntimeError");
 

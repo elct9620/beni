@@ -63,7 +63,7 @@ pub(crate) mod slot;
 pub mod symbol;
 pub mod user_data;
 
-use crate::{sys::AsRawValue, Error, ReprValue, Value};
+use crate::{Error, ReprValue, Value};
 use beni_sys as sys;
 use core::ptr::NonNull;
 
@@ -232,29 +232,6 @@ impl Mrb {
             self.clear_error();
             Err(Error::Exception(exc))
         }
-    }
-
-    /// Set `mrb->exc` to `exc`, replacing whatever was there. The slot
-    /// a raise from inside a C bridge writes for itself, offered for a
-    /// caller that has to stage an exception the VM did not raise.
-    /// Most code paths should let mruby raise via `mrb_raise` instead;
-    /// that path triggers the normal exception flow without needing a
-    /// manual slot write.
-    ///
-    /// # Safety
-    ///
-    /// `exc` must be an exception-object-tagged `Value` originating
-    /// from this VM: mruby's downstream machinery dereferences the
-    /// slot as `RObject *`, so nil or any non-object value is
-    /// undefined behavior on the next exception check.
-    pub unsafe fn set_pending_exc(&self, exc: Value) {
-        // SAFETY: `self.state` is alive by the `&self` borrow; `exc`
-        // originates from the same VM. `mrb_obj_ptr_func` extracts the
-        // RObject pointer carried by the value; the assignment installs
-        // it as the new pending exception, replacing whatever sat in
-        // the slot.
-        let obj_ptr = unsafe { sys::mrb_obj_ptr_func(exc.as_raw()) };
-        unsafe { (*self.state.as_ptr()).exc = obj_ptr };
     }
 
     /// `mrb_clear_error(mrb)` — drop the pending exception, so later
