@@ -395,6 +395,41 @@ fn substr_reads_a_range_and_clamps_out_of_range() {
 
 #[test]
 #[cfg(all(target_pointer_width = "64", not(mrb_int64)))]
+fn cat_refuses_a_length_past_mrubys_integer() {
+    // Only a 32-bit `mrb_int` on a 64-bit target leaves room for a slice
+    // its integer cannot hold. The zeroed pages stay untouched, so the
+    // allocation costs address space rather than memory.
+    let mrb = open_mrb();
+    let argument_error = mrb
+        .exc_get(c"ArgumentError")
+        .expect("a core exception class");
+    let frozen_error = mrb.exc_get(c"FrozenError").expect("a core exception class");
+    let huge = vec![0u8; i32::MAX as usize + 1];
+
+    let s = mrb.str_new(b"x").unwrap();
+    let err = s.cat(&mrb, &huge).expect_err("the length does not fit");
+    assert!(
+        err.is_kind_of(&mrb, argument_error),
+        "got {}",
+        err.message(&mrb)
+    );
+    assert_eq!(err.message(&mrb), "string size too big");
+    assert_eq!(s.owned_bytes(&mrb), b"x".to_vec());
+
+    // mruby 4.0 refuses a frozen receiver before it reads the length;
+    // 4.1 refuses the length first.
+    s.freeze(&mrb);
+    let err = s.cat(&mrb, &huge).expect_err("the append is refused");
+    let expected = if cfg!(mruby_lt_4_1) {
+        frozen_error
+    } else {
+        argument_error
+    };
+    assert!(err.is_kind_of(&mrb, expected), "got {}", err.message(&mrb));
+}
+
+#[test]
+#[cfg(all(target_pointer_width = "64", not(mrb_int64)))]
 fn substr_saturates_an_out_of_width_beg_rather_than_wrapping() {
     // An out-of-width beg is only representable when `isize` is wider
     // than `mrb_int`, i.e. a 32-bit `mrb_int` on a 64-bit target. Under

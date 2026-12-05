@@ -46,11 +46,23 @@ impl RString {
     /// in place, the way Ruby's `String#<<` extends its receiver. The
     /// backing buffer may reallocate, but `self` keeps naming the same
     /// `RString`, so it stays usable after the call. An append
-    /// `mrb_str_cat` refuses, as to a frozen string, raises `FrozenError`;
-    /// the call runs under exception protection, so that surfaces as `Err`
-    /// rather than long-jumping.
+    /// `mrb_str_cat` refuses raises: `FrozenError` for a frozen string,
+    /// `ArgumentError` for a length mruby's integer cannot hold. The call
+    /// runs under exception protection, so either surfaces as `Err` rather
+    /// than long-jumping.
     #[inline]
     pub fn cat(self, mrb: &Mrb, bytes: &[u8]) -> Result<(), Error> {
+        // mruby before 4.1 narrows the length to `mrb_int` ahead of its own
+        // size check, so a length that does not fit would write past the
+        // buffer; it gets the refusals mruby gives, frozen first.
+        #[cfg(mruby_lt_4_1)]
+        if sys::mrb_int::try_from(bytes.len()).is_err() {
+            self.check_frozen(mrb)?;
+            return Err(crate::try_convert::argument_error(
+                mrb,
+                "string size too big",
+            ));
+        }
         mrb.protect_unit(|mrb| {
             // SAFETY: `self` is String-tagged by the newtype
             // contract; `mrb` is alive inside the protect frame;
