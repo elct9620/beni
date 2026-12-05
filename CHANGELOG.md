@@ -1,5 +1,90 @@
 # Changelog
 
+## [0.29.0](https://github.com/elct9620/beni/compare/v0.28.0...v0.29.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **beni:** Mrb::class_defined(name) becomes mrb.class_object().const_defined(&mrb, name), and
+* **beni:** ReprValue::any_to_s returns Result<RString, Error>.
+* **beni:** Numeric::add, sub, and mul take T: Numeric and answer Result<U, Error> with U: TryConvert; pass a numeric handle and name the result type (Value for the previous answer).
+* **beni:** on mruby 4.0, Mrb::gc_register_mark_object returns Result<(), Error>; handle or propagate it.
+* **beni:** Mrb::intern_static takes &'static CStr instead of &'static [u8]; write c"name" where b"name" was passed.
+* **beni:** RString::cmp(other) is replaced by Ord. Compare with a < b or Ord::cmp(&a, &b); a.cmp(&b) resolves to ReprValue::cmp, Ruby's <=>, when the prelude is imported.
+* **beni:** RString::cmp and Range::excl no longer take &Mrb, and
+* **beni:** RHash::contains_key is renamed RHash::has_key.
+* **beni:** add, sub, and mul moved from ReprValue to Numeric. Convert the receiver to a numeric handle (Integer, Float, NumericValue) before calling them.
+* **beni:** define_module_function is no longer on the Module trait. Call it on an RModule; a class registers a singleton method instead.
+* **beni:** Mrb::clear_error is removed. After a raw beni::sys call that leaves an exception pending, call beni::sys::mrb_clear_error.
+* **beni:** Mrb::pending_exc is no longer public. Use the Err a typed operation answers, or read (*mrb.as_ptr()).exc through beni::sys.
+* **beni:** Mrb::set_pending_exc is removed. Return the exception as Err(Error::Exception(..)) from a method body, or write the slot through beni::sys where a raw bridge must.
+* **beni:** take a string parse's badcheck as mruby's signature does
+* **beni:** ivar_remove names the type it converts into (ivar_remove::<_, Value> keeps the old answer), and splice no longer returns the receiver.
+* **beni:** Ccontext::compile is now Ccontext::generate_code, the name mrb_generate_code gives it.
+* **beni:** method!(f, req, opt) and method!(f, req, &) are gone, along with MethodDef::new_with_opt and new_with_block. Register at arity -1 and read optionals or the block through scan_args, or read the block through Mrb::block_proc. MethodAny is now MethodCAry, magnus's name.
+* **beni:** the Rust scalars, String, Vec<u8>, and Option no longer implement FromValue. Convert them through TryConvert (`i32::try_convert(value, &mrb)`); read a String's owned bytes through RString::to_bytes (the `bytes` feature) or a copy of as_slice, as in magnus.
+* **beni:** Range::beg_len takes no truncation flag and returns Result<(usize, usize), Error>; RangeBegLen is gone. load_nstring and load_irep are generic over the result type: annotate `::<Value>` where inference has nothing to go on.
+* **beni:** str_new, str_from_c_str, str_buf_new, ary_new_capa, ary_new_from_values, hash_new_capa, assoc_new, RString::plus, and RHash::keys/values return Result. Text, paths, Bytes, Option, tuples, Vec, and maps implement TryIntoValue instead of IntoValue; bound a generic on TryIntoValue and call try_into_value. ArgList:: into_arg_list_with, IntoRString::into_r_string, and Mrb::fiber_yield return Result. RHash::foreach refuses a hash of more than 65536 pairs.
+* **vendor:** the default mruby version is 4.0.0. Declare `version "4.1.0"` to keep building 4.1.
+* **beni:** name string parses after their C functions and answer Integer
+* **beni:** rename Mrb::clear_exc to clear_error after mrb_clear_error
+* **beni:** intern a C string or a String value through its own key
+* **beni:** release a root through BoxValue, mruby 4.1's counted registry
+* **vendor:** the default mruby version is 4.1.0. Declare `version "4.0.0"` to keep building 4.0.
+
+### Features
+
+* **beni:** add function! and give method! magnus's arities ([a192635](https://github.com/elct9620/beni/commit/a192635b2dc769d1f8be40ebf390103a0c0be1e8))
+* **beni:** add magnus's typed_data helpers, IntoError, and check_arity ([7a00fc7](https://github.com/elct9620/beni/commit/7a00fc76c73ef2919438df959058f29c4a476d98))
+* **beni:** align beg_len, inspect, and the loads with magnus ([a5ad715](https://github.com/elct9620/beni/commit/a5ad7150cb71fd313cb78bd5eb29dd5620ea31f1))
+* **beni:** answer a default render past the string length limit as Err ([7e50bc4](https://github.com/elct9620/beni/commit/7e50bc47248b0c5db3907076aa283122dfa08e84))
+* **beni:** answer a refused root from gc_register_mark_object on mruby 4.0 ([7954d47](https://github.com/elct9620/beni/commit/7954d4711befdf3383e46d316f28b822d0ff524d))
+* **beni:** carry the arithmetic on a Numeric trait ([81eb6c0](https://github.com/elct9620/beni/commit/81eb6c0f66cd7bb0380cc7208d87393905e1e609))
+* **beni:** convert ivar_remove and splice as their siblings do ([70a725d](https://github.com/elct9620/beni/commit/70a725dcb3fd2564aaa77576bc32fce1c453b46a))
+* **beni:** give define_module_function to modules alone ([2fcf380](https://github.com/elct9620/beni/commit/2fcf380a9cf59953c2c601a25fbe103d14bab04d))
+* **beni:** hand mruby 4.1's collector to the embedder's steps ([501d179](https://github.com/elct9620/beni/commit/501d179bb16506e93ebd976f09704c96318d4a3b))
+* **beni:** intern a C string or a String value through its own key ([23c5886](https://github.com/elct9620/beni/commit/23c588619df6cdc564ce7e3f80255114568c535b))
+* **beni:** keep FromValue to the handle downcasts ([a6c2896](https://github.com/elct9620/beni/commit/a6c28961ff6904ba13799b69931ac603a2e34cd8))
+* **beni:** keep the pending-exception read inside the crate ([5a0de41](https://github.com/elct9620/beni/commit/5a0de41b2b700228e68e4b48fab085d82499beaa))
+* **beni:** leave clearing the pending exception to the raw bindings ([9db143b](https://github.com/elct9620/beni/commit/9db143b60ef31aa4e76a5632f7fb9f309f236e06))
+* **beni:** let is_equal take any handle as its siblings do ([33ecf5c](https://github.com/elct9620/beni/commit/33ecf5ccf4bf34ac00b07b5930a95074e545941c))
+* **beni:** name string parses after their C functions and answer Integer ([b5c4ea6](https://github.com/elct9620/beni/commit/b5c4ea6d437b7d89f717e74bd3c8276ba3f494f9))
+* **beni:** name the hash key test has_key after Ruby's Hash#has_key? ([60df36c](https://github.com/elct9620/beni/commit/60df36c9f54678a47f97fe2749e090dc2c7a250e))
+* **beni:** order strings through Ord ([546bc00](https://github.com/elct9620/beni/commit/546bc005b86cc74a58e8fcb07822452849adfeaa))
+* **beni:** read string order, string equality, and excl without an interpreter ([a8f8269](https://github.com/elct9620/beni/commit/a8f8269c1490b4d048ad244a910a8fa59c2b08a7))
+* **beni:** release a root through BoxValue, mruby 4.1's counted registry ([ea09382](https://github.com/elct9620/beni/commit/ea09382dc3f6ffca769f0f1fd911ca8e7cba2765))
+* **beni:** rename Mrb::clear_exc to clear_error after mrb_clear_error ([5490dc2](https://github.com/elct9620/beni/commit/5490dc27c71584f49966fdcafe99d75fb953316c))
+* **beni:** stop writing the pending exception from the typed surface ([a9378dc](https://github.com/elct9620/beni/commit/a9378dc6a1c9a851f27217d4d858e563f30e6eba))
+* **beni:** surface mruby's length limits as Err ([7697e01](https://github.com/elct9620/beni/commit/7697e01fea2d790ef56a287fd44989faa66d52b2))
+* **beni:** take a Numeric and answer a TryConvert from Numeric arithmetic ([db8914d](https://github.com/elct9620/beni/commit/db8914df58da841cb50d87137ccb47ff42c44f85))
+* **beni:** take a static C string in Mrb::intern_static ([ca5a426](https://github.com/elct9620/beni/commit/ca5a426e971420c4ff190e50c5b6b622f9feee04))
+* **beni:** take a string parse's badcheck as mruby's signature does ([b6be7fa](https://github.com/elct9620/beni/commit/b6be7fa4c74fd9ee5f7205f664e2b8a8ae00a7a3))
+* **beni:** take mruby 4.1's scheduler step through Mrb::gc_step ([2ebfa50](https://github.com/elct9620/beni/commit/2ebfa50f7d6e6e14d11f6bb64a988204847c33e6))
+* **beni:** test constant presence through const_defined alone ([31669bc](https://github.com/elct9620/beni/commit/31669bc4a3fda6f30c06c3fd908d7a24a6164153))
+* **beni:** yield to the current call's block from Mrb ([733fafc](https://github.com/elct9620/beni/commit/733fafcf09dbb61f7f5a4c2340a206b6c763c73b))
+* **vendor:** default to mruby 4.0.0 until 4.1 settles ([fdd08b2](https://github.com/elct9620/beni/commit/fdd08b216e42296fcc52983d569108c16b119a85))
+* **vendor:** default to mruby 4.1.0 with its Prism source built in ([e23e11c](https://github.com/elct9620/beni/commit/e23e11c9592b9462a088762fdba2d904f8d0dd69))
+
+
+### Bug Fixes
+
+* **beni:** answer a number against NaN as unordered on mruby 4.0 ([a22d6be](https://github.com/elct9620/beni/commit/a22d6bea6487ba1d8d5b7a538c6c75d6e5d62db1))
+* **beni:** answer as mruby 4.0's own C functions on mruby 4.0 ([f7c2e4d](https://github.com/elct9620/beni/commit/f7c2e4d6c062302f00675f9323ff4a6d6e4ef065))
+* **beni:** build to_c_string's CString from a copy of the bytes ([4472666](https://github.com/elct9620/beni/commit/447266618a4b26450c35f70e742aca9cb00ade3e))
+* **beni:** catch a virtual global getter's raise on read ([7d0195f](https://github.com/elct9620/beni/commit/7d0195f6a273548457c009855a447eea66252d3a))
+* **beni:** catch the raises mruby 4.1 adds to gv_set and compile ([ecf0110](https://github.com/elct9620/beni/commit/ecf0110c0b49e03f7e52ecffb7de380870705c24))
+* **beni:** copy a frame's file name out instead of lending it ([cec4f73](https://github.com/elct9620/beni/commit/cec4f73fb348995893eea4c5080dbeeee892bad8))
+* **beni:** hold each array RArray::join enters on mruby 4.1 ([095d767](https://github.com/elct9620/beni/commit/095d76750f91811494e8fefe042ba2c0648a2ae3))
+* **beni:** refuse a cat length mruby 4.0's integer cannot hold ([a0e454a](https://github.com/elct9620/beni/commit/a0e454a0879c1bdecd81a6be215005b85b7955ba))
+* **beni:** refuse a frozen receiver's no-op writes before mruby 4.1 ([842230b](https://github.com/elct9620/beni/commit/842230be435d2680a9655da96fc1c38640846045))
+* **beni:** refuse a hash capacity whose entry table would wrap size_t ([9a7619c](https://github.com/elct9620/beni/commit/9a7619c64c096bc393cb94bed0ba36d990e2f34b))
+* **beni:** refuse a String sum past mruby's integer before mrb_str_plus ([5743ca2](https://github.com/elct9620/beni/commit/5743ca240bdee8973b849ab18c338115f0d0d4bb))
+* **beni:** refuse an empty concat to a frozen string on mruby 4.0 ([476e754](https://github.com/elct9620/beni/commit/476e754157226ed3e9b755d90e58cff9c979b435))
+* **beni:** refuse the most negative parse base before mruby 4.0 negates it ([6537ee6](https://github.com/elct9620/beni/commit/6537ee63c87cf3043b466ec02c6710ce5384c900))
+* **beni:** state how long a symbol lives on each mruby release ([e08e410](https://github.com/elct9620/beni/commit/e08e410f7953322f7c4126c74327f1b30b376fdb))
+* **beni:** step the collector on mruby 4.1 whoever drives collection ([4f43f3c](https://github.com/elct9620/beni/commit/4f43f3cc3a79c0532fd4eefab38d6227d62d3e5c))
+* **beni:** zero-fill the bytes RString::resize grows ([6d36119](https://github.com/elct9620/beni/commit/6d36119b5eff032567183bc00bd4512802f759a8))
+
 ## [0.28.0](https://github.com/elct9620/beni/compare/v0.27.0...v0.28.0) (2026-11-29)
 
 
