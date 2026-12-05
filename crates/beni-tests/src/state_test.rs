@@ -183,3 +183,55 @@ fn a_region_too_small_for_one_page_yields_none() {
     let kept = mrb.str_new(b"still allocating").unwrap();
     assert_eq!(kept.owned_bytes(&mrb), b"still allocating");
 }
+
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn a_handed_over_collector_reports_pending_work_until_stepped() {
+    let mrb = open_mrb();
+    for _ in 0..64 {
+        let _ = mrb
+            .str_new(b"garbage before the handover")
+            .expect("a short string allocates");
+    }
+    assert!(
+        !mrb.is_gc_scheduler_pending(),
+        "the allocation path drives collection, so no step is pending"
+    );
+
+    mrb.gc_scheduler_driven(true)
+        .expect("an enabled collector hands over");
+    for _ in 0..64 {
+        let _ = mrb
+            .str_new(b"garbage after the handover")
+            .expect("a short string allocates");
+    }
+    assert!(
+        mrb.is_gc_scheduler_pending(),
+        "allocation leaves work pending"
+    );
+
+    mrb.gc_scheduler_driven(false)
+        .expect("handing back never raises");
+    assert!(!mrb.is_gc_scheduler_pending());
+}
+
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn handing_over_a_disabled_collector_answers_err() {
+    let mrb = open_mrb();
+    mrb.eval::<beni::Value>("GC.disable")
+        .expect("GC.disable runs");
+
+    let err = mrb
+        .gc_scheduler_driven(true)
+        .expect_err("a disabled collector refuses the handover");
+    let runtime_error = mrb
+        .exc_get(c"RuntimeError")
+        .expect("a core exception class");
+    assert!(
+        err.is_kind_of(&mrb, runtime_error),
+        "got {}",
+        err.message(&mrb)
+    );
+    assert!(!mrb.is_gc_scheduler_pending(), "the mode stays unchanged");
+}

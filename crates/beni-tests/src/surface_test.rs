@@ -510,6 +510,14 @@ fn array_root_registry_surface_is_reachable_from_outside() {
     let _ = Mrb::gc_register_mark_object::<Value>;
 }
 
+/// The collector handover the task scheduler introduced in mruby 4.1.
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn gc_scheduler_surface_is_reachable_from_outside() {
+    let _ = Mrb::gc_scheduler_driven;
+    let _ = Mrb::is_gc_scheduler_pending;
+}
+
 /// The debug hooks' surface, present where the archive carries them and
 /// gated as `beni` gates it.
 #[cfg(mrb_debug_hook)]

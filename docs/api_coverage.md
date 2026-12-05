@@ -640,9 +640,9 @@ measured.
 | `mrb_const_cache_clear` | 4.1 only | declined | drops every cached constant lookup (`mrb_const_cache_clear`, `vendor/mruby/src/variable.c`); mruby clears it itself on each constant set or removal and each module include or prepend, the only paths a typed caller changes a constant lookup through |
 | `mrb_funcall_argv1` | 4.1 only | subsumed | `ReprValue::funcall` — `mrb_funcall_argv` with one argument spelled out (`mrb_funcall_argv1`, `vendor/mruby/include/mruby.h`); the argument slice carries the count |
 | `mrb_funcall_argv2` | 4.1 only | subsumed | `ReprValue::funcall` — `mrb_funcall_argv` with two arguments spelled out, see `mrb_funcall_argv1` |
-| `mrb_gc_scheduler_driven` | 4.1 only | owed |  |
+| `mrb_gc_scheduler_driven` | 4.1 only | typed | `Mrb::gc_scheduler_driven` — hand collection to `Mrb::incremental_gc` or back to the allocation path; a disabled collector's refusal answers `Err` |
 | `mrb_gc_scheduler_jitter` | 4.1 only | declined | records a scheduler step's delay into a profile histogram, a no-op unless built with `MRB_GC_PROFILE` (`mrb_gc_scheduler_jitter`, `vendor/mruby/include/mruby/gc.h`); the task scheduler calls it after its own idle-point step |
-| `mrb_gc_scheduler_pending` | 4.1 only | owed |  |
+| `mrb_gc_scheduler_pending` | 4.1 only | typed | `Mrb::is_gc_scheduler_pending` — whether a step is worth taking once collection is handed over |
 | `mrb_gc_step` | 4.1 only | typed | `Mrb::incremental_gc` — the step it takes from mruby 4.1, whoever drives collection; the work count it answers is not surfaced |
 | `mrb_gc_unregister` | 4.1 only | typed | `BoxValue`'s drop — undoes the one registration its `BoxValue::new` took, the registry counting registrations (`mrb_gc_unregister`, `vendor/mruby/src/gc.c`) |
 | `mrb_gv_define_virtual` | 4.1 only | owed |  |

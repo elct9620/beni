@@ -214,6 +214,12 @@ typed:
   mrb_gc_arena_save: "`Mrb::arena_scope` (see ArenaScope extension)"
   mrb_gc_protect: "`ArenaScope::keep` (see ArenaScope extension)"
   mrb_gc_register: "`Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the BoxValue extension)"
+  mrb_gc_scheduler_driven:
+    mruby: ">= 4.1"
+    note: "`Mrb::gc_scheduler_driven` — hand collection to `Mrb::incremental_gc` or back to the allocation path; a disabled collector's refusal answers `Err`"
+  mrb_gc_scheduler_pending:
+    mruby: ">= 4.1"
+    note: "`Mrb::is_gc_scheduler_pending` — whether a step is worth taking once collection is handed over"
   mrb_gc_step: "`Mrb::incremental_gc` — the step it takes from mruby 4.1, whoever drives collection; the work count it answers is not surfaced"
   mrb_gc_unregister:
     mruby: ">= 4.1"

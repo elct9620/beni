@@ -252,6 +252,32 @@ impl Mrb {
         };
     }
 
+    /// Hand collection to whoever steps it through `Mrb::incremental_gc`
+    /// (`true`), or back to the allocation path (`false`). Handing it over turns generational mode
+    /// off; handing it back leaves generational mode off. Handing it over
+    /// while the collector is disabled or an `ObjectSpace` walk is running
+    /// answers `Err` carrying mruby's `RuntimeError`, the mode unchanged
+    /// (`mrb_gc_scheduler_driven`, `vendor/mruby/src/gc.c`).
+    #[cfg(mruby_gte_4_1)]
+    pub fn gc_scheduler_driven(&self, enable: bool) -> Result<(), Error> {
+        self.protect_unit(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame, which
+            // catches the refusal; the call only changes collector flags.
+            unsafe { sys::mrb_gc_scheduler_driven(mrb.as_ptr(), enable) };
+        })
+    }
+
+    /// Whether a step is worth taking now that collection is handed over:
+    /// a cycle is under way, or anything was allocated since the last one
+    /// finished. Always `false` while the allocation path drives
+    /// collection (`mrb_gc_scheduler_pending`, `vendor/mruby/src/gc.c`).
+    #[cfg(mruby_gte_4_1)]
+    pub fn is_gc_scheduler_pending(&self) -> bool {
+        // SAFETY: `self` is alive by the `&self` borrow; the call only
+        // reads collector flags.
+        unsafe { sys::mrb_gc_scheduler_pending(self.as_ptr()) }
+    }
+
     /// Hand the collector `buf` to carve into heap pages, so objects can
     /// live in memory the caller placed rather than only in pages the
     /// allocator hands out. Answers how many pages the buffer yielded,
