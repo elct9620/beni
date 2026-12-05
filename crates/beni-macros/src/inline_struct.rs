@@ -23,11 +23,7 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
     // The bound is checked where the type is declared, so a payload too
     // large fails here rather than at its first use.
     Ok(quote! {
-        const _: () = ::core::assert!(
-            ::core::mem::size_of::<#ident>() <= 3 * ::core::mem::size_of::<*const ()>()
-                && ::core::mem::align_of::<#ident>() <= ::core::mem::align_of::<*const ()>(),
-            "an InlineStruct payload fits three pointer widths at pointer alignment",
-        );
+        const _: () = ::beni::inline_struct::Fits::<#ident>::INSIDE;
 
         const _: () = {
         #site_decl

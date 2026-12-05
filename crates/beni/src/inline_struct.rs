@@ -48,6 +48,16 @@ use core::marker::PhantomData;
 /// Inline::new(&mrb, Wide([0; 4]));
 /// ```
 ///
+/// Declared through the derive, it fails where it is declared, before
+/// any use:
+///
+/// ```compile_fail
+/// #[beni::wrap(class = "Wide", inline)]
+/// #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+/// #[repr(C)]
+/// struct Wide([usize; 4]);
+/// ```
+///
 /// Nor does one holding a value, which `Pod` refuses:
 ///
 /// ```compile_fail
@@ -189,7 +199,7 @@ impl RClass {
     /// any other refuses with a `TypeError` and stays unmarked.
     pub fn set_instance_inline_tt<T: InlineStruct>(self, mrb: &Mrb) -> Result<(), Error> {
         let tt = crate::class::instance_tt(self.as_internal());
-        let plain = self.as_value().tag() == sys::MRB_TT_CLASS && tt == sys::MRB_TT_OBJECT;
+        let plain = tt == sys::MRB_TT_OBJECT;
         let own = tt == sys::MRB_TT_ISTRUCT && belongs_to::<T>(mrb, self);
         if !(plain || own) {
             return Err(crate::try_convert::type_error(
@@ -213,11 +223,14 @@ fn belongs_to<T: InlineStruct>(mrb: &Mrb, class: RClass) -> bool {
 }
 
 /// Holds when `T` fits mruby's inline-struct payload; evaluated wherever
-/// a payload is read or written, so a type too large does not compile.
-struct Fits<T>(PhantomData<T>);
+/// a payload is read or written, so a type too large does not compile,
+/// and where the `InlineStruct` macros declare one, so it fails there
+/// first.
+#[doc(hidden)]
+pub struct Fits<T>(PhantomData<T>);
 
 impl<T> Fits<T> {
-    const INSIDE: () = assert!(
+    pub const INSIDE: () = assert!(
         core::mem::size_of::<T>() <= 3 * core::mem::size_of::<*const ()>()
             && core::mem::align_of::<T>() <= core::mem::align_of::<*const ()>(),
         "an InlineStruct payload fits three pointer widths at pointer alignment"

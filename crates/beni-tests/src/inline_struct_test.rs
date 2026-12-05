@@ -189,8 +189,15 @@ fn a_class_refuses_the_mark_unless_its_instances_are_plain_or_its_own() {
             mrb.class_get(c"String").expect("String is a core class"),
         )
         .expect("subclassing String must succeed");
+    let owner = mrb
+        .eval::<Value>("Object.new")
+        .expect("the test source must compile and run");
+    let singleton = beni::RObject::from_value(owner)
+        .expect("Object.new answers a plain object")
+        .singleton_class(&mrb)
+        .expect("an ordinary object has a singleton class");
 
-    for class in [string_kind, Vector2D::class(&mrb)] {
+    for class in [string_kind, singleton, Vector2D::class(&mrb)] {
         let err = class
             .set_instance_inline_tt::<Cell>(&mrb)
             .expect_err("only a plain class or one of the same type accepts");
