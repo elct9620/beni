@@ -333,7 +333,7 @@ fn equality_separates_value_eql_and_identity() {
 }
 
 #[test]
-fn object_id_is_stable_per_value_and_distinct_across_identity() {
+fn object_id_is_stable_per_object_and_follows_a_floats_value() {
     let mrb = open_mrb();
 
     let a = mrb.str_new(b"hello").unwrap().as_value();
@@ -347,6 +347,14 @@ fn object_id_is_stable_per_value_and_distinct_across_identity() {
     // An immediate's id is likewise its own and stable.
     let n = 7i32.into_value(&mrb);
     assert_eq!(n.object_id(), 7i32.into_value(&mrb).object_id());
+
+    // The id is the one Ruby's `object_id` answers.
+    let ruby: i64 = a.funcall(&mrb, c"object_id", ()).unwrap();
+    assert_eq!(a.object_id(), ruby);
+
+    // A Float's id follows its value, so equal Floats share one.
+    let x = 1.5_f32.into_value(&mrb);
+    assert_eq!(x.object_id(), 1.5_f32.into_value(&mrb).object_id());
 }
 
 #[test]

@@ -1172,7 +1172,7 @@ These operations test identity, equality, order, and type:
 | Operation | Semantics |
 |---|---|
 | `equal?` | object identity — the same object or not; a total predicate |
-| `object_id` | a unique integer identifier for the value; dispatches nothing, never raises; total |
+| `object_id` | mruby's integer identifier: one object always answers the same id, while distinct values may share one, a Float's id deriving from its value; dispatches nothing, never raises; total |
 | `==` / `eql?` | Ruby value and hash-key equality; may run a user-defined `==` or `eql?` |
 | comparison | three-way order by Ruby's `<=>`: less, equal, or greater |
 | `is_a?` | an instance of a given class or module, walking the ancestry as Ruby's `is_a?` does |

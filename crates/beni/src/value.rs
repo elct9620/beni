@@ -559,10 +559,12 @@ pub trait ReprValue: private::ReprValue {
         unsafe { sys::mrb_obj_equal(mrb.as_ptr(), self.as_value().0, other.as_value().0) }
     }
 
-    /// `mrb_obj_id(self)` — a unique integer identifier for `self`,
-    /// Ruby's `object_id`. Reads the value's identity from the boxed
-    /// value alone, so it takes no `Mrb`, dispatches nothing, and never
-    /// raises.
+    /// `mrb_obj_id(self)` — mruby's integer identifier for `self`,
+    /// Ruby's `object_id`. One object always answers the same id, but
+    /// distinct values may share one: a Float's id derives from its value
+    /// (`mrb_float_id`, `vendor/mruby/src/etc.c`), so it can equal another
+    /// Float's or an Integer's. Reads the boxed value alone, so it takes
+    /// no `Mrb`, dispatches nothing, and never raises.
     #[inline]
     fn object_id(self) -> i64 {
         // SAFETY: `mrb_obj_id` reads only `self`'s boxed value for its
