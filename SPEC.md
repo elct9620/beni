@@ -245,6 +245,8 @@ An archive states its own version in the header tree staged beside it. No upper 
 
 Such a compile failure is a symbol the wrapper calls that the archive does not declare, or a layout the crates pin.
 
+Each operation answers what the C function it wraps answers on the running release. Where releases differ, that function decides. Beyond it, this specification states what the crate adds: a conversion, a shape the release's C signature dictates, or a guard where the running release's C behavior would be unsafe behind a safe signature.
+
 The behavior this specification states is promised on final releases only.
 
 #### Supported Configurations
@@ -815,7 +817,7 @@ A registered method also resizes and reads a string:
 
 | Operation | Result |
 |---|---|
-| resize length in place | truncates, or extends with undefined trailing bytes |
+| resize length in place | truncates, or extends with zero bytes |
 | substring by character range | the substring, or nothing when the range falls outside the string |
 | search for a substring | the first match's byte index at or after a start offset; nothing when absent |
 
@@ -1028,7 +1030,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 
 | Operation kind | Surfaces `Err` | Returns |
 |---|---|---|
-| Mutates a receiver: array append / remove / extend / replace / clear; array indexed write and resize; hash assign / delete / merge / clear; string append and resize; instance-variable assignment and removal; class-variable assignment; constant assignment and removal | the receiver is frozen; an indexed write also when the index is out of range (a negative index past the beginning, or one too large); a string resize also when the requested length is negative or overflows | `Result` |
+| Mutates a receiver: array append / remove / extend / replace / clear; array indexed write and resize; hash assign / delete / merge / clear; string append and resize; instance-variable assignment and removal; class-variable assignment; constant assignment and removal | the running release's C function refuses it, as for a frozen receiver; an indexed write also when the index is out of range (a negative index past the beginning, or one too large); a string resize also when the requested length is negative or overflows | `Result` |
 | Dispatches Ruby: a method call; `==` / `eql?`; a `<=>` comparison; an object `dup`; string coercion; a splat coercion to an array running a non-array's `to_a`; an array join rendering each element via `to_s`; an instance construction running `initialize`; a constant fetch running a `const_missing` hook; a constant assignment running a `const_added` hook; a hash read / assignment / fetch / key test / deletion / merge running a key's `hash` / `eql?`; a hash read running a `default` lookup for an absent key; a range construction comparing its two bounds; a current-fiber read running `Fiber.current`; from mruby 4.1, a global-variable read running a virtual global's getter | the dispatched code raises; a splat coercion also when a `to_a` responder returns a non-array non-`nil` value; a constant fetch also when the name resolves to no constant; a range construction also when its two bounds cannot be compared; a current-fiber read also when `Fiber` names no class, or `Fiber.current` answers anything but a Fiber (`TypeError`) | `Result`; a `<=>` comparison yields nothing when the two values are incomparable |
 | Reads a named variable that raises on absence: a class-variable read, walking the ancestry | the name resolves to no class variable | `Result` |
 | Converts or computes without dispatching: a `TryConvert` conversion; an instance-variable read, a Range begin / end read, an array element or hash value read or removed, a global-variable read, or the result of a method call, block call, or fiber resume, converted to a requested type; an Integer read out as a Rust integer, a `Fixnum` read into `i64` or `i128` aside; a Float to the Integer it truncates; an arithmetic (add / subtract / multiply) of two numeric values | a `TryConvert` mismatch, as its rule names; an Integer read out beyond its Rust target's range (`RangeError`); either arithmetic operand is non-numeric (`TypeError`); an infinite / NaN float converts to integer (`RangeError`); an integer arithmetic exceeds the configured integer width against an archive other than a bigint archive (`RangeError`) | `Result` |
@@ -1144,15 +1146,15 @@ Assign, read, and read with a default carry `magnus`'s `RHash` names: a key or v
 
 ##### Hash iteration
 
-Iterate mirrors `magnus`'s `RHash::foreach` without its delete signal, which mruby's walk has no path for. It hands each key-value pair, in insertion order, to a closure, each converted through `TryConvert` into the types the closure takes. The closure answers whether to continue or stop, or an `Err`, and iterate returns a `Result`. The walk dispatches no Ruby of its own. A pair handed to the closure stays reachable as every value that crosses out does. A visit is one pair's conversion and the closure call on it; the hash's pair count is compared before and after each visit.
+Iterate mirrors `magnus`'s `RHash::foreach` without its delete signal, which mruby's walk has no path for. It hands each key-value pair, in insertion order, to a closure, each converted through `TryConvert` into the types the closure takes. The closure answers whether to continue or stop, or an `Err`, and iterate returns a `Result`. The walk dispatches no Ruby of its own. A pair handed to the closure stays reachable as every value that crosses out does. A visit is one pair's conversion and the closure call on it.
 
 | During the walk | Outcome |
 |---|---|
 | the hash holds more pairs than half the array length limit | an `Err` carrying `ArgumentError`, before any visit |
 | the closure stops | the walk ends before the remaining pairs |
 | a pair fails its conversion, or the closure answers an `Err` | the walk ends before the remaining pairs; iterate surfaces that `Err` |
-| a visit leaves the hash holding a different number of pairs | the walk ends before the remaining pairs; iterate surfaces an `Err` carrying `RuntimeError` "hash modified", the error mruby raises for it, unless the closure answered an `Err` or panicked on that visit, which iterate surfaces instead |
-| a visit changes the hash's pairs but leaves their number as it was | the walk either ends with that `Err` or continues; which pairs it still visits is unspecified, and each pair it hands over is one the hash held during the walk |
+| a visit changes the hash's pairs and the running release's walk refuses it | the walk ends before the remaining pairs; iterate surfaces an `Err` carrying the error mruby raises for it, unless the closure answered an `Err` or panicked on that visit, which iterate surfaces instead |
+| a visit changes the hash's pairs and the walk continues | which pairs it still visits is unspecified; each pair it hands over is one the hash held during the walk |
 | the closure or a conversion panics | the walk ends before the remaining pairs; iterate surfaces an `Err` carrying the panic's message, and the panic never crosses into mruby's frames |
 
 #### Value operations
@@ -1180,7 +1182,7 @@ These operations test identity, equality, order, and type:
 | class | the class the value belongs to |
 | `respond_to?` | whether the value answers to a named method; a total predicate |
 
-A comparison yields nothing when the two values are incomparable. It may run a user-defined `<=>`, and a raise inside it surfaces as an `Err`. It is distinct from equality: it ranks rather than tests sameness, so a NaN `equal?` to itself is equal to itself while a comparison of it with itself yields nothing.
+A comparison yields nothing when `mrb_cmp` finds the two values incomparable. It may run a user-defined `<=>`, and a raise inside it surfaces as an `Err`. It is distinct from equality: it ranks rather than tests sameness, so the two may disagree on the same pair.
 
 For `instance_of?`, only the class the value belongs to matches, so neither a superclass nor a module ever does.
 
@@ -2544,7 +2546,7 @@ as `>= 4.1` or `< 4.1`.
 | An exception raised by a raw binding inside a `sys::protect` body | surfaced as a Rust `Err` carrying the exception, the pending exception cleared from the handle; never unwinds past the caller |
 | An allocation the interpreter cannot satisfy, inside a typed operation | mruby's out-of-memory raise, outside every total or never-raising statement. An operation that surfaces `Err` surfaces it as one carrying that exception; inside one that surfaces none — a conversion into a value, a read or render stated to never raise — it reaches the nearest mruby frame that rescues it, and ends the process where none does |
 | A string or array past its length limit, or a hash capacity past mruby's table, built through the typed surface | a Rust `Err` carrying `ArgumentError`, never unwinding across FFI; from a method's or proc's return, raised to its caller |
-| A typed array, hash, or string mutated through a frozen receiver, an instance-variable or constant assignment or removal, or a class-variable assignment, to a frozen receiver, or a class-variable read resolving to no class variable | surfaced as a Rust `Err`, never unwinds across FFI |
+| A typed array, hash, or string mutation, an instance-variable or constant assignment or removal, or a class-variable assignment that the running release's C function refuses, as for a frozen receiver, or a class-variable read resolving to no class variable | surfaced as a Rust `Err`, never unwinds across FFI |
 | A Ruby method invoked through a value's dispatch, an object `dup` running `initialize_copy` or string coercion running `to_s`, an array join rendering an element via `to_s`, an instance construction running `initialize`, a constant fetch running a `const_missing` hook or resolving to no constant, a constant assignment running a `const_added` hook, a hash read / assignment / fetch / key test / deletion / merge running a key's `hash`/`eql?`, or a hash read running an absent-key `default` lookup, raising; a current-fiber read finding `Fiber` naming no class, or `Fiber.current` raising or answering anything but a Fiber | surfaced as a Rust `Err`, never unwinds across FFI |
 | A numeric conversion of a non-numeric value, or of an infinite / NaN float to integer, or a String-tag coercion of a value carrying no String tag | surfaced as a Rust `Err`, never unwinds across FFI |
 | A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as a symbol-or-name key | surfaced as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure answers instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
@@ -2563,7 +2565,7 @@ as `>= 4.1` or `< 4.1`.
 | An `InlineStruct` derive or `wrap(inline)` applied to an enum, a union, or a type with generic parameters or lifetimes, given an attribute it does not accept, or applied to a type that is not `bytemuck::Pod` or exceeds three pointer widths in size or a pointer's alignment | a compile error; nothing usable is generated |
 | Installing user data into an interpreter whose slot already holds a value | refused; the offered value handed back and the held value unchanged |
 | Installing a payload into a data carrier that already holds one | refused; the offered payload handed back and the held payload unchanged |
-| A hash whose pair count differs after a visit of its walk — by its iterate closure or by a pair's conversion re-entering the VM | surfaced as a Rust `Err` carrying `RuntimeError` "hash modified", never unwinds across FFI; the walk hands over only pairs the hash held during the walk |
+| A hash walk the running release ends because a visit changed its pairs — by its iterate closure or by a pair's conversion re-entering the VM | surfaced as a Rust `Err` carrying the error mruby raises, never unwinds across FFI; the walk hands over only pairs the hash held during the walk |
 | Dumping a Proc backed by a C function, or a dump mruby cannot complete | surfaced as a Rust `Err` carrying an exception, no bytes produced |
 | A precompiled bytecode blob the interpreter cannot read as a program | surfaced as a Rust `Err` carrying a `ScriptError` whose message names which structural check failed; nothing runs |
 | A precompiled bytecode program raising while it runs | surfaced as a Rust `Err` carrying the exception, the pending exception cleared from the handle |
