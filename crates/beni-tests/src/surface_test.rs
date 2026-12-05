@@ -377,7 +377,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::set_user_data::<u8>;
     let _ = Mrb::user_data::<u8>;
     let _ = Mrb::take_user_data::<u8>;
-    let _ = RString::cmp;
+    let _ = <RString as Ord>::cmp;
     let _ = RString::concat;
     let _ = RString::dup;
     let _ = RString::new_frozen;

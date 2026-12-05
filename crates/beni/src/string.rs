@@ -407,17 +407,6 @@ impl RString {
         })
     }
 
-    /// Order this string against `other` by byte content, Ruby's
-    /// `String#<=>`: a shared prefix orders the shorter string first, and
-    /// equal bytes of equal length compare `Equal`, as `mrb_str_cmp`
-    /// orders them. It reads the two strings' bytes and reaches no
-    /// interpreter, so it never raises. Mirrors magnus's `RString::cmp`.
-    #[inline]
-    pub fn cmp(self, other: RString) -> core::cmp::Ordering {
-        // SAFETY: no mruby call runs while the two slices are read.
-        unsafe { self.bytes_unbounded().cmp(other.bytes_unbounded()) }
-    }
-
     /// `mrb_str_intern(mrb, self)` — the typed `Symbol` naming this
     /// string's own bytes, Ruby's `String#intern`, creating the symbol
     /// when it does not yet exist. It interns the receiver's bytes
@@ -538,6 +527,25 @@ impl PartialEq for RString {
 }
 
 impl Eq for RString {}
+
+/// Byte-content order, Ruby's `String#<=>` between two strings: a shared
+/// prefix orders the shorter string first, as `mrb_str_cmp` orders them.
+/// Mirrors magnus's `RString::cmp`, carried by `Ord`, the trait that
+/// names the operation, and agreeing with the byte equality above.
+impl Ord for RString {
+    #[inline]
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        // SAFETY: no mruby call runs while the two slices are read.
+        unsafe { self.bytes_unbounded().cmp(other.bytes_unbounded()) }
+    }
+}
+
+impl PartialOrd for RString {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 crate::try_convert::tagged_conversions!(RString, sys::MRB_TT_STRING => "String");
 

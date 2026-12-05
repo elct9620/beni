@@ -459,7 +459,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_str_cat_cstr` | fn | ✅ | ✅ | `RString::cat` over `CStr::to_bytes`, as magnus folds `rb_str_cat_cstr` into `cat` |
 | `mrb_str_cat_lit` | macro | ❌ | ✅ | `RString::cat` — the literal macro `mrb_str_cat_lit(mrb, str, lit)` is `mrb_str_cat` over a string literal; in Rust a `b"..."` static byte literal IS a `&'static [u8]`, so no separate item is needed |
 | `mrb_str_cat_str` | fn | ✅ | ✅ | `RString::buf_append` |
-| `mrb_str_cmp` | fn | ✅ | ✅ | `RString::cmp` |
+| `mrb_str_cmp` | fn | ✅ | ✅ | `Ord` for `RString` — byte-content order of two strings, read without an interpreter |
 | `mrb_str_concat` | fn | ✅ | ✅ | `RString::concat` |
 | `mrb_str_dup` | fn | ✅ | ✅ | `RString::dup` |
 | `mrb_str_equal` | fn | ✅ | ✅ | `PartialEq` for `RString` — byte equality of two strings, read without an interpreter |

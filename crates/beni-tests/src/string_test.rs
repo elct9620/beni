@@ -163,13 +163,13 @@ fn cmp_orders_by_byte_content() {
     let abd = mrb.str_new(b"abd").unwrap();
     let abc2 = mrb.str_new(b"abc").unwrap();
 
-    assert_eq!(abc.cmp(abd), Ordering::Less);
-    assert_eq!(abd.cmp(abc), Ordering::Greater);
-    assert_eq!(abc.cmp(abc2), Ordering::Equal);
+    assert!(abc < abd);
+    assert!(abd > abc);
+    assert_eq!(Ord::cmp(&abc, &abc2), Ordering::Equal);
 
     // A prefix orders before the longer string it begins.
     let ab = mrb.str_new(b"ab").unwrap();
-    assert_eq!(ab.cmp(abc), Ordering::Less);
+    assert!(ab < abc);
 }
 
 #[test]

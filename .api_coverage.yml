@@ -311,7 +311,7 @@ typed:
   mrb_str_cat_cstr: "`RString::cat` over `CStr::to_bytes`, as magnus folds `rb_str_cat_cstr` into `cat`"
   mrb_str_cat_str: RString::buf_append
   mrb_str_append: "`RString::buf_append` — `mrb_ensure_string_type` then `mrb_str_cat_str`, and an `RString` argument always passes the ensure"
-  mrb_str_cmp: RString::cmp
+  mrb_str_cmp: "`Ord` for `RString` — byte-content order of two strings, read without an interpreter"
   mrb_str_concat: RString::concat
   mrb_str_dup: RString::dup
   mrb_str_dup_frozen: RString::new_frozen
