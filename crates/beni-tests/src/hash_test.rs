@@ -111,10 +111,7 @@ fn keyed_operations_surface_a_raising_key_as_err() {
         hash.aref::<_, Value>(&mrb, key),
         Err(Error::Exception(_))
     ));
-    assert!(matches!(
-        hash.contains_key(&mrb, key),
-        Err(Error::Exception(_))
-    ));
+    assert!(matches!(hash.has_key(&mrb, key), Err(Error::Exception(_))));
     assert!(matches!(
         hash.lookup2::<_, _, Value>(&mrb, key, beni::value::qnil().as_value()),
         Err(Error::Exception(_))
@@ -179,16 +176,16 @@ fn values_size_and_emptiness_read_the_structure() {
 }
 
 #[test]
-fn contains_key_and_lookup2_read_by_key() {
+fn has_key_and_lookup2_read_by_key() {
     let mrb = open_mrb();
     let hash = mrb.hash_new();
     let k = mrb.str_new(b"k").unwrap().as_value();
     hash.aset(&mrb, k, mrb.str_new(b"v").unwrap().as_value())
         .expect("set succeeds");
 
-    assert!(hash.contains_key(&mrb, k).expect("key test succeeds"));
+    assert!(hash.has_key(&mrb, k).expect("key test succeeds"));
     assert!(!hash
-        .contains_key(&mrb, mrb.str_new(b"absent").unwrap().as_value())
+        .has_key(&mrb, mrb.str_new(b"absent").unwrap().as_value())
         .expect("key test succeeds"));
 
     assert_eq!(
@@ -728,12 +725,12 @@ fn delete_and_key_test_take_rust_keys_and_answer_the_type_named() {
     let hash = mrb.hash_new();
     hash.aset(&mrb, "k", 42i32).expect("assign succeeds");
 
-    assert!(hash.contains_key(&mrb, "k").expect("the key test runs"));
+    assert!(hash.has_key(&mrb, "k").expect("the key test runs"));
     assert_eq!(
         hash.delete::<_, i64>(&mrb, "k").expect("the value reads"),
         42
     );
-    assert!(!hash.contains_key(&mrb, "k").expect("the key test runs"));
+    assert!(!hash.has_key(&mrb, "k").expect("the key test runs"));
     assert_eq!(
         hash.delete::<_, Option<i64>>(&mrb, "k").expect("nil reads"),
         None

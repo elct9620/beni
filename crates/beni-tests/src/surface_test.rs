@@ -305,7 +305,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = DataType::<u8>::new;
     let _ = Error::new;
     let _ = RHash::clear;
-    let _ = RHash::contains_key::<Value>;
+    let _ = RHash::has_key::<Value>;
     let _ = RHash::delete::<Value, Value>;
     let _ = RHash::dup;
     let _ = RHash::foreach::<fn(Value, Value) -> Result<ForEach, beni::Error>, Value, Value>;

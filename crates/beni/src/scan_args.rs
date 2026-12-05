@@ -309,7 +309,7 @@ where
     let rest = kw.dup(mrb);
     let take = |name: K| -> Result<(Value, Option<Value>), Error> {
         let key = Symbol::from(name.into_id(mrb)?).as_value();
-        let value = if rest.contains_key(mrb, key)? {
+        let value = if rest.has_key(mrb, key)? {
             Some(rest.delete(mrb, key)?)
         } else {
             None

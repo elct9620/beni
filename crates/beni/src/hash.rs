@@ -87,7 +87,7 @@ impl RHash {
     pub fn aref<K: TryIntoValue, U: TryConvert>(self, mrb: &Mrb, key: K) -> Result<U, Error> {
         let key = key.try_into_value(mrb)?;
         let v = mrb.protect(|mrb| {
-            // SAFETY: as `contains_key`; `mrb_hash_get` runs the key's
+            // SAFETY: as `has_key`; `mrb_hash_get` runs the key's
             // `hash`/`eql?` and an absent-key `default` lookup, both of
             // which may raise — caught by `protect`.
             Value::from_raw_unchecked(unsafe {
@@ -149,11 +149,11 @@ impl RHash {
     }
 
     /// `mrb_hash_key_p(mrb, self, key)` — whether `key` is present,
-    /// Ruby's `Hash#key?`. Testing a key runs its `hash`/`eql?`, which
-    /// may raise; the call runs under exception protection, so that surfaces as
-    /// `Err`.
+    /// Ruby's `Hash#has_key?`, the method `mrb_hash_has_key` implements.
+    /// Testing a key runs its `hash`/`eql?`, which may raise; the call runs
+    /// under exception protection, so that surfaces as `Err`.
     #[inline]
-    pub fn contains_key<K: TryIntoValue>(self, mrb: &Mrb, key: K) -> Result<bool, Error> {
+    pub fn has_key<K: TryIntoValue>(self, mrb: &Mrb, key: K) -> Result<bool, Error> {
         let key = key.try_into_value(mrb)?;
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive in the protect frame; `self` is
@@ -183,7 +183,7 @@ impl RHash {
         let key = key.try_into_value(mrb)?;
         let default = default.try_into_value(mrb)?;
         let v = mrb.protect(|mrb| {
-            // SAFETY: as `contains_key`; `mrb_hash_fetch` runs the key's
+            // SAFETY: as `has_key`; `mrb_hash_fetch` runs the key's
             // `hash`/`eql?` and may raise — caught by `protect`.
             Value::from_raw_unchecked(unsafe {
                 sys::mrb_hash_fetch(
