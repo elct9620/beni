@@ -209,7 +209,6 @@ typed:
   mrb_full_gc: "`Mrb::gc_start` — run one complete GC cycle; total (returns nothing, never raises, safe whenever the VM is alive)"
   mrb_funcall_argv: "`ReprValue::funcall` — the symbol-or-name key reaches this dispatch whether the caller holds a name or an already-interned `Id` or `Symbol`"
   mrb_funcall_with_block: "`ReprValue::funcall_with_block` — dispatch passing an explicit typed `Proc` block"
-  mrb_clear_error: Mrb::clear_error
   mrb_gc_add_region: "`Mrb::gc_add_region` — hand the collector a caller-owned buffer to carve into heap pages, answering the page count (zero when it holds none); the `&'static mut [u8]` taken by move encodes both invariants the C API leaves to the caller — the buffer outlives the interpreter, and no caller reaches it again"
   mrb_gc_arena_restore: "`ArenaScope::keep`/`drop` (see ArenaScope extension)"
   mrb_gc_arena_save: "`Mrb::arena_scope` (see ArenaScope extension)"
@@ -597,7 +596,8 @@ declined:
   mrb_ro_data_p: "tests whether a C pointer falls in the binary's read-only section (`mrb_ro_data_p`, `vendor/mruby/include/mruby/value.h`), mruby's own string-literal optimisation — it takes a pointer, not a value, and no typed caller holds one to ask about"
   mrb_cptr_value: "boxes a bare `void*` into a value — the graduation rule: a raw pointer crossing into the typed domain, and reading it back answers the same untyped pointer, so no typed shape carries more than the raw call. mruby uses it as the context an `mrb_ensure` callback reads (`mrb_addrinfo_getaddrinfo`, `vendor/mruby/mrbgems/mruby-socket/src/socket.c`), which a Rust closure carries; Rust data an object owns crosses through `TypedData`"
   mrb_obj_itself: "answers its receiver (`mrb_obj_itself`, `vendor/mruby/src/object.c`), which a typed caller already holds"
-  mrb_check_error: "answers whether an exception is pending and clears it (`mrb_check_error`, `vendor/mruby/src/error.c`); a typed operation clears the slot before it answers, so a typed caller never finds one pending, and what a raw `beni::sys` call leaves there is cleared by `Mrb::clear_error`"
+  mrb_clear_error: "clears the pending exception (`mrb_clear_error`, `vendor/mruby/src/error.c`); a typed operation clears the slot before it answers, so only a raw `beni::sys` caller has one to clear"
+  mrb_check_error: "answers whether an exception is pending and clears it (`mrb_check_error`, `vendor/mruby/src/error.c`); a typed operation clears the slot before it answers, so a typed caller never finds one pending, and a raw `beni::sys` caller reads the slot itself"
   mrb_nan_serial_next: "takes the next NaN count the float boxing macros stamp into a NaN (`mrb_nan_serial_next`, `vendor/mruby/include/mruby/value.h`); `IntoValue` for a Rust float already boxes through `mrb_float_value`, which draws it"
   mrb_stream_is_unreadable: "asks whether a C `FILE*` fails its first read (`mrb_stream_is_unreadable`, `vendor/mruby/include/mruby/compile.h`); it takes no interpreter, and a Rust caller reads its source through `std::io` before handing the bytes to a load"
 conditional:

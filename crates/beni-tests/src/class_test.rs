@@ -381,7 +381,8 @@ fn private_method_rejects_public_dispatch_but_is_attached() {
         message.contains("private"),
         "the NoMethodError must name the visibility: {message}"
     );
-    mrb.clear_error();
+    // SAFETY: `mrb` is alive; the raw load left its exception pending.
+    unsafe { beni::sys::mrb_clear_error(mrb.as_ptr()) };
 
     // mrb_funcall bypasses visibility, confirming the body is
     // attached and runs.
@@ -550,7 +551,6 @@ fn module_function_instance_form_is_private() {
         message.contains("private"),
         "the NoMethodError must name the visibility: {message}"
     );
-    mrb.clear_error();
 }
 
 #[test]
@@ -749,7 +749,6 @@ fn undef_method_marks_a_method_undefined_on_the_handle() {
         message.contains("answer"),
         "the NoMethodError must name the undefined method: {message}"
     );
-    mrb.clear_error();
 }
 
 #[test]

@@ -1,5 +1,5 @@
+use crate::support::open_mrb;
 use crate::support::OwnedBytes;
-use crate::support::{open_mrb, pending_exception};
 use beni::prelude::*;
 
 #[test]
@@ -182,23 +182,4 @@ fn a_region_too_small_for_one_page_yields_none() {
     // Adding nothing leaves the interpreter allocating as before.
     let kept = mrb.str_new(b"still allocating").unwrap();
     assert_eq!(kept.owned_bytes(&mrb), b"still allocating");
-}
-
-#[test]
-fn clear_error_empties_the_pending_slot() {
-    let mrb = open_mrb();
-
-    // A fresh VM has no pending exception.
-    assert!(pending_exception(&mrb).is_nil());
-
-    // A raise outside any protect frame leaves its exception in the slot.
-    // SAFETY: `mrb` is alive; the code literal is NUL-terminated.
-    let _ = unsafe { beni::sys::mrb_load_string(mrb.as_ptr(), c"raise 'staged'".as_ptr()) };
-    assert_eq!(pending_exception(&mrb).classname(&mrb), "RuntimeError");
-
-    // Clearing empties the slot; clearing again is idempotent.
-    mrb.clear_error();
-    assert!(pending_exception(&mrb).is_nil());
-    mrb.clear_error();
-    assert!(pending_exception(&mrb).is_nil());
 }

@@ -224,20 +224,12 @@ impl Mrb {
         if exc.is_nil() {
             Ok(value)
         } else {
-            // `pending_exc` already holds `exc` in the arena, so clearing
-            // the handle leaves it reachable.
-            self.clear_error();
+            // SAFETY: `self.state` is alive by the `&self` borrow;
+            // `mrb_clear_error` only clears `mrb->exc`, and `pending_exc`
+            // already holds `exc` in the arena, so it stays reachable.
+            unsafe { sys::mrb_clear_error(self.as_ptr()) };
             Err(Error::Exception(exc))
         }
-    }
-
-    /// `mrb_clear_error(mrb)` — drop the pending exception, so later
-    /// mruby calls do not observe it. Idempotent; safe to call when no
-    /// exception is pending.
-    pub fn clear_error(&self) {
-        // SAFETY: `self.state` is alive by the `&self` borrow;
-        // `mrb_clear_error` only clears `mrb->exc`.
-        unsafe { sys::mrb_clear_error(self.as_ptr()) };
     }
 
     /// Run one complete GC cycle, reclaiming every object unreachable
