@@ -531,7 +531,9 @@ impl Eq for RString {}
 /// Byte-content order, Ruby's `String#<=>` between two strings: a shared
 /// prefix orders the shorter string first, as `mrb_str_cmp` orders them.
 /// Mirrors magnus's `RString::cmp`, carried by `Ord`, the trait that
-/// names the operation, and agreeing with the byte equality above.
+/// names the operation, and agreeing with the byte equality above. With
+/// the prelude imported, `a.cmp(&b)` names `ReprValue::cmp`, Ruby's
+/// dispatching `<=>`; read this order as `a < b` or `Ord::cmp(&a, &b)`.
 impl Ord for RString {
     #[inline]
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
