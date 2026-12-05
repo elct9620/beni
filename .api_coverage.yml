@@ -507,6 +507,7 @@ get_args_formats:
   "!": { status: covered, via: "scan_args + TryConvert<Option<T>>, or Mrb::block_proc's required block" }
   "+": { status: covered, via: "scan_args + ReprValue::check_frozen" }
 subsumed:
+  mrb_ary_unshift_values: "`RArray::unshift` — Ruby's `ary.unshift(*argv)`, the same array as unshifting each value, last first"
   mrb_intern_cstr: "`IntoId` for `&CStr` — interns the bytes before the NUL through `Mrb::intern`, the length the `CStr` carries standing in for the C form's `strlen`"
   mrb_debug_get_position: "`DebugInspector::frame_lineno` with `DebugInspector::frame_path` — both reads in one call"
   mrb_istruct_copy: "`Inline::set` with `Inline::get` — the payload copied between two inline structs of the same type, whose layout the type already carries"
@@ -600,6 +601,9 @@ declined:
   mrb_check_error: "answers whether an exception is pending and clears it (`mrb_check_error`, `vendor/mruby/src/error.c`); a typed operation clears the slot before it answers, so a typed caller never finds one pending, and a raw `beni::sys` caller reads the slot itself"
   mrb_nan_serial_next: "takes the next NaN count the float boxing macros stamp into a NaN (`mrb_nan_serial_next`, `vendor/mruby/include/mruby/value.h`); `IntoValue` for a Rust float already boxes through `mrb_float_value`, which draws it"
   mrb_stream_is_unreadable: "asks whether a C `FILE*` fails its first read (`mrb_stream_is_unreadable`, `vendor/mruby/include/mruby/compile.h`); it takes no interpreter, and a Rust caller reads its source through `std::io` before handing the bytes to a load"
+  mrb_const_cache_clear: "drops every cached constant lookup (`mrb_const_cache_clear`, `vendor/mruby/src/variable.c`); mruby clears it itself on each constant set or removal and each module include or prepend, the only paths a typed caller changes a constant lookup through"
+  mrb_gc_scheduler_jitter: "records a scheduler step's delay into a profile histogram, a no-op unless built with `MRB_GC_PROFILE` (`mrb_gc_scheduler_jitter`, `vendor/mruby/include/mruby/gc.h`); the task scheduler calls it after its own idle-point step"
+  mrb_str_modify_keep_ascii: "the half of `mrb_str_modify` that leaves the single-byte flag set (`mrb_str_modify_keep_ascii`, `vendor/mruby/src/string.c`), dropped from the C API after 4.0"
 conditional:
   mrb_locale_from_utf8: "`_WIN32` — the header (`mrb_locale_from_utf8`, `vendor/mruby/include/mruby.h`) makes it an identity macro off Windows, where there is no encoding to convert"
   mrb_locale_free: "`_WIN32` — see `mrb_locale_from_utf8`"
