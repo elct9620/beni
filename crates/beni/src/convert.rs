@@ -299,9 +299,10 @@ impl TryIntoValue for std::ffi::CString {
 }
 
 impl TryIntoValue for &std::path::Path {
-    /// The path's bytes on a Unix target. mruby has no encodings, so any
-    /// other target takes the UTF-8 text magnus falls back to where it
-    /// finds no UTF-16 encoding.
+    /// The path's bytes on a Unix target. mruby's embedder API makes every
+    /// string in the build's default encoding, so any other target takes
+    /// the UTF-8 text magnus falls back to where it finds no UTF-16
+    /// encoding.
     #[inline]
     fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error> {
         #[cfg(unix)]
