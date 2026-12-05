@@ -6,7 +6,11 @@ use std::ffi::CString;
 /// The shortest name mruby refuses to make a symbol: `UINT16_MAX` bytes.
 const TOO_LONG: usize = u16::MAX as usize;
 
-static TOO_LONG_STATIC: [u8; TOO_LONG] = [b'a'; TOO_LONG];
+static TOO_LONG_STATIC: [u8; TOO_LONG + 1] = {
+    let mut name = [b'a'; TOO_LONG + 1];
+    name[TOO_LONG] = 0;
+    name
+};
 
 fn too_long_cstr() -> CString {
     CString::new(vec![b'a'; TOO_LONG]).expect("the name holds no NUL")
@@ -60,10 +64,10 @@ fn intern_interns_a_byte_slice_by_length_creating_the_symbol() {
 fn intern_static_yields_the_same_id_as_the_copying_intern() {
     let mrb = open_mrb();
 
-    // A `b"..."` literal is the `&'static [u8]` the no-copy intern
+    // A `c"..."` literal is the `&'static CStr` the no-copy intern
     // borrows; the name must read back and resolve to the same id the
     // copying intern produces, proving it's the same interned symbol.
-    let sym = mrb.intern_static(b"beni_sym").expect("the name interns");
+    let sym = mrb.intern_static(c"beni_sym").expect("the name interns");
 
     assert_eq!(beni::Id::name(sym, &mrb).as_deref().ok(), Some("beni_sym"));
     assert_eq!(sym, mrb.intern(b"beni_sym").expect("the name interns"));
@@ -216,7 +220,9 @@ fn creating_interns_surface_a_name_too_long_to_be_a_symbol_as_argument_error() {
     let Err(via_str) = mrb.str_new(&bytes).unwrap().intern(&mrb) else {
         panic!("the String-value intern must refuse the name");
     };
-    let Err(via_static) = mrb.intern_static(&TOO_LONG_STATIC) else {
+    let Err(via_static) = mrb.intern_static(
+        core::ffi::CStr::from_bytes_with_nul(&TOO_LONG_STATIC).expect("one trailing NUL"),
+    ) else {
         panic!("the static-buffer intern must refuse the name");
     };
 

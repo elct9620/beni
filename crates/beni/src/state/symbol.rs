@@ -42,23 +42,29 @@ impl Mrb {
 
     /// `mrb_intern_static(mrb, name, len)` — intern `name` as an `Id`
     /// without copying its bytes, the no-copy counterpart of `intern`.
-    /// mruby keeps the borrowed pointer and never frees it,
-    /// so the buffer must outlive the VM; the `'static` bound is what makes
-    /// this safe. A `b"..."` literal is a `&'static [u8]`, so this also
-    /// serves mruby's `mrb_intern_lit` convenience. Too long a name
-    /// surfaces as `Err`, as `Mrb::intern` describes.
+    /// mruby keeps the borrowed pointer and never frees it, so the buffer
+    /// must outlive the VM, and reads the byte after the name to find its
+    /// NUL; a `'static` C string guarantees both. A `c"..."` literal is a
+    /// `&'static CStr`, so this also serves mruby's `mrb_intern_lit`
+    /// convenience. Too long a name surfaces as `Err`, as `Mrb::intern`
+    /// describes.
+    ///
+    /// A byte slice carries no terminator, so it does not fit:
+    ///
+    /// ```compile_fail
+    /// fn intern(mrb: &beni::Mrb) -> Result<beni::Id, beni::Error> {
+    ///     mrb.intern_static(b"name")
+    /// }
+    /// ```
     #[inline]
-    pub fn intern_static(&self, name: &'static [u8]) -> Result<Id, Error> {
+    pub fn intern_static(&self, name: &'static core::ffi::CStr) -> Result<Id, Error> {
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `name` is
-            // `'static`, so the borrowed buffer outlives the VM as mruby's
-            // no-free intern requires.
+            // `'static` and NUL-terminated, so the borrowed buffer outlives
+            // the VM as mruby's no-free intern requires and the byte past
+            // the name it reads is the terminator.
             Symbol::from(Id::from_raw_unchecked(unsafe {
-                sys::mrb_intern_static(
-                    mrb.as_ptr(),
-                    name.as_ptr() as *const core::ffi::c_char,
-                    name.len(),
-                )
+                sys::mrb_intern_static(mrb.as_ptr(), name.as_ptr(), name.count_bytes())
             }))
         })
         .map(Id::from)

@@ -247,7 +247,11 @@ fn a_static_name_outlives_a_symbol_sweep() {
     let mrb = open_mrb();
     // A heap buffer, so only the static intern keeps the name alive: a
     // literal in read-only data mruby keeps whichever intern took it.
-    let name: &'static [u8] = Box::leak(Box::from(&b"kept_through_the_sweep"[..]));
+    let name: &'static core::ffi::CStr = Box::leak(
+        std::ffi::CString::new("kept_through_the_sweep")
+            .expect("the name holds no NUL")
+            .into_boxed_c_str(),
+    );
     let kept = mrb.intern_static(name).expect("the name interns");
 
     sweep_symbols(&mrb);

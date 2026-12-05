@@ -864,8 +864,9 @@ first NUL.
 
 The static intern is the no-copy counterpart of the copying interns: the
 interned name aliases the caller's bytes instead of owning a copy. The borrowed
-buffer must stay valid for the whole run of the program, a `'static` requirement
-the intern enforces, since mruby keeps the pointer and never frees it. This
+buffer must stay valid for the whole run of the program and end in a NUL, which
+a `'static` C string guarantees, since mruby keeps the pointer, never frees it,
+and reads the byte past the name. This
 intern anchors on mruby's own `mrb_intern_static`, with `mrb_intern_lit` the
 convenience that borrows a string literal.
 

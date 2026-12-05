@@ -16,7 +16,7 @@ use beni_sys as sys;
 use core::sync::atomic::{AtomicU32, Ordering};
 
 /// The global holding this interpreter's lazy values.
-const RECORD_GLOBAL: &[u8] = b"beni_lazy";
+const RECORD_GLOBAL: &core::ffi::CStr = c"beni_lazy";
 
 /// The next index a `Lazy` takes, shared by every `Lazy` in the process.
 static NEXT_INDEX: AtomicU32 = AtomicU32::new(0);
@@ -154,7 +154,7 @@ impl Mrb {
         if let Some(record) = slot.and_then(|slot| slot.lazy_record.get()) {
             return Some(record);
         }
-        let name = self.check_id(RECORD_GLOBAL)?;
+        let name = self.check_id(RECORD_GLOBAL.to_bytes())?;
         // SAFETY: `self` is alive. The record's name carries no `$`, so no
         // Ruby program names it and only beni sets it: the read only looks
         // the table up.
