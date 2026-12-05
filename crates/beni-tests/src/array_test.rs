@@ -529,6 +529,119 @@ fn join_surfaces_a_raising_element_to_s_as_err() {
     assert!(matches!(ary.join(&mrb, ""), Err(Error::Exception(_))));
 }
 
+/// Run `source`, which leaves an Array, and join it with `","`.
+fn join_from_ruby(source: &[u8]) -> (beni::Mrb, Result<Vec<u8>, String>) {
+    use beni::Ccontext;
+
+    let mrb = open_mrb();
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    cxt.filename(c"join_source.rb");
+    let ary = RArray::from_value(cxt.load_nstring(source).expect("the source runs"))
+        .expect("the source leaves an Array");
+    let joined = ary
+        .join(&mrb, ",")
+        .map(|s| s.owned_bytes(&mrb))
+        .map_err(|err| err.message(&mrb));
+    drop(cxt);
+    (mrb, joined)
+}
+
+#[test]
+fn join_answers_as_rubys_own_array_join() {
+    use beni::Ccontext;
+
+    let source: &[u8] = br#"
+        s = Object.new; def s.to_str; "str"; end
+        a = Object.new; def a.to_ary; [7, [8]]; end
+        o = Object.new; def o.to_s; "obj"; end
+        $beni_joined = [1, nil, :sym, 2.5, "x", [3, [4, []], s], a, o]
+    "#;
+    let (mrb, joined) = join_from_ruby(source);
+    let cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
+    let expected = beni::RString::from_value(
+        cxt.load_nstring(b"$beni_joined.join(',')")
+            .expect("Ruby's join runs"),
+    )
+    .expect("join answers a String");
+    assert_eq!(
+        joined.expect("the join succeeds"),
+        expected.owned_bytes(&mrb)
+    );
+}
+
+#[test]
+fn join_refuses_a_recursive_array() {
+    let (_mrb, joined) = join_from_ruby(b"a = [1]; a << [2, a]; a");
+    assert_eq!(
+        joined.expect_err("a recursive array is refused"),
+        "recursive array join"
+    );
+}
+
+#[test]
+fn join_holds_an_array_an_element_drops() {
+    // The element's to_s takes the inner array out of the outer one and
+    // collects, while the walk is still inside the inner array.
+    let source: &[u8] = br#"
+        class DropsInner
+          def initialize(outer); @outer = outer; end
+          def to_s
+            @outer[0] = nil
+            GC.start
+            $junk = Array.new(2000) { |i| [i, "j#{i}"] }
+            "E"
+          end
+        end
+        outer = []
+        inner = Array.new(20) { |i| "e#{i}" }
+        inner[0] = DropsInner.new(outer)
+        outer << inner << "tail"
+        inner = nil
+        outer
+    "#;
+    let (_mrb, joined) = join_from_ruby(source);
+    let expected: String = std::iter::once("E".to_owned())
+        .chain((1..20).map(|i| format!("e{i}")))
+        .chain(std::iter::once("tail".to_owned()))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(joined.expect("the join succeeds"), expected.into_bytes());
+}
+
+#[test]
+fn join_holds_an_array_an_element_adds_and_then_drops() {
+    // One element's to_s puts a new array in a slot the walk has yet to
+    // reach; an element of that array takes it back out and collects.
+    let source: &[u8] = br#"
+        class DropsSlot
+          def initialize(outer); @outer = outer; end
+          def to_s
+            @outer[1] = nil
+            GC.start
+            $junk = Array.new(2000) { |i| [i, "j#{i}"] }
+            "D"
+          end
+        end
+        class AddsSlot
+          def initialize(outer); @outer = outer; end
+          def to_s
+            @outer[1] = [DropsSlot.new(@outer)] + Array.new(20) { |i| "n#{i}" }
+            "A"
+          end
+        end
+        outer = []
+        outer << AddsSlot.new(outer) << nil
+        outer
+    "#;
+    let (_mrb, joined) = join_from_ruby(source);
+    let expected: String = ["A".to_owned(), "D".to_owned()]
+        .into_iter()
+        .chain((0..20).map(|i| format!("n{i}")))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(joined.expect("the join succeeds"), expected.into_bytes());
+}
+
 #[test]
 fn pop_surfaces_frozen_receiver_as_err() {
     use beni::{Ccontext, FromValue, RArray};

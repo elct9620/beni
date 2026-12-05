@@ -297,9 +297,17 @@ impl RArray {
     /// magnus's `RArray::join`. Each element's `to_s` runs, so a raise
     /// inside it surfaces as `Err`; the call runs under exception
     /// protection.
+    ///
+    /// From mruby 4.1 the walk keeps the array it is in only in a C local,
+    /// so an element's `to_s` that drops that array lets the collector
+    /// free it mid-walk. There `join` runs the release's own walk step for
+    /// step, also holding each array it enters until it leaves it.
     #[inline]
     pub fn join<T: IntoRString>(self, mrb: &Mrb, sep: T) -> Result<RString, Error> {
         let sep = sep.into_r_string(mrb)?;
+        #[cfg(not(mruby_lt_4_1))]
+        return self.join_held(mrb, sep);
+        #[cfg(mruby_lt_4_1)]
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // is Array-tagged by the `from_value_unchecked` contract;
@@ -312,6 +320,92 @@ impl RArray {
             // SAFETY: `mrb_ary_join` returns a String-tagged value.
             unsafe { RString::from_value_unchecked(v) }
         })
+    }
+
+    /// mruby 4.1's `join_ary` (`vendor/mruby/src/array.c`): the same
+    /// calls in the same order, with each entered array held in
+    /// `entered` until the walk leaves it. A raise long-jumps across this
+    /// frame, so it holds no value that needs dropping.
+    #[cfg(not(mruby_lt_4_1))]
+    fn join_held(self, mrb: &Mrb, sep: RString) -> Result<RString, Error> {
+        let joined = mrb.protect(|mrb| {
+            let m = mrb.as_ptr();
+            // Parent array, index pairs, as `join_ary` keeps them.
+            let frames = mrb.hidden_ary_new().as_raw();
+            let entered = mrb.hidden_ary_new().as_raw();
+            // SAFETY: `mrb` is alive inside the protect frame, which
+            // catches every raise below. `ary` is the receiver or an array
+            // `entered` holds, so it stays Array-tagged and alive; each
+            // element is read at an index below its current length.
+            unsafe {
+                let result = sys::mrb_str_new_capa(m, 64);
+                let mut ary = self.0.as_raw();
+                let mut idx: sys::mrb_int = 0;
+                loop {
+                    while idx < sys::mrb_rarray_len_func(ary) {
+                        let mut val = *sys::mrb_rarray_ptr_func(ary).add(idx as usize);
+                        if idx > 0 {
+                            sys::mrb_str_cat_str(m, result, sep.as_raw());
+                        }
+                        idx += 1;
+                        let as_array = 'kind: {
+                            match sys::mrb_type_func(val) {
+                                sys::MRB_TT_ARRAY => break 'kind true,
+                                sys::MRB_TT_STRING => break 'kind false,
+                                _ => {}
+                            }
+                            if !sys::mrb_immediate_p_func(val) {
+                                let tmp = sys::mrb_check_string_type(m, val);
+                                if !sys::mrb_nil_p_func(tmp) {
+                                    val = tmp;
+                                    break 'kind false;
+                                }
+                                let tmp = sys::mrb_check_array_type(m, val);
+                                if !sys::mrb_nil_p_func(tmp) {
+                                    val = tmp;
+                                    break 'kind true;
+                                }
+                            }
+                            val = sys::mrb_obj_as_string(m, val);
+                            false
+                        };
+                        if !as_array {
+                            sys::mrb_str_cat_str(m, result, val);
+                            continue;
+                        }
+                        if sys::mrb_obj_equal(m, val, ary) {
+                            return crate::value::qnil().as_value();
+                        }
+                        let mut j = 0;
+                        while j < sys::mrb_rarray_len_func(frames) {
+                            if sys::mrb_obj_equal(
+                                m,
+                                val,
+                                *sys::mrb_rarray_ptr_func(frames).add(j as usize),
+                            ) {
+                                return crate::value::qnil().as_value();
+                            }
+                            j += 2;
+                        }
+                        sys::mrb_ary_push(m, frames, ary);
+                        sys::mrb_ary_push(m, frames, sys::mrb_fixnum_value(idx));
+                        sys::mrb_ary_push(m, entered, val);
+                        ary = val;
+                        idx = 0;
+                    }
+                    if sys::mrb_rarray_len_func(frames) == 0 {
+                        break;
+                    }
+                    sys::mrb_ary_pop(m, entered);
+                    idx = sys::mrb_integer_func(sys::mrb_ary_pop(m, frames));
+                    ary = sys::mrb_ary_pop(m, frames);
+                }
+                Value::from_raw_unchecked(result)
+            }
+        })?;
+        // The walk answers `nil` where `join_ary` raises for recursion.
+        <RString as crate::FromValue>::from_value(joined)
+            .ok_or_else(|| crate::try_convert::argument_error(mrb, "recursive array join"))
     }
 
     /// `mrb_ary_dup(mrb, self)` — a shallow copy, Ruby's `Array#dup`. It
