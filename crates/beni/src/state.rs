@@ -235,24 +235,30 @@ impl Mrb {
     /// returns nothing, never raises, and is safe whenever the VM is
     /// alive — a disabled or mid-collection collector ignores the request.
     ///
-    /// The step is taken whoever drives collection. From mruby 4.1 a
-    /// collector handed to the task scheduler no longer steps from the
-    /// allocation path, and `mrb_incremental_gc`, that path's entry,
-    /// then does nothing; `mrb_gc_step` takes the same step regardless.
+    /// This is the allocation path's step. From mruby 4.1, once
+    /// collection is handed over through `Mrb::gc_scheduler_driven`, it
+    /// does nothing, and `Mrb::gc_step` takes the step instead
+    /// (`mrb_incremental_gc`, `vendor/mruby/src/gc.c`).
     pub fn incremental_gc(&self) {
-        // SAFETY: `self.state` is alive by the `&self` borrow; either
-        // call only advances collection on it.
-        #[cfg(mruby_lt_4_1)]
-        unsafe {
-            sys::mrb_incremental_gc(self.as_ptr())
-        };
-        #[cfg(not(mruby_lt_4_1))]
-        unsafe {
-            sys::mrb_gc_step(self.as_ptr())
-        };
+        // SAFETY: `self.state` is alive by the `&self` borrow;
+        // `mrb_incremental_gc` only advances collection on it.
+        unsafe { sys::mrb_incremental_gc(self.as_ptr()) };
     }
 
-    /// Hand collection to whoever steps it through `Mrb::incremental_gc`
+    /// Advance the collector by a single step whoever drives collection,
+    /// answering the work the step did, `0` when a disabled or
+    /// mid-collection collector ignores the request. Total: it never
+    /// raises and is safe whenever the VM is alive (`mrb_gc_step`,
+    /// `vendor/mruby/src/gc.c`).
+    #[cfg(mruby_gte_4_1)]
+    pub fn gc_step(&self) -> usize {
+        // SAFETY: `self.state` is alive by the `&self` borrow;
+        // `mrb_gc_step` only advances collection on it.
+        let work = unsafe { sys::mrb_gc_step(self.as_ptr()) };
+        usize::try_from(work).unwrap_or(0)
+    }
+
+    /// Hand collection to whoever steps it through `Mrb::gc_step`
     /// (`true`), or back to the allocation path (`false`). Handing it over turns generational mode
     /// off; handing it back leaves generational mode off. Handing it over
     /// while the collector is disabled or an `ObjectSpace` walk is running

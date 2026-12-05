@@ -128,7 +128,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_get_argv` | fn | ✅ | ✅ | the argument slice or array a `-1` or `-2` registration receives — a copy of the call's arguments, a non-empty keyword hash last; a fixed arity's arguments when a keyword-less call passes its own count |
 | `mrb_get_mid` | fn | ✅ | ✅ | `Mrb::mid` — the name the running call reached its method by, the alias itself through an alias, `None` where no method runs (the id mruby records as 0) |
 | `mrb_include_module` | fn | ✅ | ✅ | `Module::include_module` |
-| `mrb_incremental_gc` | fn | ✅ | ✅ | 4.0 only · `Mrb::incremental_gc` — advance the collector by a single step; total (returns nothing, never raises, safe whenever the VM is alive) |
+| `mrb_incremental_gc` | fn | ✅ | ✅ | `Mrb::incremental_gc` — the allocation path's single step, idle once collection is handed over |
 | `mrb_inspect` | fn | ✅ | ✅ | `ReprValue::inspect` |
 | `mrb_int` | macro | ✅ | ✅ | defined as `mrb_as_int` |
 | `mrb_intern` | fn | ✅ | ✅ | `Mrb::intern` — the general byte-taking creating intern: interns the exact bytes a borrowed slice spans (length-based, so a name embedding a NUL or not NUL-terminated interns whole), creating the Symbol when absent where `mrb_intern_check` only tests |
@@ -640,13 +640,12 @@ measured.
 | `mrb_const_cache_clear` | 4.1 only | declined | drops every cached constant lookup (`mrb_const_cache_clear`, `vendor/mruby/src/variable.c`); mruby clears it itself on each constant set or removal and each module include or prepend, the only paths a typed caller changes a constant lookup through |
 | `mrb_funcall_argv1` | 4.1 only | subsumed | `ReprValue::funcall` — `mrb_funcall_argv` with one argument spelled out (`mrb_funcall_argv1`, `vendor/mruby/include/mruby.h`); the argument slice carries the count |
 | `mrb_funcall_argv2` | 4.1 only | subsumed | `ReprValue::funcall` — `mrb_funcall_argv` with two arguments spelled out, see `mrb_funcall_argv1` |
-| `mrb_gc_scheduler_driven` | 4.1 only | typed | `Mrb::gc_scheduler_driven` — hand collection to `Mrb::incremental_gc` or back to the allocation path; a disabled collector's refusal answers `Err` |
+| `mrb_gc_scheduler_driven` | 4.1 only | typed | `Mrb::gc_scheduler_driven` — hand collection to `Mrb::gc_step` or back to the allocation path; a disabled collector's refusal answers `Err` |
 | `mrb_gc_scheduler_jitter` | 4.1 only | declined | records a scheduler step's delay into a profile histogram, a no-op unless built with `MRB_GC_PROFILE` (`mrb_gc_scheduler_jitter`, `vendor/mruby/include/mruby/gc.h`); the task scheduler calls it after its own idle-point step |
 | `mrb_gc_scheduler_pending` | 4.1 only | typed | `Mrb::is_gc_scheduler_pending` — whether a step is worth taking once collection is handed over |
-| `mrb_gc_step` | 4.1 only | typed | `Mrb::incremental_gc` — the step it takes from mruby 4.1, whoever drives collection; the work count it answers is not surfaced |
+| `mrb_gc_step` | 4.1 only | typed | `Mrb::gc_step` — one step whoever drives collection, answering the work it did |
 | `mrb_gc_unregister` | 4.1 only | typed | `BoxValue`'s drop — undoes the one registration its `BoxValue::new` took, the registry counting registrations (`mrb_gc_unregister`, `vendor/mruby/src/gc.c`) |
 | `mrb_gv_define_virtual` | 4.1 only | owed |  |
-| `mrb_incremental_gc` | 4.1 only | declined | the allocation path's entry, which does nothing once the task scheduler drives collection (`mrb_incremental_gc`, `vendor/mruby/src/gc.c`); the step an embedder asks for is `Mrb::incremental_gc` through `mrb_gc_step` |
 | `mrb_mbs_to_wcs` | 4.1 only | conditional | `_WIN32` — declared only on Windows (`mrb_mbs_to_wcs`, `vendor/mruby/include/mruby.h`): a code-page conversion between C buffers, the step `mrb_utf8_from_locale` and `mrb_locale_from_utf8` take |
 | `mrb_nan_serial_next` | 4.1 only | declined | takes the next NaN count the float boxing macros stamp into a NaN (`mrb_nan_serial_next`, `vendor/mruby/include/mruby/value.h`); `IntoValue` for a Rust float already boxes through `mrb_float_value`, which draws it |
 | `mrb_str_dup_frozen` | 4.1 only | typed | RString::new_frozen |

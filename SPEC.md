@@ -1862,7 +1862,7 @@ Arenas and roots govern which values stay reachable. Collection timing governs w
 | Arena scope | `Mrb::arena_scope` |
 | Root | `Mrb::gc_register_mark_object`, `BoxValue` |
 | Lazy value | `Lazy`, `Mrb::get_inner` |
-| Collection timing | `Mrb::gc_start`, `Mrb::incremental_gc`, `Mrb::gc_scheduler_driven`, `Mrb::is_gc_scheduler_pending` |
+| Collection timing | `Mrb::gc_start`, `Mrb::incremental_gc`, `Mrb::gc_step`, `Mrb::gc_scheduler_driven`, `Mrb::is_gc_scheduler_pending` |
 | Heap region | `Mrb::gc_add_region` |
 
 ##### Arena scopes
@@ -1946,15 +1946,16 @@ Each interpreter holds its own value for each `Lazy`, kept reachable for as long
 | Method | Effect |
 |---|---|
 | `gc_start` | one complete collection cycle |
-| `incremental_gc` | advances the collector a single step |
+| `incremental_gc` | advances the collector a single step, as the allocation path does; nothing once collection is handed over |
 
 Both are total: they return nothing, never raise, and are safe to call whenever the VM is alive. A disabled or mid-collection collector ignores the request. Both graduate because correct use needs no reasoning about VM internals.
 
-Where the release provides a collector handover, `Mrb::gc_scheduler_driven` and `Mrb::is_gc_scheduler_pending` carry it.
+Where the release provides a collector handover, `Mrb::gc_step`, `Mrb::gc_scheduler_driven`, and `Mrb::is_gc_scheduler_pending` carry it.
 
 | Method | Effect |
 |---|---|
-| `gc_scheduler_driven(true)` | the allocation path stops stepping the collector, leaving `incremental_gc` to step it; generational mode turns off |
+| `gc_step` | advances the collector a single step whoever drives collection; answers the work the step did, `0` when a disabled or mid-collection collector ignores it; total |
+| `gc_scheduler_driven(true)` | the allocation path stops stepping the collector, leaving `gc_step` to step it; generational mode turns off |
 | `gc_scheduler_driven(false)` | the allocation path steps the collector again; generational mode stays off |
 | `is_gc_scheduler_pending` | whether a step has work to do once collection is handed over; `false` while the allocation path steps it |
 

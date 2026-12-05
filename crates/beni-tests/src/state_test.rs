@@ -110,12 +110,13 @@ impl Drop for SteppedProbe {
     }
 }
 
-/// With the task scheduler driving collection, allocation no longer
-/// steps the collector, so the steps asked for here are the only ones
-/// taken — and enough of them still reclaim garbage.
+/// With the task scheduler driving collection, neither allocation nor
+/// the allocation path's own step advances the collector, so the steps
+/// `gc_step` takes are the only ones — and enough of them still reclaim
+/// garbage.
 #[cfg(mruby_gte_4_1)]
 #[test]
-fn incremental_steps_collect_while_the_scheduler_drives_collection() {
+fn only_gc_step_collects_while_the_scheduler_drives_collection() {
     use beni::TypedData;
 
     let mrb = open_mrb();
@@ -123,10 +124,8 @@ fn incremental_steps_collect_while_the_scheduler_drives_collection() {
         .define_class(c"BeniSteppedHolder", mrb.class_object())
         .expect("defining the carrier class must succeed");
     SteppedProbe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
-    // SAFETY: `mrb` is alive, and a fresh interpreter's collector is
-    // neither disabled nor iterating, the two states in which the switch
-    // raises.
-    unsafe { beni::sys::mrb_gc_scheduler_driven(mrb.as_ptr(), true) };
+    mrb.gc_scheduler_driven(true)
+        .expect("an enabled collector hands over");
     {
         let _scope = mrb.arena_scope();
         for _ in 0..64 {
@@ -137,11 +136,29 @@ fn incremental_steps_collect_while_the_scheduler_drives_collection() {
     for _ in 0..1000 {
         mrb.incremental_gc();
     }
+    assert_eq!(
+        STEPPED_DROPS.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "the allocation path's step stays idle once collection is handed over"
+    );
 
+    let work: usize = (0..1000).map(|_| mrb.gc_step()).sum();
+
+    assert!(work > 0, "the steps report the work they did");
     assert!(
         STEPPED_DROPS.load(std::sync::atomic::Ordering::SeqCst) > 0,
         "the requested steps must complete a cycle that frees the garbage"
     );
+}
+
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn gc_step_on_a_disabled_collector_does_no_work() {
+    let mrb = open_mrb();
+    mrb.eval::<beni::Value>("GC.disable")
+        .expect("GC.disable runs");
+
+    assert_eq!(mrb.gc_step(), 0);
 }
 
 /// A buffer generous enough to carve several heap pages from; the

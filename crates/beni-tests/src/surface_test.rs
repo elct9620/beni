@@ -514,6 +514,7 @@ fn array_root_registry_surface_is_reachable_from_outside() {
 #[cfg(mruby_gte_4_1)]
 #[test]
 fn gc_scheduler_surface_is_reachable_from_outside() {
+    let _ = Mrb::gc_step;
     let _ = Mrb::gc_scheduler_driven;
     let _ = Mrb::is_gc_scheduler_pending;
 }
