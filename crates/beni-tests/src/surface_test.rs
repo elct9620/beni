@@ -180,7 +180,6 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = <RObject as Object>::undef_singleton_method::<&core::ffi::CStr>;
     let _ = Error::message;
     let _ = Error::backtrace;
-    let _ = Error::argnum;
     let _ = Error::is_kind_of::<RClass>;
     let _ = MethodDef::new;
     struct _SurfaceGem;

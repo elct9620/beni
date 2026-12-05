@@ -44,39 +44,6 @@ impl Error {
         Error::Exception(class.exc_new(mrb, message))
     }
 
-    /// Build the canonical `ArgumentError` for a wrong argument count —
-    /// the magnus-aligned way a handler validating its own arity reports
-    /// it: `return Err(Error::argnum(mrb, given, min, max))`. `min == max`
-    /// renders "expected `min`", a negative `max` renders "expected
-    /// `min`+", and `min < max` renders "expected `min`..`max`". The
-    /// message comes from mruby's own `mrb_argnum_error`, captured
-    /// through exception protection so its raise surfaces as the returned
-    /// `Error::Exception` instead of long-jumping. `given` saturates to
-    /// `sys::mrb_int::MAX` (the archive's configured integer width); real
-    /// argument counts stay far below that.
-    #[inline]
-    pub fn argnum(mrb: &Mrb, given: usize, min: i32, max: i32) -> Self {
-        let argc = crate::value::narrow_len(given);
-        match mrb.protect(|mrb| -> Value {
-            // SAFETY: `mrb` is alive inside the protect frame;
-            // `mrb_argnum_error` raises `ArgumentError`, caught by
-            // `protect` and surfaced as the `Err` below.
-            unsafe {
-                sys::mrb_argnum_error(
-                    mrb.as_ptr(),
-                    argc,
-                    min as core::ffi::c_int,
-                    max as core::ffi::c_int,
-                );
-            }
-        }) {
-            Err(err) => err,
-            // `mrb_argnum_error` always raises, so `protect` returns
-            // `Err`; an `Ok` would mean the symbol did not raise.
-            Ok(_) => unreachable!("mrb_argnum_error must raise ArgumentError"),
-        }
-    }
-
     /// The frames the carried exception's `backtrace` answers, each
     /// rendered as mruby writes it (`file:line:in method`).
     ///

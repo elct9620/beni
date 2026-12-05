@@ -372,3 +372,25 @@ fn check_arity_answers_mrubys_count_error_outside_its_bounds() {
         assert_eq!(err.message(&mrb), message);
     }
 }
+
+#[test]
+fn check_arity_saturates_counts_past_the_widths_mruby_takes() {
+    let mrb = open_mrb();
+    let given = mrb.check_arity(usize::MAX, 2..=2).unwrap_err();
+    let bound = mrb.check_arity(0, (usize::MAX / 2 + 1)..).unwrap_err();
+
+    assert_eq!(
+        given.message(&mrb),
+        format!(
+            "wrong number of arguments (given {}, expected 2)",
+            beni::sys::mrb_int::MAX
+        )
+    );
+    assert_eq!(
+        bound.message(&mrb),
+        format!(
+            "wrong number of arguments (given 0, expected {}+)",
+            core::ffi::c_int::MAX
+        )
+    );
+}

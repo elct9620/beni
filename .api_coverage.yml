@@ -79,7 +79,7 @@ typed:
   RARRAY_PTR: RArray::as_slice
   RSTRING_LEN: "`RString::as_slice`, the owned reads (`FromValue` into `Vec<u8>` / `String`, `RString::to_bytes` with the `bytes` feature), `RString::len`"
   RSTRING_PTR: "`RString::as_slice`, the owned reads (`FromValue` into `Vec<u8>` / `String`, `RString::to_bytes` with the `bytes` feature)"
-  mrb_argnum_error: Error::argnum
+  mrb_argnum_error: Mrb::check_arity
   mrb_ary_clear: RArray::clear
   mrb_ary_concat: RArray::concat
   mrb_ary_dup: RArray::dup
@@ -370,10 +370,7 @@ extensions:
     `sys::protect` offers a raw call. `Error::is_kind_of` asks the carried
     exception Ruby's `is_a?` (`mrb_obj_is_kind_of`). `Error::new`
     builds an exception error from a class and a message (via
-    `mrb_exc_new`) for a handler to raise its own exception, and
-    `Error::argnum` builds the canonical wrong-argument-count
-    `ArgumentError` (via `mrb_argnum_error`) for a handler validating its
-    own arity.
+    `mrb_exc_new`) for a handler to raise its own exception.
   ParseMessage: >-
     One compiler diagnostic's line, column, and text, read through accessors.
     mruby publishes `struct mrb_parser_message` as a parser field rather than

@@ -19,66 +19,6 @@ fn new_builds_an_exception_error_carrying_the_message() {
 }
 
 #[test]
-fn argnum_renders_the_fixed_count_form() {
-    let mrb = open_mrb();
-
-    // min == max: "wrong number of arguments (given 3, expected 2)".
-    let err = Error::argnum(&mrb, 3, 2, 2);
-
-    assert!(matches!(err, Error::Exception(_)));
-    let exc = match err {
-        Error::Exception(v) => v,
-        other => unreachable!("argnum must surface as Error::Exception, got {other}"),
-    };
-    assert_eq!(exc.classname(&mrb), "ArgumentError");
-    let message = Error::Exception(exc).message(&mrb);
-    assert!(
-        message.contains("given 3") && message.contains("expected 2"),
-        "unexpected message: {message}"
-    );
-}
-
-#[test]
-fn argnum_renders_the_open_ended_form_for_a_negative_max() {
-    let mrb = open_mrb();
-
-    // max < 0: "expected 2+" — at least `min`, no upper bound.
-    let err = Error::argnum(&mrb, 1, 2, -1);
-
-    let message = err.message(&mrb);
-    assert!(
-        message.contains("given 1") && message.contains("expected 2+"),
-        "unexpected message: {message}"
-    );
-}
-
-#[test]
-fn argnum_renders_the_range_form_for_distinct_bounds() {
-    let mrb = open_mrb();
-
-    // min < max: "expected 2..4" — an inclusive range.
-    let err = Error::argnum(&mrb, 5, 2, 4);
-
-    let message = err.message(&mrb);
-    assert!(
-        message.contains("given 5") && message.contains("expected 2..4"),
-        "unexpected message: {message}"
-    );
-}
-
-#[test]
-fn argnum_saturates_a_count_wider_than_the_configured_width() {
-    let mrb = open_mrb();
-
-    let message = Error::argnum(&mrb, usize::MAX, 2, 2).message(&mrb);
-
-    assert!(
-        message.contains(&format!("given {}", beni::sys::mrb_int::MAX)),
-        "unexpected message: {message}"
-    );
-}
-
-#[test]
 fn backtrace_reads_the_frames_a_raise_under_a_context_carries() {
     use beni::Ccontext;
 

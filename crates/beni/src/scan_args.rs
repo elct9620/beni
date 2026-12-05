@@ -415,8 +415,6 @@ pub(crate) fn read_raw<'a>(mrb: &'a Mrb, keywords: bool) -> RawFrame<'a> {
     }
 }
 
-/// The `ArgumentError` mruby raises for `given` positionals against `min`
-/// and at most `max` of them.
 impl Mrb {
     /// `Ok` when `len` lies within `bounds`, else an `Err` carrying the
     /// `ArgumentError` mruby raises for a wrong argument count. Mirrors
@@ -453,6 +451,18 @@ impl Mrb {
     }
 }
 
+/// The `ArgumentError` mruby raises for `given` positionals against `min`
+/// and at most `max` of them, no upper bound when `max` is `None`. Each
+/// count saturates at the width mruby takes it in.
 pub(crate) fn argnum_error(mrb: &Mrb, given: usize, min: usize, max: Option<usize>) -> Error {
-    Error::argnum(mrb, given, min as i32, max.map_or(-1, |max| max as i32))
+    let bound = |n: usize| core::ffi::c_int::try_from(n).unwrap_or(core::ffi::c_int::MAX);
+    let argc = crate::value::narrow_len(given);
+    match mrb.protect(|mrb| -> Value {
+        // SAFETY: `mrb` is alive inside the protect frame;
+        // `mrb_argnum_error` raises `ArgumentError`, caught by `protect`.
+        unsafe { sys::mrb_argnum_error(mrb.as_ptr(), argc, bound(min), max.map_or(-1, bound)) }
+    }) {
+        Err(err) => err,
+        Ok(_) => unreachable!("mrb_argnum_error always raises"),
+    }
 }
