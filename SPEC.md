@@ -1171,7 +1171,7 @@ These operations test identity, equality, order, and type:
 
 | Operation | Semantics |
 |---|---|
-| `equal?` | object identity — the same object or not; a total predicate |
+| `equal?` | object identity — the same object or not, as the running mruby release answers its own `equal?`; a total predicate. A Float the value word carries itself is the same object as one holding the same bits, except without boxing before mruby 4.1, which compares by value: there a NaN is not itself and `0.0` is `-0.0` |
 | `object_id` | mruby's integer identifier: one object always answers the same id, while distinct values may share one, a Float's id deriving from its value; dispatches nothing, never raises; total |
 | `==` / `eql?` | Ruby value and hash-key equality; a value `equal?` to the other is equal to it without running any method, mirroring `magnus`; any other pair may run a user-defined `==` or `eql?` |
 | comparison | three-way order by Ruby's `<=>`: less, equal, or greater |

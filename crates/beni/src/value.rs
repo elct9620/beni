@@ -484,8 +484,12 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_obj_equal(mrb, self, other)` — TRUE when `self` and `other`
-    /// are the same object, Ruby's `equal?`. A pure identity compare:
-    /// it dispatches nothing, so it never raises and yields a `bool`.
+    /// are the same object, as the running mruby release answers Ruby's
+    /// `equal?`. A Float the value word carries holds no address, so its
+    /// identity is the release's choice: the same bits, except without
+    /// boxing before 4.1, which compares the value (`mrb_obj_eq`,
+    /// `vendor/mruby/src/object.c`). A pure identity compare: it dispatches
+    /// nothing, so it never raises and yields a `bool`.
     #[inline]
     fn is_equal<T: ReprValue>(self, mrb: &Mrb, other: T) -> bool {
         // SAFETY: `mrb` is alive; `self` and `other` share the VM by

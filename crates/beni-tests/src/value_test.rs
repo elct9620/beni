@@ -463,6 +463,25 @@ fn equality_answers_a_value_against_itself_without_dispatch() {
 }
 
 #[test]
+fn is_equal_answers_as_the_running_release_answers_equal() {
+    let mrb = open_mrb();
+    let same: Proc = mrb
+        .eval("->(a, b) { a.equal?(b) }")
+        .expect("the test source must compile and run");
+
+    // A Float's identity is the release's own, NaN and the signed zeros
+    // included, so the typed read and Ruby's `equal?` never part.
+    let floats = [f32::NAN, 0.0, -0.0, 1.5];
+    for a in floats {
+        for b in floats {
+            let (a, b) = (a.into_value(&mrb), b.into_value(&mrb));
+            let ruby: bool = same.call(&mrb, (a, b)).expect("equal? never raises");
+            assert_eq!(a.is_equal(&mrb, b), ruby, "{a:?} against {b:?}");
+        }
+    }
+}
+
+#[test]
 fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
     use core::cmp::Ordering;
 
