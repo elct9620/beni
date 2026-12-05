@@ -199,6 +199,10 @@ fn dumped(mrb: &Mrb, source: &[u8]) -> Vec<u8> {
 }
 
 #[test]
+#[cfg_attr(
+    mruby_gte_4_1,
+    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `*`; the fix (8dd036bd8) is on master behind MRC_USE_THREAD_LOCAL, and 4.1.0 ships without it"
+)]
 fn read_irep_yields_a_program_that_runs_only_when_called() {
     let mrb = open_mrb();
     let bytes = dumped(&mrb, b"$runs = ($runs || 0) + 1; 6 * 7");
