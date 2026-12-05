@@ -1317,24 +1317,26 @@ fn freeze_marks_the_value_frozen() {
         .to_bool());
 }
 
+/// An `Integer` handle on `n`, under every configured integer width.
+fn integer(mrb: &Mrb, n: i32) -> Integer {
+    Integer::from_value(n.into_value(mrb)).expect("an integer converts to an Integer handle")
+}
+
 #[test]
 fn arithmetic_computes_on_integers_and_floats() {
     let mrb = open_mrb();
 
     // Integer operands yield an Integer result, like Ruby's 2 + 3 == 5.
-    let sum = mrb
-        .integer_from_i64(2)
+    let sum = integer(&mrb, 2)
         .add(&mrb, 3i32.into_value(&mrb))
         .expect("2 + 3 computes");
     assert_eq!(i32::try_convert(sum, &mrb).ok(), Some(5));
     // Subtraction and multiplication follow the same Integer path.
-    let diff = mrb
-        .integer_from_i64(10)
+    let diff = integer(&mrb, 10)
         .sub(&mrb, 4i32.into_value(&mrb))
         .expect("10 - 4 computes");
     assert_eq!(i32::try_convert(diff, &mrb).ok(), Some(6));
-    let product = mrb
-        .integer_from_i64(6)
+    let product = integer(&mrb, 6)
         .mul(&mrb, 7i32.into_value(&mrb))
         .expect("6 * 7 computes");
     assert_eq!(i32::try_convert(product, &mrb).ok(), Some(42));
@@ -1347,8 +1349,7 @@ fn arithmetic_widens_a_mixed_operand_to_float() {
     // A float operand widens the result to a Float, like Ruby's
     // 2 + 3.5 == 5.5; f64::from_value reads only the Float tag, so a Some
     // confirms the result is a Float, not an Integer.
-    let sum = mrb
-        .integer_from_i64(2)
+    let sum = integer(&mrb, 2)
         .add(&mrb, 3.5f32.into_value(&mrb))
         .expect("2 + 3.5 computes");
     assert_eq!(f64::try_convert(sum, &mrb).ok(), Some(5.5));
@@ -1367,8 +1368,7 @@ fn arithmetic_rejects_a_non_numeric_operand() {
     // mrb_num_add dispatches on the numeric tag: a non-numeric right
     // operand raises TypeError, caught into Err rather than long-jumping.
     assert!(matches!(
-        mrb.integer_from_i64(1)
-            .add(&mrb, beni::value::qnil().as_value()),
+        integer(&mrb, 1).add(&mrb, beni::value::qnil().as_value()),
         Err(Error::Exception(_))
     ));
     // A Numeric of a Ruby subclass is no number mrb_num_add knows, so it
@@ -1383,7 +1383,7 @@ fn arithmetic_rejects_a_non_numeric_operand() {
     // The VM stays usable after the protected raise.
     assert_eq!(
         i32::try_convert(
-            mrb.integer_from_i64(1)
+            integer(&mrb, 1)
                 .add(&mrb, 1i32.into_value(&mrb))
                 .expect("the VM survives the protected raise"),
             &mrb
