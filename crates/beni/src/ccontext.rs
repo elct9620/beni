@@ -167,11 +167,18 @@ impl<'mrb> Ccontext<'mrb> {
         // setter writes the bitfield through a pointer rather than
         // forming a `&mut` to memory mruby owns.
         unsafe { sys::mrb_ccontext::set_no_exec_raw(raw, true) };
-        let generated = self.mrb.protect_from_4_1(|mrb| {
+        #[cfg(mruby_gte_4_1)]
+        let generated = self.mrb.protect(|mrb| {
             // SAFETY: `parser` parsed cleanly; `mrb_load_exec` takes
             // ownership of it and frees it.
             Value::from_raw_unchecked(unsafe { sys::mrb_load_exec(mrb.as_ptr(), parser, raw) })
         });
+        // The generated Proc is a fresh allocation, already in the arena.
+        #[cfg(mruby_lt_4_1)]
+        let generated: Result<Value, Error> = Ok(Value::from_raw_unchecked(
+            // SAFETY: as above.
+            unsafe { sys::mrb_load_exec(self.mrb.as_ptr(), parser, raw) },
+        ));
         // SAFETY: as above.
         unsafe { sys::mrb_ccontext::set_no_exec_raw(raw, false) };
         generated.and_then(|value| self.mrb.outcome(value))
@@ -184,7 +191,6 @@ impl<'mrb> Ccontext<'mrb> {
     /// raise, which is reported as that exception.
     fn parse(&self, source: &[u8]) -> Result<*mut sys::mrb_parser_state, Error> {
         self.warnings.replace(Vec::new());
-        let mut parser = core::ptr::null_mut();
         // Interning a filename too long to be a symbol raises inside the
         // parse. From 4.1 it is interned as the parser is allocated,
         // outside any jump target (`parser_alloc` in
@@ -192,20 +198,28 @@ impl<'mrb> Ccontext<'mrb> {
         // frame catches it; mruby 4.0 interns it under the parser's own
         // jump target (`MRB_TRY` in `mrb_parser_parse`), which leaves it
         // pending for the failed parse below.
-        self.mrb.protect_unit_from_4_1(|mrb| {
+        let parse = |mrb: &Mrb| {
             // SAFETY: `mrb` is live by the borrow; `self.raw` was
             // produced by `mrb_ccontext_new` in `Self::new` and is owned
             // for the lifetime of `&self`; the source bytes outlive the
             // call because `mrb_parse_nstring` copies what it keeps.
-            parser = unsafe {
+            unsafe {
                 sys::mrb_parse_nstring(
                     mrb.as_ptr(),
                     source.as_ptr() as *const core::ffi::c_char,
                     source.len(),
                     self.raw,
                 )
-            };
-        })?;
+            }
+        };
+        #[cfg(mruby_gte_4_1)]
+        let parser = {
+            let mut parser = core::ptr::null_mut();
+            self.mrb.protect_unit(|mrb| parser = parse(mrb))?;
+            parser
+        };
+        #[cfg(mruby_lt_4_1)]
+        let parser = parse(self.mrb);
         if parser.is_null() {
             return Err(Error::Syntax(ParseMessage::unrecorded()));
         }

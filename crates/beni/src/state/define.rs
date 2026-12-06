@@ -184,12 +184,21 @@ impl Mrb {
     pub fn gv_set<K: IntoId, T: TryIntoValue>(&self, name: K, val: T) -> Result<(), Error> {
         let sym = crate::symbol::key(self, crate::symbol::Namespace::Gvar, name)?.to_raw();
         let val = val.try_into_value(self)?;
-        self.protect_unit_from_4_1(|mrb| {
-            // SAFETY: `mrb` is alive; `val` originates from the same VM.
-            // From mruby 4.1 a virtual global's setter may raise, caught
-            // by the protected frame.
+        // From mruby 4.1 a virtual global's setter may raise, so the
+        // assignment runs in a protected frame; before it the assignment
+        // only stores.
+        #[cfg(mruby_gte_4_1)]
+        return self.protect_unit(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame; `val`
+            // originates from the same VM.
             unsafe { sys::mrb_gv_set(mrb.as_ptr(), sym, val.as_raw()) };
-        })
+        });
+        #[cfg(mruby_lt_4_1)]
+        {
+            // SAFETY: `self` is alive; `val` originates from the same VM.
+            unsafe { sys::mrb_gv_set(self.as_ptr(), sym, val.as_raw()) };
+            Ok(())
+        }
     }
 
     /// `mrb_gv_get(mrb, sym)` — read the global variable named by a
@@ -203,15 +212,29 @@ impl Mrb {
     #[inline]
     pub fn gv_get<K: IntoId, T: TryConvert>(&self, name: K) -> Result<T, Error> {
         let v = match crate::symbol::key(self, crate::symbol::Namespace::Gvar, name) {
-            Ok(id) => self.protect_from_4_1(|mrb| {
-                // SAFETY: `mrb` is alive; the id was interned against it.
-                // From mruby 4.1 a virtual global's getter may raise,
-                // caught by the protected frame.
-                Value::from_raw_unchecked(unsafe { sys::mrb_gv_get(mrb.as_ptr(), id.to_raw()) })
-            })?,
+            Ok(id) => self.read_global(id)?,
             Err(_) => crate::value::qnil().as_value(),
         };
         T::try_convert(v, self)
+    }
+
+    #[cfg(mruby_lt_4_1)]
+    fn read_global(&self, id: crate::Id) -> Result<Value, Error> {
+        // SAFETY: `self` is alive; the id was interned against it, and a
+        // global read before mruby 4.1 only looks the table up.
+        Ok(self.hold(Value::from_raw_unchecked(unsafe {
+            sys::mrb_gv_get(self.as_ptr(), id.to_raw())
+        })))
+    }
+
+    #[cfg(mruby_gte_4_1)]
+    fn read_global(&self, id: crate::Id) -> Result<Value, Error> {
+        self.protect(|mrb| {
+            // SAFETY: `mrb` is alive inside the protect frame; the id was
+            // interned against it. A virtual global's getter may raise,
+            // caught by `protect`.
+            Value::from_raw_unchecked(unsafe { sys::mrb_gv_get(mrb.as_ptr(), id.to_raw()) })
+        })
     }
 
     /// `mrb_gv_define_virtual(mrb, sym, get, set)` — back the global
