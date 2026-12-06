@@ -1,21 +1,24 @@
 //! The namespaces a name key reaches, and the names each admits.
 //!
-//! mruby keeps state its C code reads back unchecked under names no Ruby
-//! program can write: a singleton class's `__attached__`, which class,
+//! mruby and beni keep state their code reads back unchecked under names
+//! no Ruby program can write: a singleton class's `__attached__`, which class,
 //! constant, and class-variable tables share and mruby reads as a class
 //! pointer with no type check (`mrb_mod_cv_get`,
-//! `vendor/mruby/src/variable.c`), a method object's `_proc` and a
-//! binding's `proc` (`mrbgems/mruby-method`, `mrbgems/mruby-binding`),
-//! and the `_gc_root_` global (`src/gc.c`).
+//! `vendor/mruby/src/variable.c`), the proc a method object or a binding
+//! holds (`_proc`, `vendor/mruby/mrbgems/mruby-method/src/method.c`;
+//! `proc`, `vendor/mruby/mrbgems/mruby-binding/src/binding.c`), beni's
+//! own record of lazy values, and before mruby 4.1 the global holding
+//! the root table (`_gc_root_`, `vendor/mruby/src/gc.c`).
 //! CRuby keeps such state in struct fields and nameless ids, so magnus's
 //! `IntoId` checks nothing; here a key reaches a variable or constant
 //! only under a name its namespace admits. The rules are those mruby's
-//! reflection applies — `mrb_iv_name_sym_p` (`src/variable.c`),
-//! `cv_name_p` (`mrbgems/mruby-metaprog`), and `mrb_const_name_p`
-//! (`src/class.c`) — and a global name without `$` keys the `$`-prefixed
-//! one, as CRuby's `rb_gv_get` does. A data carrier's instance variables
-//! are the exception: mruby's data type has no mark hook, so its hidden
-//! ones keep what its payload holds, where magnus's payload marks.
+//! reflection applies (`mrb_iv_name_sym_p`, `vendor/mruby/src/variable.c`;
+//! `cv_name_p`, `vendor/mruby/mrbgems/mruby-metaprog/src/metaprog.c`;
+//! `mrb_const_name_p`, `vendor/mruby/src/class.c`), and a global name
+//! without `$` keys the `$`-prefixed one, as CRuby's `rb_gv_get` does. A
+//! data carrier's instance variables are the exception: mruby's data type
+//! has no mark hook, so its hidden ones keep what its payload holds, where
+//! magnus's payload marks.
 
 use super::IntoId;
 use crate::{Error, Id, Mrb};

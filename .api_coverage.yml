@@ -382,8 +382,8 @@ extensions:
   Error::backtrace: >-
     An exception's frames as rendered strings. Composes the already-graduated
     `ReprValue::funcall`, `TryConvert` for `RArray`, and the String-tag read rather
-    than binding a C symbol — `mrb_exc_backtrace` is declared in
-    `include/mruby/internal.h`, outside the embedder API the measure covers.
+    than binding a C symbol — mruby declares it internally
+    (`mrb_exc_backtrace`, `vendor/mruby/include/mruby/internal.h`), outside the embedder API the measure covers.
     Whatever holds no frames answers an empty list.
   ArenaScope: >-
     RAII GC-arena bracket over `mrb_gc_arena_save`/`mrb_gc_arena_restore`
@@ -556,7 +556,7 @@ declined:
   MRB_ARGS_ARG: "an aspec no typed registration declares: magnus's arities name no optional count, so `scan_args` reads optionals under arity `-1` or `-2`"
   MRB_ARGS_BLOCK: "an aspec flag no typed registration declares: magnus's arities name no block, which `Mrb::block_proc` or `scan_args` reads"
   MRB_ARGS_OPT: "the optional half of `MRB_ARGS_ARG` — see it"
-  mrb_debug_info_alloc: "the compiler's line-table writer (`mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table"
+  mrb_debug_info_alloc: "the compiler's line-table writer (`mrb_debug_info_alloc`, `vendor/mruby/mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table"
   mrb_debug_info_append_file: "the compiler's line-table writer — see `mrb_debug_info_alloc`"
   mrb_debug_info_free: "releases an irep's line table, which the irep's own release does (`mrb_irep_free`, `vendor/mruby/src/state.c`); an embedder only reads the table"
   mrb_define_const_id: "binds a constant without running the receiver's `const_added` hook (`mrb_define_const_id`, `vendor/mruby/src/variable.c`, sets the ivar directly) — the one way it differs from `mrb_const_set`, whose `Module::const_set` is the binding magnus offers; CRuby's `rb_define_const` itself goes through `rb_const_set`"

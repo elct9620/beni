@@ -130,7 +130,6 @@ fn a_global_without_dollar_is_the_dollar_global() {
 
     mrb.gv_set(c"beni_named", 7i32.into_value(&mrb))
         .expect("assigning a global succeeds");
-    mrb.gv_remove(c"_gc_root_");
     let read = mrb
         .eval::<beni::Value>("$beni_named")
         .expect("reading a global runs");

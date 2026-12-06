@@ -50,7 +50,7 @@ impl Mrb {
     /// suspend the fiber running it — magnus's `Ruby::fiber_yield`.
     /// magnus suspends inside the call and answers the resumed value;
     /// mruby suspends a fiber only as a C method's return
-    /// (`include/mruby.h`, `mrb_fiber_yield`), so the suspension is the
+    /// (`mrb_fiber_yield`, `vendor/mruby/include/mruby.h`), so the suspension is the
     /// method's return and the value the next resume passes reaches
     /// the method's Ruby caller instead. Converting `args` may fail as
     /// every `ArgList` may, answering that `Err`.

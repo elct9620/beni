@@ -102,8 +102,8 @@ impl Mrb {
     /// `mrb_class_get_id(mrb, name)` — fetch the top-level class named
     /// `name`. The name is a symbol-or-name key (`IntoId`). mruby
     /// raises `NameError` when the constant is missing and `TypeError`
-    /// when it is not a class (vendored `src/class.c` documents both),
-    /// so the lookup is fallible by contract.
+    /// when it is not a class (`mrb_class_get_id`,
+    /// `vendor/mruby/src/class.c`), so the lookup is fallible by contract.
     #[inline]
     pub fn class_get<K: IntoId>(&self, name: K) -> Result<RClass, Error> {
         let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?.to_raw();
@@ -117,10 +117,11 @@ impl Mrb {
     /// class named `name` as an `ExceptionClass`. The name is a
     /// symbol-or-name key (`IntoId`). mruby raises when the constant is
     /// missing, is not a class, or is a class that is not `Exception` or
-    /// a class descending from it (vendored `src/class.c`), so the lookup
-    /// is fallible by contract. This is the typed path to a built-in
-    /// exception class — `RuntimeError`, `ArgumentError`, `TypeError` —
-    /// for raising from registered code.
+    /// a class descending from it (`mrb_exc_get_id`,
+    /// `vendor/mruby/src/class.c`), so the lookup is fallible by contract.
+    /// This is the typed path to a built-in exception class —
+    /// `RuntimeError`, `ArgumentError`, `TypeError` — for raising from
+    /// registered code.
     #[inline]
     pub fn exc_get<K: IntoId>(&self, name: K) -> Result<ExceptionClass, Error> {
         let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?.to_raw();
@@ -136,8 +137,8 @@ impl Mrb {
     /// `mrb_module_get_id(mrb, name)` — fetch the top-level module
     /// named `name`. The name is a symbol-or-name key (`IntoId`).
     /// mruby raises `NameError` when the constant is missing and
-    /// `TypeError` when it is not a module (vendored `src/class.c`
-    /// documents both), so the lookup is fallible by contract.
+    /// `TypeError` when it is not a module (`mrb_module_get_id`,
+    /// `vendor/mruby/src/class.c`), so the lookup is fallible by contract.
     #[inline]
     pub fn module_get<K: IntoId>(&self, name: K) -> Result<RModule, Error> {
         let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?.to_raw();

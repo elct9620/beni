@@ -79,9 +79,9 @@ pub trait Module: Object + private::ClassLike {
     /// `mrb_class_get_under_id(mrb, self, name)` — fetch the nested
     /// class `self::name`. The name is a symbol-or-name key
     /// (`IntoId`). mruby raises `NameError` when the constant is
-    /// missing and `TypeError` when it is not a class (vendored
-    /// `src/class.c` documents both), so the lookup is fallible by
-    /// contract.
+    /// missing and `TypeError` when it is not a class
+    /// (`mrb_class_get_under_id`, `vendor/mruby/src/class.c`), so the
+    /// lookup is fallible by contract.
     fn class_get<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<RClass, Error> {
         let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?.to_raw();
         mrb.protect(|mrb| {
@@ -95,9 +95,9 @@ pub trait Module: Object + private::ClassLike {
     /// `mrb_module_get_under_id(mrb, self, name)` — fetch the nested
     /// module `self::name`. The name is a symbol-or-name key
     /// (`IntoId`). mruby raises `NameError` when the constant is
-    /// missing and `TypeError` when it is not a module (vendored
-    /// `src/class.c` documents both), so the lookup is fallible by
-    /// contract.
+    /// missing and `TypeError` when it is not a module
+    /// (`mrb_module_get_under_id`, `vendor/mruby/src/class.c`), so the
+    /// lookup is fallible by contract.
     fn module_get<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<RModule, Error> {
         let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?.to_raw();
         mrb.protect(|mrb| {

@@ -237,7 +237,7 @@ impl<'a> TraceArg<'a> {
 ///
 /// magnus answers each read as a `Result`, for CRuby's inspector raises
 /// on an index it has no frame for. mruby has no inspector API; the reads
-/// walk the fiber's frame stack (`mrb_context` in `include/mruby.h`) and
+/// walk the fiber's frame stack (`mrb_context`, `vendor/mruby/include/mruby.h`) and
 /// raise nothing, so an index past it answers `None`.
 #[derive(Clone, Copy)]
 pub struct DebugInspector<'a> {

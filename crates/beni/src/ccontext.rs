@@ -193,10 +193,11 @@ impl<'mrb> Ccontext<'mrb> {
         self.warnings.replace(Vec::new());
         // Interning a filename too long to be a symbol raises inside the
         // parse. From 4.1 it is interned as the parser is allocated,
-        // outside any jump target (`parser_alloc` in
-        // `mrbgems/mruby-compiler/src/mruby_compat.c`), so the protected
-        // frame catches it; mruby 4.0 interns it under the parser's own
-        // jump target (`MRB_TRY` in `mrb_parser_parse`), which leaves it
+        // outside any jump target (`parser_alloc`,
+        // `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`), so the
+        // protected frame catches it; mruby 4.0 interns it under the
+        // parser's own jump target (`MRB_TRY`, `mrb_parser_parse`,
+        // `vendor/mruby/mrbgems/mruby-compiler/core/parse.y`), which leaves it
         // pending for the failed parse below.
         let parse = |mrb: &Mrb| {
             // SAFETY: `mrb` is live by the borrow; `self.raw` was

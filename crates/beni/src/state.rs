@@ -131,8 +131,8 @@ impl Mrb {
         let mut mrb = Self { state };
         mrb.install_slot();
         // `mrb_open` also signals failure by returning a state
-        // with `mrb->exc` set — core or gem init failed (vendored
-        // `src/state.c`). That state is not a usable interpreter;
+        // with `mrb->exc` set — core or gem init failed (`mrb_open`,
+        // `vendor/mruby/src/state.c`). That state is not a usable interpreter;
         // dropping `mrb` here closes it.
         // SAFETY: `mrb.state` is the live state `mrb_open` returned.
         if !unsafe { (*mrb.state.as_ptr()).exc }.is_null() {
