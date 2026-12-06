@@ -97,4 +97,44 @@ impl Mrb {
         })
         .map(|_| ())
     }
+
+    /// Run `body`, a call mruby 4.1 lets raise outside any jump target
+    /// where earlier releases do not, in a protected frame from mruby 4.1
+    /// and directly before it. Either way the result is held in the
+    /// arena.
+    #[cfg(mruby_gte_4_1)]
+    #[inline]
+    pub(crate) fn protect_from_4_1<F, T>(&self, body: F) -> Result<T, Error>
+    where
+        F: FnOnce(&Mrb) -> T,
+        T: ReprValue,
+    {
+        self.protect(body)
+    }
+
+    /// Run `body`, a call mruby 4.1 lets raise outside any jump target
+    /// where earlier releases do not, in a protected frame from mruby 4.1
+    /// and directly before it. Either way the result is held in the
+    /// arena.
+    #[cfg(mruby_lt_4_1)]
+    #[inline]
+    pub(crate) fn protect_from_4_1<F, T>(&self, body: F) -> Result<T, Error>
+    where
+        F: FnOnce(&Mrb) -> T,
+        T: ReprValue,
+    {
+        let result = body(self);
+        self.hold(result.as_value());
+        Ok(result)
+    }
+
+    /// `protect_from_4_1` for a body run for its effect alone.
+    #[inline]
+    pub(crate) fn protect_unit_from_4_1(&self, body: impl FnOnce(&Mrb)) -> Result<(), Error> {
+        self.protect_from_4_1(|mrb| {
+            body(mrb);
+            crate::value::qnil()
+        })
+        .map(|_| ())
+    }
 }

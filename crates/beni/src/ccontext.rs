@@ -158,14 +158,16 @@ impl<'mrb> Ccontext<'mrb> {
     /// a raise included, and no later load reads it. From mruby 4.1 the
     /// generation interns the program's names outside any jump target
     /// (`mrb_generate_code`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`),
-    /// so it runs in a protected frame.
+    /// so there it runs in a protected frame; mruby 4.0's codegen raises
+    /// only under its own (`generate_code`,
+    /// `vendor/mruby/mrbgems/mruby-compiler/core/codegen.c`).
     fn generate(&self, parser: *mut sys::mrb_parser_state) -> Result<Value, Error> {
         let raw = self.raw;
         // SAFETY: `self.raw` came from `mrb_ccontext_new`; the raw
         // setter writes the bitfield through a pointer rather than
         // forming a `&mut` to memory mruby owns.
         unsafe { sys::mrb_ccontext::set_no_exec_raw(raw, true) };
-        let generated = self.mrb.protect(|mrb| {
+        let generated = self.mrb.protect_from_4_1(|mrb| {
             // SAFETY: `parser` parsed cleanly; `mrb_load_exec` takes
             // ownership of it and frees it.
             Value::from_raw_unchecked(unsafe { sys::mrb_load_exec(mrb.as_ptr(), parser, raw) })
@@ -190,7 +192,7 @@ impl<'mrb> Ccontext<'mrb> {
         // frame catches it; mruby 4.0 interns it under the parser's own
         // jump target (`MRB_TRY` in `mrb_parser_parse`), which leaves it
         // pending for the failed parse below.
-        self.mrb.protect_unit(|mrb| {
+        self.mrb.protect_unit_from_4_1(|mrb| {
             // SAFETY: `mrb` is live by the borrow; `self.raw` was
             // produced by `mrb_ccontext_new` in `Self::new` and is owned
             // for the lifetime of `&self`; the source bytes outlive the
