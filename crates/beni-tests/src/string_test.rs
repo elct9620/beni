@@ -319,7 +319,7 @@ fn resize_past_the_integer_range_surfaces_mrubys_argument_error() {
         &mrb,
         mrb.exception_arg_error().expect("ArgumentError is bound")
     ));
-    assert_eq!(err.message(&mrb), "string size too large");
+    assert_eq!(err.message(&mrb), "negative (or overflowed) string size");
 }
 
 #[test]

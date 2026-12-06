@@ -139,12 +139,12 @@ impl RString {
     #[inline]
     pub fn resize(self, mrb: &Mrb, len: usize) -> Result<(), Error> {
         // A `usize` past mruby's integer range is never a valid string
-        // length, so it answers the `ArgumentError` mruby raises for an
-        // overflowed one.
+        // length, so it answers the refusal mruby gives an overflowed one
+        // (`str_check_length`, `vendor/mruby/src/string.c`).
         let Ok(len) = sys::mrb_int::try_from(len) else {
             return Err(crate::try_convert::argument_error(
                 mrb,
-                "string size too large",
+                "negative (or overflowed) string size",
             ));
         };
         let old = self.len();
