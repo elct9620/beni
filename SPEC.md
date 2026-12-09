@@ -229,7 +229,7 @@ The supported cross targets are wasm32 and the other macOS architecture. A build
 
 The sidecar does not record which macOS architecture an archive was built for. `MRUBY_LIB_DIR` naming the other architecture's archive resolves and fails at link.
 
-For wasm32, the sidecar records the toolchain root and the target the archive was built against. The root in effect is that root, and the cargo target is that target; a build finding a different one, or none recorded, fails naming what it has. One root reached by two spellings is one root. The libraries the sidecar names link from that root's sysroot for that target.
+A sidecar that records the target its archive was built against holds every build to it: a cargo target other than the recorded one fails naming both, wasm32 or not. For wasm32, the sidecar records the toolchain root and the target, and both are required. The root in effect is that root, and the cargo target is that target; a build finding a different root, or no root or target recorded, fails naming what it has. One root reached by two spellings is one root. The libraries the sidecar names link from that root's sysroot for that target.
 
 #### Version Bounds
 
@@ -2584,7 +2584,7 @@ as `>= 4.1` or `< 4.1`.
 | wasm32 build missing its archive or the wasi-sdk toolchain | `beni-sys` build fails |
 | The wasi-sdk root in effect (`WASI_SDK_PATH` when set, `/opt/wasi-sdk` otherwise) lacks the wasi-sdk toolchain | `beni-sys` build fails and names the root |
 | The wasi-sdk root in effect differs from the one the archive's sidecar records, or the sidecar records none | `beni-sys` build fails and names the roots it has |
-| A wasm32 cargo target differing from the target the archive's sidecar records, or the sidecar records none | `beni-sys` build fails and names the targets it has |
+| A cargo target differing from the target the archive's sidecar records, or a wasm32 cargo target whose archive's sidecar records none | `beni-sys` build fails and names the targets it has |
 | Bindings a `beni-sys` build uses that declare no integer width, no release, no float, a fixed-size GC arena, or NaN boxing | `beni-sys` build fails and names the bindings it read |
 | A `beni-sys` build with the layout check on whose bindings lay a type out differently from its headers | `beni-sys` build fails to compile and names the type |
 | A `beni` build that receives no integer-width metadata, no float-width metadata, or no release metadata | `beni` build fails and names the metadata it expected |

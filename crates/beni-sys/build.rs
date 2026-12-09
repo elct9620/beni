@@ -279,8 +279,13 @@ fn main() {
     );
     require_supported_mruby(&include_root);
 
+    require_archive_target(
+        &target,
+        parse_target(&sidecar).as_deref(),
+        &lib_dir,
+        is_wasm,
+    );
     let wasi_sysroot = is_wasm.then(|| {
-        require_archive_target(&target, parse_target(&sidecar).as_deref(), &lib_dir);
         let wasi_sdk = resolve_wasi_sdk(&lib_dir, &sidecar);
         format!("{wasi_sdk}/share/wasi-sysroot")
     });

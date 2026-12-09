@@ -20,10 +20,18 @@ fn require_supported_target(target: &str, host: &str, is_wasm: bool) {
 
 /// Stop a build whose cargo target is not the one the archive was
 /// compiled for, naming both. A mismatched build still links — against
-/// the other target's libraries — so nothing later would stop it.
-fn require_archive_target(target: &str, recorded: Option<&str>, lib_dir: &std::path::Path) {
+/// the other target's libraries — so nothing later would stop it. Only
+/// a wasm32 archive must record its target; a native archive records
+/// none.
+fn require_archive_target(
+    target: &str,
+    recorded: Option<&str>,
+    lib_dir: &std::path::Path,
+    is_wasm: bool,
+) {
     match recorded {
         Some(recorded) if recorded == target => {}
+        None if !is_wasm => {}
         Some(recorded) => panic!(
             "beni-sys: the archive in {} was built for {recorded}, but the cargo \
              target is {target}. Build for {recorded}, or point MRUBY_LIB_DIR at \
@@ -80,21 +88,36 @@ mod tests {
     #[test]
     fn an_archive_built_for_the_cargo_target_proceeds() {
         let lib_dir = std::path::Path::new("/staged/wasip2/lib");
-        require_archive_target("wasm32-wasip2", Some("wasm32-wasip2"), lib_dir);
+        require_archive_target("wasm32-wasip2", Some("wasm32-wasip2"), lib_dir, true);
     }
 
     #[test]
     #[should_panic(expected = "was built for wasm32-wasip1, but the cargo target is wasm32-wasip2")]
     fn an_archive_built_for_another_target_stops_the_build() {
         let lib_dir = std::path::Path::new("/staged/wasi/lib");
-        require_archive_target("wasm32-wasip2", Some("wasm32-wasip1"), lib_dir);
+        require_archive_target("wasm32-wasip2", Some("wasm32-wasip1"), lib_dir, true);
     }
 
     #[test]
     #[should_panic(expected = "records no target, so the cargo target wasm32-wasip2")]
     fn an_archive_recording_no_target_stops_the_build() {
         let lib_dir = std::path::Path::new("/staged/wasi/lib");
-        require_archive_target("wasm32-wasip2", None, lib_dir);
+        require_archive_target("wasm32-wasip2", None, lib_dir, true);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "was built for wasm32-wasip1, but the cargo target is x86_64-unknown-linux-gnu"
+    )]
+    fn a_native_build_against_a_wasm32_archive_stops_the_build() {
+        let lib_dir = std::path::Path::new("/staged/wasi/lib");
+        require_archive_target(LINUX, Some("wasm32-wasip1"), lib_dir, false);
+    }
+
+    #[test]
+    fn a_native_archive_recording_no_target_proceeds() {
+        let lib_dir = std::path::Path::new("/staged/host/lib");
+        require_archive_target(LINUX, None, lib_dir, false);
     }
 
     #[test]
