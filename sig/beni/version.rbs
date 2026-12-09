@@ -1,0 +1,3 @@
+module Beni
+  VERSION: String
+end
