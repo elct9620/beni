@@ -100,6 +100,13 @@ namespace :rust do
     BeniRust.clippy
   end
 
+  desc "Full local compile verification: build + host, feature-off, wasm32, documentation and every verification config"
+  task verify: ["beni:build", "rust:check", "rust:test", "rust:check:nodefault", "rust:check:wasm",
+                "rust:link:wasm", "rust:check:docs", "rust:test:default", "rust:test:float32",
+                "rust:test:no_boxing"]
+end
+
+namespace :rust do
   namespace :check do
     desc "cargo check the workspace on every WASI target"
     cargo_task(:wasm) do
@@ -128,7 +135,9 @@ namespace :rust do
       BeniRust.documentation_build_doc
     end
   end
+end
 
+namespace :rust do
   namespace :link do
     # `cargo check` never reaches the linker, so the link directives the
     # archive's sidecar drives — which libraries, found through which
@@ -153,9 +162,4 @@ namespace :rust do
     desc "cargo test against a MRB_NO_BOXING mruby build, and link it on wasm32-wasip1"
     cargo_task(no_boxing: "beni:vendor:setup") { BeniRust.test_against(BeniRust::VerificationConfig::NO_BOXING) }
   end
-
-  desc "Full local compile verification: build + host, feature-off, wasm32, documentation and every verification config"
-  task verify: ["beni:build", "rust:check", "rust:test", "rust:check:nodefault", "rust:check:wasm",
-                "rust:link:wasm", "rust:check:docs", "rust:test:default", "rust:test:float32",
-                "rust:test:no_boxing"]
 end

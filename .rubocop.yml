@@ -27,24 +27,13 @@ Style/StringLiterals:
 Style/StringLiteralsInInterpolation:
   EnforcedStyle: double_quotes
 
-# `namespace :rust` in tasks/rust.rake declares the verification tasks
-# (host, feature-off, wasm32, documentation, one per verification
-# config, clippy, and verify) as one
-# desc/task pair each, with the bodies delegating to
-# tasks/support/beni_rust.rb; the block exceeds the default 25-line
-# budget through task count alone. Other .rake files are expected to
-# fit the default. Same shape as kobako's tasks/vendor.rake exemption.
-Metrics/BlockLength:
-  Exclude:
-    - "tasks/rust.rake"
-
 # ruby/rbs upstream documents `class X < Data.define(...)` as the
 # Steep-friendly form for typed Value Objects — the assignment form
 # (`X = Data.define(...)`) leaves Data's auto-generated methods inside
 # a `do ... end` block that Steep cannot see, forcing every type
 # carrying validation logic to wrap its body in `# steep:ignore`.
 # We pick Steep over Rubocop here; the only visible cost is one
-# anonymous superclass entry in `.ancestors`. Same choice as kobako.
+# anonymous superclass entry in `.ancestors`.
 # https://github.com/ruby/rbs/blob/master/docs/data_and_struct.md
 Style/DataInheritance:
   Enabled: false
