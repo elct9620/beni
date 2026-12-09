@@ -120,6 +120,10 @@ fn fixed_arity_reads_a_splatted_call_by_its_spread_count() {
 }
 
 #[test]
+#[cfg_attr(
+    mruby_gte_4_1,
+    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `==`; the fix (8dd036bd8) is on master behind MRC_USE_THREAD_LOCAL, and 4.1.0 ships without it"
+)]
 fn fixed_arity_takes_keywords_as_one_trailing_hash() {
     let mrb = open_mrb();
     let class = fresh_class(&mrb, c"BeniKeywordPass");
@@ -695,6 +699,10 @@ fn yield_spread(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
 }
 
 #[test]
+#[cfg_attr(
+    mruby_gte_4_1,
+    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `*`; the fix (8dd036bd8) is on master behind MRC_USE_THREAD_LOCAL, and 4.1.0 ships without it"
+)]
 fn yields_reach_the_passed_block_as_rubys_yield_does() {
     let mrb = open_mrb();
     let class = fresh_class(&mrb, c"BeniYields");

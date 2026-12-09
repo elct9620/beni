@@ -153,6 +153,10 @@ fn load_irep_classifies_a_corrupt_body() {
 }
 
 #[test]
+#[cfg_attr(
+    mruby_gte_4_1,
+    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `+`; the fix (8dd036bd8) is on master behind MRC_USE_THREAD_LOCAL, and 4.1.0 ships without it"
+)]
 fn load_irep_leaves_the_vm_usable_after_a_structural_failure() {
     let mrb = open_mrb();
 
