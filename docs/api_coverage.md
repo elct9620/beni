@@ -10,8 +10,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | Category | Measured | sys | typed |
 |----------|---------:|----:|------:|
 | function | 317 | 316 (100%) | 252 (79%) |
-| macro | 106 | 30 (28%) | 86 (81%) |
-| total | 423 | 346 (82%) | 338 (80%) |
+| macro | 106 | 29 (27%) | 86 (81%) |
+| total | 423 | 345 (82%) | 338 (80%) |
 
 ## mruby.h
 
@@ -342,7 +342,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 |--------|------|:---:|:-----:|------|
 | `MRB_EXC_CHECK_EXIT` | macro | ❌ | 🚫 | declined: ends the process through C's `exit` (`MRB_EXC_CHECK_EXIT`, `vendor/mruby/include/mruby/error.h`); an embedder ends its own process with the status `Exception::exit_status` reads |
 | `MRB_EXC_EXIT_P` | macro | ✅ | ✅ | `Exception::is_exit` |
-| `MRB_EXC_EXIT_STATUS` | macro | ✅ | ✅ | `Exception::exit_status` |
+| `MRB_EXC_EXIT_STATUS` | macro | ❌ | ✅ | `Exception::exit_status` |
 | `mrb_break_value_get` | macro | ✅ | ✅ | `Break::value` |
 | `mrb_break_value_set` | macro | ✅ | ❌ |  |
 | `mrb_check_error` | fn | ✅ | 🚫 | declined: answers whether an exception is pending and clears it (`mrb_check_error`, `vendor/mruby/src/error.c`); a typed operation clears the slot before it answers, so a typed caller never finds one pending, and a raw `beni::sys` caller reads the slot itself |

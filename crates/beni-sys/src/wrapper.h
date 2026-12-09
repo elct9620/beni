@@ -617,13 +617,14 @@ mrb_exc_exit_p_func(mrb_value exc)
   return MRB_EXC_EXIT_P(mrb_obj_ptr(exc)) != 0;
 }
 
-/* The status `exit` gave an Exception-tagged mrb_value. Counterpart to
- * the `MRB_EXC_EXIT_STATUS(mrb, e)` macro, which names the instance
- * variable through `MRB_SYM` and so compiles only against an archive
- * whose symbol table holds it; looking the name up instead answers the
- * same for every archive, since a name never interned is held by no
- * object. The name is hidden `status` before mruby 4.1 and `@status`
- * from it. Raises when the status held is no integer. */
+/* The status `exit` gave an Exception-tagged mrb_value, read as
+ * (`MRB_EXC_EXIT_STATUS`, `vendor/mruby/include/mruby/error.h`) reads
+ * it. The macro names the instance variable through `MRB_SYM`, which
+ * compiles only against an archive whose symbol table holds the name;
+ * a lookup answers the same on every archive, since a name never
+ * interned is held by no object. The name is the hidden `status` before
+ * mruby 4.1 and `@status` from it. Raises when the status held is no
+ * integer. */
 static inline int
 mrb_exc_exit_status_func(mrb_state *mrb, mrb_value exc)
 {
