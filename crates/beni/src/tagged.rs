@@ -303,6 +303,12 @@ impl Exception {
     /// `raise SystemExit` answers `false`. CRuby keeps no such flag, so
     /// magnus has no counterpart. A flag read on the object
     /// header: it reaches no interpreter and never raises.
+    ///
+    /// ```
+    /// # let mrb = beni::Mrb::open().unwrap();
+    /// let exc: beni::Exception = mrb.eval("begin; raise 'x'; rescue => e; e; end").unwrap();
+    /// assert!(!exc.is_exit());
+    /// ```
     #[inline]
     pub fn is_exit(self) -> bool {
         // SAFETY: `self` is Exception-tagged by the newtype contract, so
@@ -320,6 +326,22 @@ impl Exception {
     /// exception when the status held is absent or not integer-convertible
     /// (`TypeError`), or a bigint beyond the configured integer width
     /// (`RangeError`).
+    ///
+    /// An embedder ends its own process with the status of an `exit` that
+    /// escapes a load:
+    ///
+    /// ```
+    /// # use beni::convert::FromValue;
+    /// # use beni::{Error, Exception, Mrb, Value};
+    /// # fn run(mrb: &Mrb, source: &str) -> Result<(), Error> {
+    /// if let Err(Error::Exception(raised)) = mrb.eval::<Value>(source) {
+    ///     if let Some(exc) = Exception::from_value(raised).filter(|exc| exc.is_exit()) {
+    ///         std::process::exit(exc.exit_status(mrb)?);
+    ///     }
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn exit_status(self, mrb: &Mrb) -> Result<i32, Error> {
         use core::cell::Cell;
 
