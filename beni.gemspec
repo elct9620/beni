@@ -25,19 +25,12 @@ Gem::Specification.new do |spec|
   # See: https://guides.rubygems.org/mfa-requirement-opt-in/
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  # Specify which files should be added to the gem when it is released.
-  # The `git ls-files -z` loads the files in the RubyGem that have been added into git.
-  gemspec = File.basename(__FILE__)
-  spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
-    ls.readlines("\x0", chomp: true).reject do |f|
-      (f == gemspec) ||
-        f.start_with?(*%w[bin/ Gemfile .gitignore test/ .github/ .rubocop.yml
-                          crates/ Cargo.toml Cargo.lock rust-toolchain.toml
-                          tasks/ build_config/ .claude/ CLAUDE.md SPEC.md
-                          Steepfile rbs_collection Rakefile .api_coverage.yml
-                          docs/api_coverage.md scripts/ sig/patches/
-                          release-please-config.json .release-please-manifest.json])
-    end
+  # The gem ships its library, its signatures, and the documents a user
+  # reads; naming them keeps a file added anywhere else out of the
+  # package. `sig/patches/` types this repo's own Steep run, not the gem.
+  spec.files = IO.popen(%w[git ls-files -z lib sig README.md LICENSE CHANGELOG.md],
+                        chdir: __dir__, err: IO::NULL) do |ls|
+    ls.readlines("\x0", chomp: true).reject { |f| f.start_with?("sig/patches/") }
   end
   spec.bindir = "exe"
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
