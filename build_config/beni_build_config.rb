@@ -38,10 +38,11 @@ unless defined?(BeniBuildConfig)
     # Core-gem baseline shared by every config: mruby-compiler (the
     # wrapper's `mrb_load_nstring` needs it) plus the portable core
     # extension gems, including the ones whose objects carry their own
-    # type tag, so the typed suite holds a value of each such tag. No
-    # I/O / network / process gems — those do not
-    # exist on wasm32-wasip1, and keeping every target's gem set
-    # identical keeps the verified surface identical.
+    # type tag, so the typed suite holds a value of each such tag, and
+    # mruby-exit, whose `exit` raises the `SystemExit` the exit-status
+    # reads examine. No I/O / network gems — those do not exist on
+    # wasm32-wasip1, and keeping every target's gem set identical keeps
+    # the verified surface identical.
     MRBGEM_BASELINE = %w[
       mruby-compiler
       mruby-array-ext
@@ -55,6 +56,7 @@ unless defined?(BeniBuildConfig)
       mruby-sprintf
       mruby-symbol-ext
       mruby-error
+      mruby-exit
       mruby-metaprog
       mruby-fiber
       mruby-struct
