@@ -32,15 +32,10 @@ Gem::Specification.new do |spec|
                         chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true).reject { |f| f.start_with?("sig/patches/") }
   end
-  spec.bindir = "exe"
-  spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
   # Beni's public surface is a Rake task library (Beni::Tasks) and a
   # builder that drives mruby's own rake, so rake is a real runtime
   # dependency, not just a development tool.
   spec.add_dependency "rake", "~> 13.0"
-
-  # For more information and examples about making a new gem, check out our
-  # guide at: https://guides.rubygems.org/make-your-own-gem/
 end
