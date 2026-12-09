@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.30.0](https://github.com/elct9620/beni/compare/v0.29.0...v0.30.0) (2026-12-09)
+
+
+### Features
+
+* **beni:** read whether exit raised an exception and its status ([f389848](https://github.com/elct9620/beni/commit/f38984838cd47285dfc6bace02db535e2a2fdf50))
+
+
+### Bug Fixes
+
+* **beni-sys:** read an exit status against any archive's symbol table ([250d668](https://github.com/elct9620/beni/commit/250d6685165f6021679426ca9a82c446cd1f9e1a))
+* **beni-sys:** refuse a native build against another target's archive ([f1ab1b1](https://github.com/elct9620/beni/commit/f1ab1b1168230e725c9082cb0f42bc147f310fb2))
+
 ## [0.29.0](https://github.com/elct9620/beni/compare/v0.28.0...v0.29.0) (2026-12-06)
 
 
