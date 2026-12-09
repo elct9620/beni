@@ -52,8 +52,10 @@ jobs:
         with:
           components: rustfmt
           cache: "true"
+      # The build scripts' `include!`d files sit outside every crate's
+      # module tree, so they are named for rustfmt to reach them.
       - name: cargo fmt --check
-        run: cargo fmt --all -- --check
+        run: cargo fmt --all -- --check crates/*/build/*.rs
       # Without DOCS_RS there is no shape to fall back to, so the build
       # must fail naming what it looked for.
       - name: Build without an archive fails
