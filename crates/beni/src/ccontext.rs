@@ -101,6 +101,20 @@ impl<'mrb> Ccontext<'mrb> {
     /// exception cleared from the handle. Only the exception answers a
     /// backtrace — a program that never compiled never ran. A result `T`
     /// rejects comes back as that conversion's `Err`.
+    ///
+    /// A script file loads through `std::fs`, with the filename naming
+    /// it in backtraces:
+    ///
+    /// ```
+    /// # use beni::{Ccontext, Mrb, Value};
+    /// # fn run(mrb: &Mrb) -> Result<(), Box<dyn std::error::Error>> {
+    /// let source = std::fs::read("app.rb")?;
+    /// let mut cxt = Ccontext::new(mrb).expect("allocating the compile context");
+    /// cxt.filename(c"app.rb");
+    /// cxt.load_nstring::<Value>(&source)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn load_nstring<T: crate::TryConvert>(&self, source: &[u8]) -> Result<T, Error> {
         let parser = self.parse(source)?;
         let raw = self.raw;
