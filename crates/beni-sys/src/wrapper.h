@@ -618,11 +618,21 @@ mrb_exc_exit_p_func(mrb_value exc)
 }
 
 /* The status `exit` gave an Exception-tagged mrb_value. Counterpart to
- * the `MRB_EXC_EXIT_STATUS(mrb, e)` macro, whose instance-variable name
- * each release's header spells; raises when the status held is no
- * integer. */
+ * the `MRB_EXC_EXIT_STATUS(mrb, e)` macro, which names the instance
+ * variable through `MRB_SYM` and so compiles only against an archive
+ * whose symbol table holds it; looking the name up instead answers the
+ * same for every archive, since a name never interned is held by no
+ * object. The name is hidden `status` before mruby 4.1 and `@status`
+ * from it. Raises when the status held is no integer. */
 static inline int
 mrb_exc_exit_status_func(mrb_state *mrb, mrb_value exc)
 {
-  return MRB_EXC_EXIT_STATUS(mrb, mrb_obj_ptr(exc));
+#if MRUBY_RELEASE_NO >= 40100
+  static const char name[] = "@status";
+#else
+  static const char name[] = "status";
+#endif
+  mrb_sym id = mrb_intern_check(mrb, name, sizeof(name) - 1);
+  mrb_value status = id ? mrb_obj_iv_get(mrb, mrb_obj_ptr(exc), id) : mrb_nil_value();
+  return (int)mrb_as_int(mrb, status);
 }
