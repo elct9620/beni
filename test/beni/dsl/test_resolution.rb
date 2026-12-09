@@ -12,7 +12,7 @@ module Beni
       include Configuring
 
       def test_zero_declarations_resolve_to_the_host_target_and_mruby_built_in_pair
-        configuration = configure {} # rubocop:disable Lint/EmptyBlock
+        configuration = configure
         pair = Vendor::BUILT_IN_PAIRS.fetch("mruby")
         mruby = configuration.toolchains.fetch(0)
 

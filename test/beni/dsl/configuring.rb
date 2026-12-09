@@ -7,9 +7,9 @@ module Beni
     module Configuring
       private
 
-      def configure(&)
+      def configure(&block)
         context = Context.new
-        context.instance_exec(&)
+        context.instance_exec(&block) if block
         context.configuration
       end
     end

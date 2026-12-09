@@ -48,7 +48,7 @@ module Beni
 
       def test_a_definition_missing_every_field_fails
         error = assert_raises(Error) do
-          configure { toolchain("wasi-sdk") {} } # rubocop:disable Lint/EmptyBlock
+          configure { toolchain("wasi-sdk") { nil } }
         end
 
         assert_match(/version/, error.message)

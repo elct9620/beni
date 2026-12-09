@@ -39,19 +39,19 @@ module Beni
       def test_vendor_dir_declaration_overrides_env_overrides_default
         with_env("BENI_VENDOR_DIR" => "/env/vendor") do
           declared = configure { vendor_dir "declared" }
-          from_env = configure {} # rubocop:disable Lint/EmptyBlock
+          from_env = configure
 
           assert_equal File.expand_path("declared"), declared.vendor_dir
           assert_equal "/env/vendor", from_env.vendor_dir
         end
 
-        default = configure {} # rubocop:disable Lint/EmptyBlock
+        default = configure
 
         assert_equal File.expand_path("vendor"), default.vendor_dir
       end
 
       def test_build_config_defaults_to_nil_and_resolves_declared_relative_paths
-        default = configure {} # rubocop:disable Lint/EmptyBlock
+        default = configure
         declared = configure { build_config "build_config/mruby.rb" }
 
         assert_nil default.build_config
