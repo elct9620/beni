@@ -73,6 +73,8 @@ typed:
   MRB_ARGS_ANY: a typed registration's `-1` or `-2` arity, derived by `Module::define_method`
   MRB_ARGS_NONE: a typed method's `0` arity, derived by `Module::define_method` (the no-argument aspec a zero-arity definition declares)
   MRB_ARGS_REQ: a typed method's positional arity, derived by `Module::define_method`
+  MRB_EXC_EXIT_P: Exception::is_exit
+  MRB_EXC_EXIT_STATUS: Exception::exit_status
   MRB_SET_INSTANCE_TT: RClass::set_instance_data_tt
   MRB_UNDEF_ALLOCATOR: Class::undef_default_alloc_func
   RARRAY_LEN: RArray::len
@@ -556,6 +558,7 @@ declined:
   MRB_ARGS_ARG: "an aspec no typed registration declares: magnus's arities name no optional count, so `scan_args` reads optionals under arity `-1` or `-2`"
   MRB_ARGS_BLOCK: "an aspec flag no typed registration declares: magnus's arities name no block, which `Mrb::block_proc` or `scan_args` reads"
   MRB_ARGS_OPT: "the optional half of `MRB_ARGS_ARG` — see it"
+  MRB_EXC_CHECK_EXIT: "ends the process through C's `exit` (`MRB_EXC_CHECK_EXIT`, `vendor/mruby/include/mruby/error.h`); an embedder ends its own process with the status `Exception::exit_status` reads"
   mrb_debug_info_alloc: "the compiler's line-table writer (`mrb_debug_info_alloc`, `vendor/mruby/mrbgems/mruby-compiler/core/codegen.c`); an embedder only reads the table"
   mrb_debug_info_append_file: "the compiler's line-table writer — see `mrb_debug_info_alloc`"
   mrb_debug_info_free: "releases an irep's line table, which the irep's own release does (`mrb_irep_free`, `vendor/mruby/src/state.c`); an embedder only reads the table"

@@ -38,6 +38,7 @@ module BeniCoverage
     # denominator.
     MACRO_ALLOW = [
       /\AMRB_ARGS_/,
+      /\AMRB_EXC_/,
       /\ARSTRING_/,
       /\ARARRAY_/,
       /\ADATA_/,

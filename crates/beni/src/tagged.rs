@@ -295,3 +295,43 @@ impl Float {
         })
     }
 }
+
+impl Exception {
+    /// `MRB_EXC_EXIT_P(self)` — whether `exit` raised this exception, the
+    /// flag mruby-exit's `exit` sets and no other raise does
+    /// (`f_exit`, `vendor/mruby/mrbgems/mruby-exit/src/mruby_exit.c`), so a
+    /// `raise SystemExit` answers `false`. CRuby keeps no such flag, so
+    /// magnus has no counterpart. A flag read on the object
+    /// header: it reaches no interpreter and never raises.
+    #[inline]
+    pub fn is_exit(self) -> bool {
+        // SAFETY: `self` is Exception-tagged by the newtype contract, so
+        // it points at an object header the flag is read from.
+        unsafe { sys::mrb_exc_exit_p_func(self.0.as_raw()) }
+    }
+
+    /// `MRB_EXC_EXIT_STATUS(mrb, self)` — the status `exit` gave this
+    /// exception, as the running release's macro reads it: `exit(3)` gives
+    /// 3, `exit(true)` 0, `exit(false)` 1. magnus leaves this to a
+    /// `status` call, but mruby 4.0 defines no `SystemExit#status` and
+    /// keeps the status under the hidden name `status`
+    /// (`f_exit`, `vendor/mruby/mrbgems/mruby-exit/src/mruby_exit.c`), which no
+    /// instance-variable read reaches. Surfaces an `Err` carrying mruby's
+    /// exception when the status held is absent or not integer-convertible
+    /// (`TypeError`), or a bigint beyond the configured integer width
+    /// (`RangeError`).
+    pub fn exit_status(self, mrb: &Mrb) -> Result<i32, Error> {
+        use core::cell::Cell;
+
+        // The status lives on this frame so the protected closure only
+        // borrows it; a raise leaves it owned here.
+        let status: Cell<core::ffi::c_int> = Cell::new(0);
+        mrb.protect_unit(|mrb| {
+            // SAFETY: `self` is Exception-tagged by the newtype contract and
+            // `mrb` is alive inside the protect frame; a status the macro
+            // cannot read as an integer raises, caught by `protect`.
+            status.set(unsafe { sys::mrb_exc_exit_status_func(mrb.as_ptr(), self.0.as_raw()) });
+        })?;
+        Ok(status.get())
+    }
+}

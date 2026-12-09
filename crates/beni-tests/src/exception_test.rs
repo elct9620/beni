@@ -194,3 +194,104 @@ fn a_panic_whose_runtime_error_is_removed_raises_what_mruby_raises() {
 
     assert_eq!(rescued(&mrb, "panics"), "Exception: exception corrupted");
 }
+
+/// Whether mruby-exit defined `exit` and `SystemExit`, which mruby's
+/// upstream default config leaves out.
+fn exits(mrb: &Mrb) -> bool {
+    mrb.eval::<bool>("Object.const_defined?(:SystemExit)")
+        .unwrap()
+}
+
+/// The `SystemExit` that `raise` raises, rescued.
+fn system_exit(mrb: &Mrb, raise: &str) -> beni::Exception {
+    mrb.eval(&format!("begin; {raise}; rescue SystemExit => e; e; end"))
+        .unwrap_or_else(|err| panic!("`{raise}` raises a SystemExit, got {err}"))
+}
+
+#[test]
+fn an_exception_exit_did_not_raise_holds_no_exit_status() {
+    let mrb = open_mrb();
+    let exc: beni::Exception = mrb.eval("begin; raise 'x'; rescue => e; e; end").unwrap();
+
+    assert!(!exc.is_exit(), "only `exit` sets the exit flag");
+    let err = exc.exit_status(&mrb).expect_err("no status to read");
+    assert!(err.is_kind_of(&mrb, mrb.exception_type_error().unwrap()));
+}
+
+#[test]
+fn an_exit_escaping_a_load_answers_its_status() {
+    let mrb = open_mrb();
+    if !exits(&mrb) {
+        return;
+    }
+    let Err(Error::Exception(raised)) = mrb.eval::<beni::Value>("exit 3") else {
+        panic!("`exit` must escape the load as an exception");
+    };
+    let exc = <beni::Exception as beni::convert::FromValue>::from_value(raised)
+        .expect("`exit` raises an exception object");
+
+    assert!(exc.is_exit());
+    assert_eq!(exc.exit_status(&mrb).unwrap(), 3);
+}
+
+#[test]
+fn exit_status_reads_true_and_false_as_success_and_failure() {
+    let mrb = open_mrb();
+    if !exits(&mrb) {
+        return;
+    }
+    assert_eq!(system_exit(&mrb, "exit true").exit_status(&mrb).unwrap(), 0);
+    assert_eq!(
+        system_exit(&mrb, "exit false").exit_status(&mrb).unwrap(),
+        1
+    );
+    assert_eq!(system_exit(&mrb, "exit").exit_status(&mrb).unwrap(), 0);
+}
+
+#[test]
+fn a_raised_system_exit_carries_no_exit_status() {
+    let mrb = open_mrb();
+    if !exits(&mrb) {
+        return;
+    }
+    let exc = system_exit(&mrb, "raise SystemExit");
+
+    assert!(!exc.is_exit(), "only `exit` sets the exit flag");
+    let err = exc.exit_status(&mrb).expect_err("no status to read");
+    assert!(err.is_kind_of(&mrb, mrb.exception_type_error().unwrap()));
+}
+
+#[cfg(mruby_gte_4_1)]
+#[test]
+fn a_rebound_status_that_is_no_integer_answers_err() {
+    let mrb = open_mrb();
+    if !exits(&mrb) {
+        return;
+    }
+    let exc: beni::Exception = mrb
+        .eval(
+            "begin; exit 3; rescue SystemExit => e; e.instance_variable_set(:@status, 'x'); e; end",
+        )
+        .unwrap();
+
+    assert!(exc.is_exit());
+    let err = exc.exit_status(&mrb).expect_err("a String is no status");
+    assert!(err.is_kind_of(&mrb, mrb.exception_type_error().unwrap()));
+}
+
+#[cfg(all(mruby_gte_4_1, mrb_bigint))]
+#[test]
+fn a_rebound_status_past_the_integer_width_answers_err() {
+    let mrb = open_mrb();
+    if !exits(&mrb) {
+        return;
+    }
+    let exc: beni::Exception = mrb
+        .eval("begin; exit 3; rescue SystemExit => e; e.instance_variable_set(:@status, 2**200); e; end")
+        .unwrap();
+
+    let err = exc
+        .exit_status(&mrb)
+        .expect_err("a bigint past mrb_int is no status");
+    assert!(err.is_kind_of(&mrb, mrb.exception_range_error().unwrap()));
+}

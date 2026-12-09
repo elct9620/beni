@@ -607,3 +607,22 @@ mrb_range_excl_p_func(mrb_value range)
 {
   return RANGE_EXCL(mrb_range_raw_ptr(range));
 }
+
+/* Whether `exit` raised an Exception-tagged mrb_value. Counterpart to
+ * the `MRB_EXC_EXIT_P(e)` macro from <mruby/error.h>, a flag read on
+ * the object header bindgen cannot expand. */
+static inline mrb_bool
+mrb_exc_exit_p_func(mrb_value exc)
+{
+  return MRB_EXC_EXIT_P(mrb_obj_ptr(exc)) != 0;
+}
+
+/* The status `exit` gave an Exception-tagged mrb_value. Counterpart to
+ * the `MRB_EXC_EXIT_STATUS(mrb, e)` macro, whose instance-variable name
+ * each release's header spells; raises when the status held is no
+ * integer. */
+static inline int
+mrb_exc_exit_status_func(mrb_state *mrb, mrb_value exc)
+{
+  return MRB_EXC_EXIT_STATUS(mrb, mrb_obj_ptr(exc));
+}

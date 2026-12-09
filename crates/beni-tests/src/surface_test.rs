@@ -156,6 +156,8 @@ fn full_api_surface_is_reachable_from_outside() {
     }
     let _ = InlineType::<i32>::new;
     let _ = ExceptionClass::new_str;
+    let _ = Exception::is_exit;
+    let _ = Exception::exit_status;
     let _ = <RClass as Module>::define_class::<&core::ffi::CStr>;
     let _ = <RClass as Module>::define_module::<&core::ffi::CStr>;
     let _ = <RClass as Module>::define_error::<&core::ffi::CStr>;
