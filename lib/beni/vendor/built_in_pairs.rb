@@ -30,12 +30,12 @@ module Beni
       }
     }.freeze
 
-    # The built-in pairs of the mruby source parts, keyed by the exact
-    # mruby version whose source each completes: the commit that release's
-    # submodule records. A later release of one series may record another.
+    # The built-in pairs of the mruby source parts, keyed by the release
+    # series whose source each completes: the commit its releases'
+    # submodule records.
     MRUBY_SOURCE_PAIRS = {
       "prism" => {
-        "4.1.0" => {
+        "4.1" => {
           version: "c0e37816e97e23e92524a4070e1b99a4025bc63f",
           sha256: "1d90fcd65f78c361d8fb1f9a835611e3f48c1816471feed6764204f037f73383"
         }

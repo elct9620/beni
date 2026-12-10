@@ -6,14 +6,14 @@ require_relative "configuring"
 
 module Beni
   module DSL
-    # prism completes the mruby source: the mruby version's built-in pair
+    # prism completes the mruby source: the release series' built-in pair
     # or a top-level definition selects it, and no reference reaches it.
     class TestPrismSelection < Minitest::Test
       include Configuring
 
       def test_a_version_with_a_built_in_prism_pair_selects_prism_with_it
-        configuration = configure { version "4.1.0" }
-        pair = Vendor.source_part_pair("prism", "4.1.0")
+        configuration = configure { version "4.1.1" }
+        pair = Vendor.source_part_pair("prism", "4.1.1")
 
         assert_equal %w[mruby prism], configuration.toolchains.map(&:name)
         assert_equal [pair.fetch(:version), pair.fetch(:sha256)], pair_of(configuration)
@@ -40,7 +40,7 @@ module Beni
 
       def test_a_prism_definition_replaces_the_built_in_pair
         configuration = configure do
-          version "4.1.0"
+          version "4.1.1"
           toolchain "prism" do
             version "abc123"
             sha256 "cafe"

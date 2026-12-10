@@ -26,7 +26,7 @@ module Beni
 
     # Toolchains completing the mruby source rather than serving a target.
     # No reference selects one: a top-level definition does, or a built-in
-    # pair the selected mruby version has.
+    # pair the selected mruby version's release series has.
     MRUBY_SOURCE_PARTS = %w[prism].freeze
 
     # Known toolchain names mapped to their factory methods — the name
@@ -109,10 +109,16 @@ module Beni
       BUILT_IN_PAIRS.fetch(name).fetch(:version)
     end
 
-    # The built-in pair completing +mruby_version+'s source as +name+, or
-    # +nil+ when that version has none.
+    # The built-in pair completing +mruby_version+'s source as +name+:
+    # the one its release series vendors, or +nil+ when the series has none.
     def source_part_pair(name, mruby_version)
-      MRUBY_SOURCE_PAIRS[name]&.fetch(mruby_version, nil)
+      MRUBY_SOURCE_PAIRS[name]&.fetch(release_series(mruby_version), nil)
+    end
+
+    # The release series +mruby_version+ belongs to: its major and minor
+    # number, such as "4.1" for "4.1.1" or "4.1.0-rc2".
+    def release_series(mruby_version)
+      mruby_version.split(".").first(2).join(".")
     end
 
     # Where +name+ unpacks, relative to the vendor tree.

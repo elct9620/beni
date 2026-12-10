@@ -14,7 +14,7 @@ module BeniCoverage
     # checksum. The floor is SPEC's supported mruby floor.
     SUPPORTED = {
       "4.0.0" => "e2ea271dbed14e9f2b33df773ae447b747dbc242ce2675022c0a57efea85a7b4",
-      "4.1.0" => "4785adffb6d77ef14d3a4ae443e91304e751c1d4bb02d84ee5ff134635fac6e2"
+      "4.1.1" => "05e20d99966fc91852accbd1fd285152ca33cc64d5f3274e608cff96c329c377"
     }.freeze
 
     attr_reader :staged

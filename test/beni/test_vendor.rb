@@ -24,10 +24,10 @@ module Beni
       assert_equal Vendor::MRUBY_SOURCE_PARTS.sort, Vendor::MRUBY_SOURCE_PAIRS.keys.sort
     end
 
-    def test_mruby_4_1_0_has_the_prism_pair_its_compiler_needs
-      pair = Vendor.source_part_pair("prism", "4.1.0")
+    def test_every_release_of_the_4_1_series_has_the_prism_pair_its_compiler_needs
+      pairs = %w[4.1.0-rc2 4.1.0 4.1.1].map { |version| Vendor.source_part_pair("prism", version) }
 
-      assert_equal "c0e37816e97e23e92524a4070e1b99a4025bc63f", pair.fetch(:version)
+      assert_equal ["c0e37816e97e23e92524a4070e1b99a4025bc63f"], pairs.map { |pair| pair.fetch(:version) }.uniq
     end
 
     def test_a_version_vendoring_no_source_part_has_no_pair
