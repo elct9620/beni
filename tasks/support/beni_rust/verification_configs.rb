@@ -73,8 +73,24 @@ module BeniRust
   def self.cargo(config, build, subcommand, *)
     target = config.builds.fetch(build)
     require_wasm_target!(target) if target
-    run!(cargo_env(config, build), "cargo", subcommand, *(["--target", target] if target),
+    env = cargo_env(config, build)
+    env = env.merge(test_env) if subcommand == "test"
+    run!(env, "cargo", subcommand, *(["--target", target] if target),
          *config.target_dir_args, *, chdir: ROOT)
+  end
+
+  # mruby 4.1's compiler keeps the state of a parse in process-wide
+  # variables, thread-local only under an MRC_USE_THREAD_LOCAL no 4.1
+  # release offers, so test threads compiling on interpreters of their
+  # own corrupt each other. A series listed here runs its tests on one
+  # thread.
+  SERIAL_TEST_SERIES = %w[4.1].freeze
+
+  # The env a cargo test run takes against the mruby release staged in
+  # +source_dir+.
+  def self.test_env(source_dir = MRUBY_SOURCE_DIR)
+    release = File.read(File.join(source_dir, Beni::Vendor::Tarball::VERSION_MARKER)).strip
+    SERIAL_TEST_SERIES.include?(Beni::Vendor.release_series(release)) ? { "RUST_TEST_THREADS" => "1" } : {}
   end
 
   # Archive discovery env for one build, named explicitly because
