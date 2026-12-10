@@ -134,7 +134,7 @@ The tasks keep these contracts.
 |---|---|
 | Version convergence | The vendor tree converges on each toolchain's selected version: `beni:vendor:setup` replaces a staged toolchain at any other version, and `beni:build` rebuilds the archives; a stale toolchain never survives a version change. |
 | Toolchain unpack | `beni:vendor:setup` unpacks from the tarball cache, downloading only the selected versions' tarballs it lacks; every unpacked tarball, cached or fresh, must match its toolchain's selected checksum. |
-| Toolchain selection | The selected set is every target declaration's toolchain references plus the transitive dependencies beni resolves automatically (referencing `wasi-sdk` implies `mruby`); `mruby` is always selected. `prism` is selected when the selected mruby version has a built-in prism pair, or by a `prism` definition; any other toolchain definition selects nothing by itself, and one for a toolchain nothing references is inert. |
+| Toolchain selection | The selected set is every target declaration's toolchain references plus the transitive dependencies beni resolves automatically (referencing `wasi-sdk` implies `mruby`); `mruby` is always selected. `prism` is selected when the selected mruby version's release series has a built-in prism pair, or by a `prism` definition; any other toolchain definition selects nothing by itself, and one for a toolchain nothing references is inert. |
 | Build & verify | `beni:build` builds every target the build config defines, then verifies each declared target produced its compile-flags sidecar and the archive that sidecar names; a target no `target` declaration names is not verified. The config owns the target definitions; beni never reads it. |
 | Staged path | Toolchains unpack at their own names under the vendor tree (the mruby source at `mruby/`), `prism` excepted, which unpacks as the prism tree; each target's archive and compile-flags sidecar stage at `mruby/build/<name>/lib/` — the staged path. |
 | Archive auto-discovery | The crates auto-discover only the `host` build's archive, serving host cargo targets; any other is reachable only via `MRUBY_LIB_DIR`. |
@@ -142,7 +142,7 @@ The tasks keep these contracts.
 
 #### Version Selection
 
-`version` selects mruby; a toolchain definition never names `mruby`. Every other toolchain's selected version and checksum default to its built-in pair, and a toolchain definition replaces both. `prism`'s built-in pair is the one vendored for the selected mruby version; for a version with none, only a definition selects `prism`. A toolchain released as one tarball per build platform downloads the build platform's tarball.
+`version` selects mruby; a toolchain definition never names `mruby`. Every other toolchain's selected version and checksum default to its built-in pair, and a toolchain definition replaces both. `prism`'s built-in pair is the one vendored for the selected mruby version's release series; for a series with none, only a definition selects `prism`. A toolchain released as one tarball per build platform downloads the build platform's tarball.
 
 | Source | Selected checksum |
 |---|---|
@@ -167,12 +167,12 @@ The wasi toolchain file carries the wasm32 WASI cross-compile settings. A staged
 
 #### Prism Source
 
-mruby releases whose compiler gem parses with Prism carry it as a git submodule, which a release's source tarball leaves out. The selected mruby version's built-in prism pair or a `prism` definition supplies it, so a build config including that compiler gem builds from the tarball alone.
+mruby releases whose compiler gem parses with Prism carry it as a git submodule, which a release's source tarball leaves out. The built-in prism pair of the selected version's release series or a `prism` definition supplies it, so a build config including that compiler gem builds from the tarball alone.
 
 | Aspect | Contract |
 |---|---|
-| Selected | when the selected mruby version has a built-in prism pair, or by a top-level `prism` definition; never by a toolchain reference |
-| Built-in pair | keyed by an exact mruby version: the commit that release's submodule records; none for a release whose compiler gem does not parse with Prism, nor for a release the installed beni vendors no pair for |
+| Selected | when the selected mruby version's release series has a built-in prism pair, or by a top-level `prism` definition; never by a toolchain reference |
+| Built-in pair | keyed by a release series: the commit its releases' submodule records; none for a series whose compiler gem does not parse with Prism, nor for a series the installed beni vendors no pair for. A release whose submodule records a commit other than its series' pair builds only with a `prism` definition |
 | `version` | a `ruby/prism` commit; beni stages a definition's as given, without comparing it to the commit the mruby release's submodule records |
 | Source | that commit's `ruby/prism` source tarball, verified against the selected checksum |
 | Staged | as the prism tree; a re-extracted mruby source never lacks it while `prism` is selected |
@@ -242,6 +242,7 @@ An archive states its own version in the header tree staged beside it. No upper 
 | headers state no version | fails the same way |
 | a release the crates have not reconciled with | not refused; its changes surface as compile failures |
 | a release candidate | builds as the release it declares |
+| an earlier patch release of a supported release series | builds as its series; beni verifies each supported series against its newest patch release only |
 
 Such a compile failure is a symbol the wrapper calls that the archive does not declare, or a layout the crates pin.
 
@@ -274,7 +275,7 @@ The build fails for bindings that declare no integer width, and for bindings of 
 
 #### Release Metadata
 
-The crate publishes the mruby release the bindings declare, its major and minor number, to its direct dependents as the release metadata. It is read from the bindings the build uses, as the widths are; the documentation bindings declare the release they were generated from.
+The crate publishes the release series the bindings declare to its direct dependents as the release metadata. It is read from the bindings the build uses, as the widths are; the documentation bindings declare the release they were generated from.
 
 #### Debug-hook Metadata
 
@@ -2662,7 +2663,7 @@ as `>= 4.1` or `< 4.1`.
 | target declaration | a `target <name>` entry in the Rakefile block — names one build target to verify; its own block holds the target's toolchain references |
 | toolchain reference | a block-less `toolchain <name>` inside a target declaration's block — requests the named toolchain for vendoring |
 | toolchain definition | a top-level `toolchain <name>` block carrying `version` and `sha256` — replaces the named toolchain's built-in pair; a `prism` one also selects `prism` |
-| built-in pair | the version and checksum pair the installed beni release vendors for a toolchain, for `prism` one per mruby version; a toolchain released as one tarball per build platform vendors one checksum per tarball, the pair carrying the build platform's |
+| built-in pair | the version and checksum pair the installed beni release vendors for a toolchain, for `prism` one per release series; a toolchain released as one tarball per build platform vendors one checksum per tarball, the pair carrying the build platform's |
 | build platform | the CPU architecture and operating system the Rake tasks run on; it selects which of a toolchain's per-platform tarballs is downloaded |
 | vendor tree | the directory tree the `vendor_dir` setting names |
 | tarball cache | downloaded toolchain tarballs, kept inside the vendor tree |
@@ -2683,9 +2684,10 @@ as `>= 4.1` or `< 4.1`.
 | bigint metadata | `links` key `defines_mrb_bigint`, read as `DEP_MRUBY_DEFINES_MRB_BIGINT` — `true` for a bigint archive |
 | debug hooks | the per-instruction callbacks an archive built with `MRB_USE_DEBUG_HOOK` carries |
 | code fetch hook | the debug hook mruby calls before each instruction it runs |
-| release metadata | the `links` metadata key `release` the `beni-sys` build publishes, reaching a direct dependent's build as `DEP_MRUBY_RELEASE` — the major and minor release the bindings declare, written `major.minor`, such as `4.0` |
+| release metadata | the `links` metadata key `release` the `beni-sys` build publishes, reaching a direct dependent's build as `DEP_MRUBY_RELEASE` — the release series the bindings declare |
 | layout check | the compile-time comparison of each type the bindings declare — its size, alignment, and field offsets as Rust lays it out — against the layout binding generation read from the headers for the same target |
-| supported mruby floor | mruby 4.0 — the oldest final release the crates build against |
+| release series | the major and minor number of an mruby release, written `major.minor`, such as `4.1`; the crates hold every patch release of one series to one contract, and "mruby 4.1" in this specification names that series |
+| supported mruby floor | mruby 4.0 — the oldest release series the crates build against |
 | documentation host | the service that renders a published crate's documentation from the registry, without network access or a place to stage an archive; it announces itself to a build script through the `DOCS_RS` environment variable and builds on one platform, `x86_64-unknown-linux-gnu` |
 | documentation build | a build the documentation host runs, told by that variable alone: nothing else marks a build as one, and nothing else unmarks it. It renders documentation and never links, so declarations are the whole of what it needs from `beni-sys` |
 | documentation bindings | `bindings_docs.rs`, the bindings a documentation build reads in place of a discovered archive's. Generated from an mruby built with the upstream default configuration, and carrying what the generating host decides alongside it — type widths, the form of `va_list`, the constants its headers define. Never hand-written and never tracked by the repository: the published package carries the copy a release generated, and every other copy is generated where it is read |
