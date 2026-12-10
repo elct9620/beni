@@ -115,8 +115,16 @@ module BeniRust
     converge_build_dir(config.build_dir)
     env = { "MRUBY_BUILD_DIR" => config.build_dir, "MRUBY_CONFIG" => config.config_file,
             "WASI_SDK_PATH" => wasi_sdk_root }
-    run!(env, RbConfig.ruby, "-S", "rake", "default", *config.flags_mak_paths, chdir: MRUBY_SOURCE_DIR)
+    run!(env, RbConfig.ruby, "-S", "rake", *parallel_args, "default", *config.flags_mak_paths,
+         chdir: MRUBY_SOURCE_DIR)
     config
+  end
+
+  # mruby's rake compiles in parallel under -m. MSVC is left serial:
+  # mruby's visualcpp toolchain compiles with /Zi, and parallel cl.exe
+  # processes contend for one .pdb file.
+  def self.parallel_args(platform = RUBY_PLATFORM)
+    Beni::Vendor.build_platform(platform).end_with?("-windows") ? [] : ["-m"]
   end
 
   # Stop when +config+ has a build not staged yet, naming the task that

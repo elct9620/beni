@@ -22,6 +22,15 @@ class TestRustVerificationConfigs < Minitest::Test
     assert_equal "beni:build", BeniRust::VerificationConfig::MRUBY.staging_task
   end
 
+  def test_the_scratch_configs_build_in_parallel_off_windows
+    assert_equal ["-m"], BeniRust.parallel_args("x86_64-linux")
+    assert_equal ["-m"], BeniRust.parallel_args("arm64-darwin24")
+  end
+
+  def test_the_scratch_configs_build_serially_on_windows
+    assert_empty BeniRust.parallel_args("x64-mswin64_140")
+  end
+
   private
 
   def with_repo_tasks
