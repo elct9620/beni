@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.1](https://github.com/elct9620/beni/compare/v0.30.0...v0.30.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **vendor:** stage prism for every release of a series it vendors ([7313244](https://github.com/elct9620/beni/commit/73132442e40f9dd78a4421d25fa9ef097ca27d1e))
+
 ## [0.30.0](https://github.com/elct9620/beni/compare/v0.29.0...v0.30.0) (2026-12-09)
 
 
