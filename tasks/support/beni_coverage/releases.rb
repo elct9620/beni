@@ -19,6 +19,13 @@ module BeniCoverage
 
     attr_reader :staged
 
+    # The supported release of +series+ ("4.1"), the one CI verifies it
+    # against: SUPPORTED holds one release per series.
+    def self.of_series(series)
+      SUPPORTED.keys.find { |release| Beni::Vendor.release_series(release) == series } or
+        raise KeyError, "no supported mruby release in series #{series}"
+    end
+
     # +staged_names+ is the staged release's scanned inventory; every
     # other supported release's is scanned from its own download.
     def self.scan(staged:, staged_names:)

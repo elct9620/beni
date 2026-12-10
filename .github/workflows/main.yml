@@ -66,8 +66,8 @@ jobs:
           fi
 
   # Integration job: rust:verify, the full dogfooding chain, per build
-  # platform and supported mruby release. Tarballs are not cached: a real
-  # download is what exercises each platform's detection.
+  # platform and supported mruby release series. Tarballs are not cached:
+  # a real download is what exercises each platform's detection.
   verify:
     runs-on: ${{ matrix.os }}
     name: Verify (${{ matrix.os }}, mruby ${{ matrix.mruby }})
@@ -79,14 +79,12 @@ jobs:
           - ubuntu-24.04-arm
           - macos-latest
         mruby:
-          - 4.0.0
-          - 4.1.0
+          - "4.0"
+          - "4.1"
         include:
           - os: ubuntu-latest
-            mruby: 4.0.0
+            mruby: "4.0"
             static_checks: true
-    env:
-      BENI_MRUBY_VERSION: ${{ matrix.mruby }}
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -97,6 +95,9 @@ jobs:
         with:
           ruby-version: '3.4'
           bundler-cache: true
+      # A series runs against the release the supported list holds for it.
+      - name: Select the mruby release
+        run: echo "BENI_MRUBY_VERSION=$(ruby -Ilib -r./tasks/support/beni_coverage/releases -e 'puts BeniCoverage::Releases.of_series(ARGV[0])' '${{ matrix.mruby }}')" >> "$GITHUB_ENV"
       - name: Set up Rust
         uses: ./.github/actions/rust
         with:
@@ -133,14 +134,14 @@ jobs:
   # scenarios run there.
   scenario:
     runs-on: ${{ matrix.cell.os }}
-    name: Scenario ${{ matrix.cell.scenario }} (${{ matrix.cell.os }}, mruby ${{ matrix.mruby.version }})
+    name: Scenario ${{ matrix.cell.scenario }} (${{ matrix.cell.os }}, mruby ${{ matrix.mruby.series }})
     strategy:
       fail-fast: false
       matrix:
         mruby:
-          - version: 4.0.0
+          - series: "4.0"
             default: true
-          - version: 4.1.0
+          - series: "4.1"
         cell:
           # Zero configuration: mruby's toolchain detection is the
           # platform-sensitive part.
@@ -194,7 +195,7 @@ jobs:
         with:
           targets: ${{ matrix.cell.rust_targets }}
           cache: "true"
-          cache-key: ${{ matrix.cell.scenario }}-${{ matrix.mruby.version }}
+          cache-key: ${{ matrix.cell.scenario }}-${{ matrix.mruby.series }}
           cache-workspaces: |
             test/scenarios/${{ matrix.cell.scenario }} -> target
             . -> target
@@ -203,20 +204,21 @@ jobs:
       - name: Set up MSVC
         if: matrix.cell.msvc
         uses: ./.github/actions/msvc
-      # A release other than the gem's default reaches the scenario's
-      # Rakefile as BENI_MRUBY_VERSION; the default runs it as written.
+      # A series other than the gem's default reaches the scenario's
+      # Rakefile as the release the supported list holds for it; the
+      # default runs it as written.
       - name: Select the mruby release
         if: ${{ !matrix.mruby.default }}
         shell: bash
-        run: echo "BENI_MRUBY_VERSION=${{ matrix.mruby.version }}" >> "$GITHUB_ENV"
+        run: echo "BENI_MRUBY_VERSION=$(ruby -Ilib -r./tasks/support/beni_coverage/releases -e 'puts BeniCoverage::Releases.of_series(ARGV[0])' '${{ matrix.mruby.series }}')" >> "$GITHUB_ENV"
       # The verify job already proves the download per platform. The key
-      # carries the release and the built-in pairs, and a hit still
-      # verifies checksums.
+      # carries the series, the built-in pairs and the supported list, and
+      # a hit still verifies checksums.
       - name: Cache the scenario's toolchain tarballs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: test/scenarios/${{ matrix.cell.scenario }}/vendor/.cache
-          key: toolchains-${{ matrix.cell.scenario }}-${{ matrix.mruby.version }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lib/beni/vendor/built_in_pairs.rb') }}
+          key: toolchains-${{ matrix.cell.scenario }}-${{ matrix.mruby.series }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lib/beni/vendor/built_in_pairs.rb', 'tasks/support/beni_coverage/releases.rb') }}
       - name: Build through the gem's task interface
         run: rake scenario:setup beni:build scenario:verify
         working-directory: test/scenarios/${{ matrix.cell.scenario }}
