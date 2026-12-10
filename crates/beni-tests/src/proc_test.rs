@@ -73,7 +73,7 @@ fn as_value_round_trips_through_the_newtype() {
 #[test]
 #[cfg_attr(
     mruby_gte_4_1,
-    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `+`; the fix (8dd036bd8) is on master behind MRC_USE_THREAD_LOCAL, and 4.1.0 ships without it"
+    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `+`; no 4.1 release carries the fix (8dd036bd8, behind MRC_USE_THREAD_LOCAL)"
 )]
 fn a_dumped_program_loads_back_as_bytecode() {
     let mrb = open_mrb();

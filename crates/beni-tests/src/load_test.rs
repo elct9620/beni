@@ -155,7 +155,7 @@ fn load_irep_classifies_a_corrupt_body() {
 #[test]
 #[cfg_attr(
     mruby_gte_4_1,
-    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `+`; the fix (8dd036bd8) is on master behind MRC_USE_THREAD_LOCAL, and 4.1.0 ships without it"
+    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `+`; no 4.1 release carries the fix (8dd036bd8, behind MRC_USE_THREAD_LOCAL)"
 )]
 fn load_irep_leaves_the_vm_usable_after_a_structural_failure() {
     let mrb = open_mrb();
@@ -205,7 +205,7 @@ fn dumped(mrb: &Mrb, source: &[u8]) -> Vec<u8> {
 #[test]
 #[cfg_attr(
     mruby_gte_4_1,
-    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `*`; the fix (8dd036bd8) is on master behind MRC_USE_THREAD_LOCAL, and 4.1.0 ships without it"
+    ignore = "mruby/mruby#7809: from 4.1 the compiler shares the preset symbol ids across threads, so a parse on another test thread can misname this program's `*`; no 4.1 release carries the fix (8dd036bd8, behind MRC_USE_THREAD_LOCAL)"
 )]
 fn read_irep_yields_a_program_that_runs_only_when_called() {
     let mrb = open_mrb();
