@@ -142,6 +142,7 @@ jobs:
           - series: "4.0"
             default: true
           - series: "4.1"
+            serial_tests: true
         cell:
           # Zero configuration: mruby's toolchain detection is the
           # platform-sensitive part.
@@ -211,6 +212,13 @@ jobs:
         if: ${{ !matrix.mruby.default }}
         shell: bash
         run: echo "BENI_MRUBY_VERSION=$(ruby -Ilib -r./tasks/support/beni_coverage/releases -e 'puts BeniCoverage::Releases.of_series(ARGV[0])' '${{ matrix.mruby.series }}')" >> "$GITHUB_ENV"
+      # mruby 4.1's compiler shares parse state across the process, so the
+      # suite's test threads compiling at once crash it; rake's test tasks
+      # read this from the staged release themselves.
+      - name: Run the crates' tests on one thread
+        if: matrix.mruby.serial_tests
+        shell: bash
+        run: echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
       # The verify job already proves the download per platform. The key
       # carries the series, the built-in pairs and the supported list, and
       # a hit still verifies checksums.
