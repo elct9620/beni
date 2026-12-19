@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.31.0](https://github.com/elct9620/beni/compare/v0.30.0...v0.31.0) (2026-12-19)
+
+
+### Features
+
+* **dsl:** take one checksum per build platform in a toolchain definition ([e6c5956](https://github.com/elct9620/beni/commit/e6c5956f5a7382e8f0d85e4743da1e240acb03d5))
+
+
+### Bug Fixes
+
+* **vendor:** stage prism for every release of a series it vendors ([7313244](https://github.com/elct9620/beni/commit/73132442e40f9dd78a4421d25fa9ef097ca27d1e))
+
 ## [0.30.0](https://github.com/elct9620/beni/compare/v0.29.0...v0.30.0) (2026-12-09)
 
 
