@@ -15,6 +15,13 @@ module Beni
 
     UNVENDORED_PLATFORM = "riscv64-linux"
 
+    PER_PLATFORM_DEFINITION = proc do
+      toolchain "wasi-sdk" do
+        version "30.0"
+        sha256 "arm64-macos" => "cafe"
+      end
+    end
+
     def test_the_tasks_load_and_clean_on_a_platform_without_the_checksum
       on_unvendored_platform do |dir|
         build_tree = File.join(dir, "mruby", "build", "wasi")
@@ -36,21 +43,37 @@ module Beni
       end
     end
 
+    def test_a_per_platform_definition_without_the_platform_refuses_setup_alike
+      on_unvendored_platform(PER_PLATFORM_DEFINITION) do |dir|
+        error = assert_raises(Error) { capture_io { Rake::Task["beni:vendor:setup:wasi_sdk"].invoke } }
+
+        assert_includes error.message, "wasi-sdk 30.0"
+        assert_includes error.message, UNVENDORED_PLATFORM
+        refute_path_exists File.join(dir, ".cache")
+      end
+    end
+
     private
 
     # Loads the tasks for a wasi target with the build platform swapped
-    # for one the wasi-sdk pair vendors nothing for.
-    def on_unvendored_platform
+    # for one the wasi-sdk pair vendors nothing for, adding +declarations+
+    # to the Rakefile block.
+    def on_unvendored_platform(declarations = nil)
       dir = Dir.mktmpdir("beni-unvendored")
       with_build_platform(UNVENDORED_PLATFORM) do
-        Tasks.new do
-          vendor_dir dir
-          target(:wasi) { toolchain "wasi-sdk" }
-        end
+        load_wasi_tasks(dir, declarations)
         yield dir
       end
     ensure
       FileUtils.rm_rf(dir) if dir
+    end
+
+    def load_wasi_tasks(dir, declarations)
+      Tasks.new do
+        vendor_dir dir
+        target(:wasi) { toolchain "wasi-sdk" }
+        instance_exec(&declarations) if declarations
+      end
     end
 
     def with_build_platform(platform)

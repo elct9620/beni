@@ -132,21 +132,24 @@ module Beni
       ENV.fetch("WASI_SDK_PATH") { File.join(vendor_dir, staged_dir("wasi-sdk")) }
     end
 
-    # The built-in checksum for +name+ at +version+: the build platform's
-    # entry when the toolchain's checksums are platform-keyed, +nil+ for
-    # any version other than the vendored one — mruby's TOFU pinning path.
-    # A platform-keyed pair carrying no entry for +platform+ vendors no
-    # tarball there: the lookup answers an +UnvendoredChecksum+, which
-    # setup refuses, rather than letting another platform's checksum
-    # stand in.
+    # The built-in checksum for +name+ at +version+, resolved for
+    # +platform+ as +platform_sha256+ does; +nil+ for any version other
+    # than the vendored one — mruby's TOFU pinning path.
     def built_in_sha256(name, version, platform = BUILD_PLATFORM)
-      pair = BUILT_IN_PAIRS.fetch(name)
       return nil unless version == built_in_version(name)
 
-      checksum = pair.fetch(:sha256)
-      return checksum unless checksum.is_a?(Hash)
+      platform_sha256(BUILT_IN_PAIRS.fetch(name).fetch(:sha256), name:, version:, platform:)
+    end
 
-      checksum.fetch(platform) { UnvendoredChecksum.new(name:, version:, platform:) }
+    # The checksum verifying +name+ at +version+ on +platform+: a single
+    # one as given, or +platform+'s entry of a table keyed by build
+    # platform. A table carrying no entry for +platform+ answers an
+    # +UnvendoredChecksum+, which setup refuses, rather than letting
+    # another platform's checksum stand in.
+    def platform_sha256(sha256, name:, version:, platform: BUILD_PLATFORM)
+      return sha256 unless sha256.is_a?(Hash)
+
+      sha256.fetch(platform) { UnvendoredChecksum.new(name:, version:, platform:) }
     end
 
     # Put a wasi toolchain file in the staged mruby source, where

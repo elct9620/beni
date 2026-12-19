@@ -100,13 +100,19 @@ module Beni
 
       def selected_toolchain(name)
         definition = @definitions[name]
-        return SelectedToolchain.new(name: name, version: definition.version, sha256: definition.sha256) if definition
+        return definition_toolchain(definition) if definition
 
         part = Vendor.source_part_pair(name, mruby_version)
         return SelectedToolchain.new(name: name, **part) if part
 
         version = name == "mruby" ? mruby_version : Vendor.built_in_version(name)
         SelectedToolchain.new(name: name, version: version, sha256: Vendor.built_in_sha256(name, version))
+      end
+
+      def definition_toolchain(definition)
+        name = definition.name
+        version = definition.version
+        SelectedToolchain.new(name:, version:, sha256: Vendor.platform_sha256(definition.sha256, name:, version:))
       end
 
       def mruby_version

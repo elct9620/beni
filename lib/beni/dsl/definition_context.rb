@@ -5,6 +5,8 @@ module Beni
     # Vocabulary inside a top-level +toolchain <name> do … end+ block —
     # the +(version, sha256)+ pair and nothing else. Both fields are
     # required exactly once; the check runs when the block returns.
+    # +sha256+ takes one checksum, or a table of one per build platform
+    # whose keys may be strings or symbols.
     class DefinitionContext
       # Run +block+ on a fresh context and return the collected
       # ToolchainDefinition.
@@ -29,7 +31,7 @@ module Beni
       def sha256(value)
         raise Error, "duplicate `sha256` in toolchain #{@name.inspect} definition" if @sha256
 
-        @sha256 = value
+        @sha256 = value.is_a?(Hash) ? value.transform_keys(&:to_s) : value
       end
 
       # The collected definition; raises when the block left +version+

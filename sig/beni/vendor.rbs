@@ -10,7 +10,7 @@ module Beni
 
     def self?.mruby: (vendor_dir: String, ?version: String?, ?sha256: (String | UnvendoredChecksum)?) -> Toolchain
 
-    def self?.prism: (vendor_dir: String, version: String, sha256: String) -> Toolchain
+    def self?.prism: (vendor_dir: String, version: String, sha256: String | UnvendoredChecksum) -> Toolchain
 
     def self?.base_url_for: (String default) -> String
 
@@ -25,6 +25,8 @@ module Beni
     def self?.wasi_sdk_root: (vendor_dir: String) -> String
 
     def self?.built_in_sha256: (String name, String version, ?String platform) -> (String | UnvendoredChecksum)?
+
+    def self?.platform_sha256: (String | Hash[String, String] sha256, name: String, version: String, ?platform: String) -> (String | UnvendoredChecksum)
 
     def self?.stage_wasi_toolchain_file: (vendor_dir: String) -> String
   end

@@ -136,6 +136,17 @@ end
 | ships its own wasi toolchain file (4.1 onward) | that file, kept as is |
 | ships none | the one `beni:vendor:setup` stages, taking the same `target:` |
 
+To vendor another wasi-sdk release, define the toolchain with one
+checksum per build platform, keyed as wasi-sdk names its tarballs. A
+platform the table leaves out refuses setup:
+
+```ruby
+toolchain "wasi-sdk" do
+  version "35.0"
+  sha256 "arm64-macos" => "…", "x86_64-linux" => "…"
+end
+```
+
 `rake beni:build` points either file at the vendored wasi-sdk. A
 cross-compiled cargo target never reads the vendor tree, so name the
 staged archive and the wasi-sdk root. Cargo must build for the target

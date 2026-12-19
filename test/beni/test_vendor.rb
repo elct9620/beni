@@ -77,6 +77,16 @@ module Beni
       assert_includes checksum.message, "x86_64-windows"
     end
 
+    def test_platform_sha256_answers_a_single_checksum_on_every_platform
+      assert_equal "cafe", Vendor.platform_sha256("cafe", name: "demo-kit", version: "1.0", platform: "riscv64-linux")
+    end
+
+    def test_platform_sha256_picks_the_platform_entry_of_a_table
+      table = { "arm64-macos" => "beef", "x86_64-linux" => "cafe" }
+
+      assert_equal "cafe", Vendor.platform_sha256(table, name: "demo-kit", version: "1.0", platform: "x86_64-linux")
+    end
+
     def test_dependencies_registry_implies_mruby_for_wasi_sdk
       assert_equal %w[mruby], Vendor::DEPENDENCIES.fetch("wasi-sdk")
     end

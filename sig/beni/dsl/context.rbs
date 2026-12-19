@@ -33,6 +33,8 @@ module Beni
 
       def selected_toolchain: (String name) -> SelectedToolchain
 
+      def definition_toolchain: (ToolchainDefinition definition) -> SelectedToolchain
+
       def mruby_version: () -> String
     end
   end
