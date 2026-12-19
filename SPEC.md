@@ -92,7 +92,7 @@ Beni::Tasks.new do
 
   toolchain "wasi-sdk" do
     version "33.0"
-    sha256 "…"
+    sha256 "arm64-macos" => "…", "x86_64-linux" => "…"
   end
 end
 ```
@@ -149,9 +149,9 @@ The tasks keep these contracts.
 | mruby, default `version` | the one the installed release vendors |
 | mruby, any other `version` | the pin that `version`'s first download establishes |
 | built-in pair | its checksum; per-platform: the downloaded tarball's |
-| toolchain definition | its single `sha256`, on every build platform |
+| toolchain definition | its `sha256`: a single one on every build platform; per-platform: the build platform's |
 
-A per-platform built-in pair vendors one checksum per tarball; a toolchain definition's `sha256` verifies only the tarball it names. A built-in pair lacking the build platform's checksum names the toolchain and platform and downloads nothing. No other platform's checksum or tarball stands in. The mruby pin persists alongside the tarball cache and shares its lifecycle; once `beni:vendor:clobber` removes both, the next download establishes a new pin.
+A per-platform built-in pair or toolchain definition carries one checksum per tarball, keyed by build platform; a single `sha256` matches one tarball, so a per-platform toolchain defined with one fails checksum verification on every other build platform. A per-platform pair or definition lacking the build platform's checksum names the toolchain and platform and downloads nothing. No other platform's checksum or tarball stands in. The mruby pin persists alongside the tarball cache and shares its lifecycle; once `beni:vendor:clobber` removes both, the next download establishes a new pin.
 
 #### Wasi Toolchain File
 
@@ -2564,7 +2564,7 @@ as `>= 4.1` or `< 4.1`.
 | More than one declaration of the same setting (`version`, `build_config`, or `vendor_dir`) | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
 | Toolchain download fails (network failure, HTTP 4xx/5xx, disk write error) | `beni:vendor:setup` aborts, no partial unpack, the vendor tree is left in its pre-setup state |
 | A downloaded or cached tarball fails checksum verification | `beni:vendor:setup` aborts and removes that tarball from the tarball cache, nothing unpacked; the next setup downloads it again |
-| A selected toolchain whose built-in pair carries no checksum for the build platform | `beni:vendor:setup` aborts and names the toolchain and the build platform, nothing downloaded; `Beni::Tasks.new` and every task that sets up no toolchain still run |
+| A selected toolchain whose per-platform built-in pair or toolchain definition carries no checksum for the build platform | `beni:vendor:setup` aborts and names the toolchain and the build platform, nothing downloaded; `Beni::Tasks.new` and every task that sets up no toolchain still run |
 | `build_config` naming a path that does not exist | `beni:build` aborts and names the missing config path, no archive built |
 | `beni:build` with a `target` declaration naming a target the build config does not define | verification fails, each missing archive reported |
 | A build config including a compiler gem that parses with Prism, with no prism tree staged | `beni:build` aborts, mruby's own build failing to fetch the submodule |
@@ -2662,9 +2662,9 @@ as `>= 4.1` or `< 4.1`.
 | plain object | an instance in the ordinary object layout `Object` and `BasicObject` give their instances, rather than a built-in type's own layout (an exception, a string, a number, …) or a data carrier's; a class allocates its instances in the layout its superclass allocated in when the class was defined |
 | target declaration | a `target <name>` entry in the Rakefile block — names one build target to verify; its own block holds the target's toolchain references |
 | toolchain reference | a block-less `toolchain <name>` inside a target declaration's block — requests the named toolchain for vendoring |
-| toolchain definition | a top-level `toolchain <name>` block carrying `version` and `sha256` — replaces the named toolchain's built-in pair; a `prism` one also selects `prism` |
+| toolchain definition | a top-level `toolchain <name>` block carrying `version` and `sha256` — one checksum, or a table of one per build platform — replaces the named toolchain's built-in pair; a `prism` one also selects `prism` |
 | built-in pair | the version and checksum pair the installed beni release vendors for a toolchain, for `prism` one per release series; a toolchain released as one tarball per build platform vendors one checksum per tarball, the pair carrying the build platform's |
-| build platform | the CPU architecture and operating system the Rake tasks run on; it selects which of a toolchain's per-platform tarballs is downloaded |
+| build platform | the CPU architecture and operating system the Rake tasks run on, named `<arch>-<os>` as wasi-sdk names its tarballs (`arm64-macos`, `x86_64-linux`); it selects which of a toolchain's per-platform tarballs is downloaded and which checksum verifies it |
 | vendor tree | the directory tree the `vendor_dir` setting names |
 | tarball cache | downloaded toolchain tarballs, kept inside the vendor tree |
 | archive | the built mruby static library for one target; its file name is the one the toolchain that built it gives, and its compile-flags sidecar names it by that name |
