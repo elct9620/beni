@@ -86,7 +86,7 @@ needs those sentences more than the fix does.
    the signal to extend SPEC first.
 2. **SPEC's graduation rule** ("Graduation, safety, and coverage") — the bar. An operation
    reaches the typed surface only when the wrapper can encode its invariant as a lifetime,
-   a carrier, or a runtime check, and magnus gives it no `unsafe` form. A value that is
+   a type, or a runtime check, and magnus gives it no `unsafe` form. A value that is
    VM-internal with no shape to add belongs in `sys` and is not a gap.
 3. **`.api_coverage.yml`** — the manifest records, per symbol, that it is
    graduated (`typed`), covered by an item that subsumes it (`subsumed`), kept off
@@ -121,7 +121,7 @@ reads instead of redoing. It is also the cheapest round available — a manifest
 entry, no code — so prefer it over leaving the survey unchanged.
 
 Two rules keep that from becoming a way to inflate the ratio. The first is one question:
-**could a typed shape carry this?** Where one could — a carrier that does not exist yet,
+**could a typed shape carry this?** Where one could — a typed item that does not exist yet,
 or a shape nobody has scoped — the symbol is not declined and stays unrecorded, as the
 work it is. Only where no typed shape can carry the value at all does it leave the
 measure. The second is that a reason unable to name what settles it — a SPEC statement,
@@ -134,7 +134,7 @@ Order the survivors this way rather than by what is convenient to write:
 1. Gaps that leave a consumer reasoning about memory, GC rooting, or exception state by
    hand. The typed surface exists precisely to make that unnecessary, so its absence is
    the most expensive kind of gap.
-2. Gaps that force `unsafe` at a call site a carrier could make safe.
+2. Gaps that force `unsafe` at a call site a typed item could make safe.
 3. Everything else, frequency-ranked.
 
 ### 5. Write the intent sentence
@@ -221,11 +221,11 @@ Gate: `bundle exec rake` <green|red> · Survey: <N> candidates · Eligible: <N>
 
 | Candidate | Verdict | Settled by |
 |---|---|---|
-| `mrb_foo_bar` | taken | SPEC.md §… "the wrapper reads it through a carrier" — described, not implemented |
-| `mrb_ci_baz` | declined | graduation rule — call-frame index, no carrier to add |
+| `mrb_foo_bar` | taken | SPEC.md §… "the wrapper reads it through a typed handle" — described, not implemented |
+| `mrb_ci_baz` | declined | graduation rule — call-frame index, no typed item to add |
 | `mrb_locale_from_utf8` | conditional | `_WIN32` — (`mrb_locale_from_utf8`, `vendor/mruby/include/mruby.h`) makes it an identity macro elsewhere |
 | `mrb_bar_argv` | subsumed | `Value::bar` — the slice carries the count the C form spells out |
-| `mrb_baz` | awaiting a carrier | a borrow carrier could encode it; stays owed, recorded nowhere |
+| `mrb_baz` | awaiting a typed item | a borrowing type could encode it; stays owed, recorded nowhere |
 | `mrb_qux` | withdrawn | `d04fb52` "withdraw owned rest-arg format projections" |
 
 ## Taken this round

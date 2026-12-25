@@ -2415,7 +2415,7 @@ upholds it, as with the GC validity rule above.
 ##### Graduation Bar
 
 A capability reaches the safe typed surface only when the wrapper can encode
-its invariant — a lifetime, a carrier type, or a runtime check — so a caller
+its invariant — a lifetime, a type, or a runtime check — so a caller
 uses it without reasoning about mruby's VM internals. This bar is stronger
 than freedom from undefined behavior.
 
@@ -2431,7 +2431,7 @@ through `unsafe` is not one this surface makes safe under the same name. A
 typed `unsafe fn` leaves one caller-owned invariant unencoded. VM-internal
 values include call-info frame indices and VM-object internals, where a
 safe-looking wrapper would misrepresent its sharpness. A capability unsafe
-only for want of an unbuilt carrier graduates once the carrier exists, unlike
+only for want of an unwritten typed item graduates once the item exists, unlike
 one permanently VM-internal. Closing a consumer's `beni::sys` use to zero is
 not a goal; any unexposed C API stays reachable there.
 
@@ -2447,7 +2447,7 @@ reaches past it only under this admission rule.
 | Granularity | one at a time, never by taking its header in whole |
 | Need | only where no published symbol delivers the capability |
 | Safety | only where the graduation rule above can encode its invariants |
-| Carrier | for the typed item that carries it, never on its own |
+| Typed item | for the item that exposes it, never on its own |
 | Record | with what settles it |
 
 An admitted symbol lands on the safe typed surface rather than beside it.
@@ -2518,12 +2518,12 @@ records.
 | API | Leaves as |
 |---|---|
 | public API the typed surface deliberately does not carry | declined |
-| a capability awaiting a carrier | does not leave; stays as the work it is |
+| a capability awaiting a typed item | does not leave; stays as the work it is |
 | API a build's ABI lacks because a compile-time flag gates it | flag-gated |
 
 Declined API is what the graduation rule above leaves in `beni::sys` for want
 of a typed shape to add, named for the measure. A capability awaiting a
-carrier is not declined. Flag-gated stays distinct from declined because
+typed item is not declined. Flag-gated stays distinct from declined because
 letting a consumer choose its ABI turns the flag-gated set into work while the
 declined set stays declined.
 

@@ -34,7 +34,7 @@
 #   declined    — public embedder API with no typed shape to add, which
 #                 the graduation rule therefore leaves in `beni::sys`.
 #                 Leaves the measure entirely. A capability merely
-#                 awaiting a carrier is NOT declined, and neither is one
+#                 awaiting a typed item is NOT declined, and neither is one
 #                 a typed shape could carry but nobody has scoped — both
 #                 stay out of every section, as the work they are.
 #   conditional — API this ABI does not have because a compile-time flag
