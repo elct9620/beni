@@ -236,7 +236,7 @@ unsafe extern "C" fn proc_bridge(
     _self: sys::mrb_value,
 ) -> sys::mrb_value {
     // SAFETY: mruby invokes the bridge with a live state pointer that
-    // outlives the call frame, and its `ud` is the typed surface's slot
+    // outlives the call frame, and its `ud` is the typed surface's extra data
     // or empty, as every interpreter the surface runs on leaves it.
     let mrb = unsafe { Mrb::borrow_raw(&mrb) };
     // SAFETY: this is the bridge frame the raise contract names.

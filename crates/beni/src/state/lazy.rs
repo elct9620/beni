@@ -8,7 +8,7 @@
 //! global whose name carries no `$`, and it carries no class, so
 //! `ObjectSpace` passes over it. An unset entry holds undef, a value no
 //! computed handle can be. An interpreter beni opened also keeps the
-//! record in its slot once found, so later reads skip the global lookup.
+//! record in its extra data once found, so later reads skip the global lookup.
 
 use crate::value::InnerValue;
 use crate::{FromValue as _, Mrb, Qundef, RArray, ReprValue, Value};
@@ -150,8 +150,8 @@ impl Mrb {
     }
 
     fn lazy_record(&self) -> Option<RArray> {
-        let slot = self.slot();
-        if let Some(record) = slot.and_then(|slot| slot.lazy_record.get()) {
+        let extra = self.extra_data();
+        if let Some(record) = extra.and_then(|extra| extra.lazy_record.get()) {
             return Some(record);
         }
         let name = self.check_id(RECORD_GLOBAL.to_bytes())?;
@@ -160,8 +160,8 @@ impl Mrb {
         // the table up.
         let record = unsafe { sys::mrb_gv_get(self.as_ptr(), name.to_raw()) };
         let record = RArray::from_value(Value::from_raw_unchecked(record))?;
-        if let Some(slot) = slot {
-            slot.lazy_record.set(Some(record));
+        if let Some(extra) = extra {
+            extra.lazy_record.set(Some(record));
         }
         Some(record)
     }

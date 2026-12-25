@@ -42,7 +42,7 @@
 //!   * `protect` — closure-based `mrb_protect_error`
 //!   * `root` — GC roots outliving the frame that made the value
 //!   * `carrier` — the class each `TypedData` class path was marked as
-//!   * `slot` — what the typed surface keeps in `mrb->ud`
+//!   * `extra_data` — what the typed surface keeps in `mrb->ud`
 //!   * `user_data` — the one piece of embedder data the owner installs
 //!
 //! Splitting per concern keeps each file's surface small and the
@@ -54,12 +54,12 @@ pub mod carrier;
 mod classes;
 pub mod define;
 pub mod exception;
+pub(crate) mod extra_data;
 pub mod factory;
 pub mod lazy;
 pub mod load;
 pub mod protect;
 pub mod root;
-pub(crate) mod slot;
 pub mod symbol;
 pub mod user_data;
 
@@ -129,7 +129,7 @@ impl Mrb {
             return Err(MrbOpenError);
         };
         let mut mrb = Self { state };
-        mrb.install_slot();
+        mrb.install_extra_data();
         // `mrb_open` also signals failure by returning a state
         // with `mrb->exc` set — core or gem init failed (`mrb_open`,
         // `vendor/mruby/src/state.c`). That state is not a usable interpreter;
@@ -321,6 +321,6 @@ impl Drop for Mrb {
         // and has not been closed elsewhere — `as_ptr` hands out
         // borrows but never takes ownership.
         unsafe { sys::mrb_close(self.state.as_ptr()) };
-        slot::release_slot(ud);
+        extra_data::release_extra_data(ud);
     }
 }

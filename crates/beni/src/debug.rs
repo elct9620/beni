@@ -64,8 +64,8 @@ impl Mrb {
         R: InitReturn,
     {
         let hook: Hook = Box::new(move |arg| hook(arg).into_init_return());
-        *self.slot_mut().hook.get_mut() = Some(hook);
-        // SAFETY: `self` is live, and the slot now holds the closure the
+        *self.extra_data_mut().hook.get_mut() = Some(hook);
+        // SAFETY: `self` is live, and its extra data now holds the closure the
         // trampoline runs.
         unsafe { (*self.as_ptr()).code_fetch_hook = Some(code_fetch_hook) };
     }
@@ -76,7 +76,7 @@ impl Mrb {
         // SAFETY: `self` is live; clearing the field first means the
         // interpreter calls no hook once the closure is dropped.
         unsafe { (*self.as_ptr()).code_fetch_hook = None };
-        *self.slot_mut().hook.get_mut() = None;
+        *self.extra_data_mut().hook.get_mut() = None;
     }
 }
 
@@ -121,13 +121,15 @@ unsafe extern "C" fn code_fetch_hook(
 ) {
     // SAFETY: mruby calls the hook with a live state pointer that
     // outlives the call, and only an owner installs the hook, so `ud` is
-    // that owner's slot.
+    // that owner's extra data.
     let mrb = unsafe { Mrb::borrow_raw(&mrb) };
-    let Some(slot) = mrb.slot() else { return };
+    let Some(extra) = mrb.extra_data() else {
+        return;
+    };
     // SAFETY: only this trampoline reaches the hook through a borrow, and
     // the hook runs no Ruby, so no other call of it is live. The owner
     // replaces it only through `&mut Mrb`, which no running VM leaves.
-    let Some(hook) = (unsafe { &mut *slot.hook.get() }) else {
+    let Some(hook) = (unsafe { &mut *extra.hook.get() }) else {
         return;
     };
     let arg = TraceArg {

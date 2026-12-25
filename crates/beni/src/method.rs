@@ -875,7 +875,7 @@ macro_rules! __method_arity {
             let f = $f;
             // SAFETY: mruby invokes the bridge with a live state
             // pointer that outlives the call frame, and its `ud` is the
-            // typed surface's slot or empty, as every interpreter the
+            // typed surface's extra data or empty, as every interpreter the
             // surface runs on leaves it.
             let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
             // SAFETY: this is the bridge frame the raise contract
@@ -915,7 +915,7 @@ macro_rules! gv_getter {
             // code is never silently wrapped in it.
             let f = $f;
             // SAFETY: mruby invokes the getter with a live state pointer
-            // that outlives the call, its `ud` the typed surface's slot
+            // that outlives the call, its `ud` the typed surface's extra data
             // or empty.
             let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
             // SAFETY: this is the bridge frame the raise contract names.
@@ -940,7 +940,7 @@ macro_rules! gv_setter {
             // code is never silently wrapped in it.
             let f = $f;
             // SAFETY: mruby invokes the setter with a live state pointer
-            // that outlives the call, its `ud` the typed surface's slot
+            // that outlives the call, its `ud` the typed surface's extra data
             // or empty.
             let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
             // SAFETY: this is the bridge frame the raise contract names.

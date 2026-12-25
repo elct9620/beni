@@ -1,5 +1,5 @@
 //! The one piece of user data an interpreter holds for its embedder,
-//! kept in the interpreter's slot.
+//! kept in the interpreter's extra data.
 
 use crate::Mrb;
 
@@ -26,7 +26,7 @@ impl Mrb {
     /// }
     /// ```
     pub fn set_user_data<T: Send + 'static>(&mut self, value: T) -> Result<(), T> {
-        let user = &mut self.slot_mut().user;
+        let user = &mut self.extra_data_mut().user;
         if user.is_some() {
             return Err(value);
         }
@@ -37,14 +37,14 @@ impl Mrb {
     /// The user data in place, when it is a `T`. Answers nothing when
     /// the interpreter holds none or holds another type.
     pub fn user_data<T: 'static>(&self) -> Option<&T> {
-        self.slot()?.user.as_ref()?.downcast_ref::<T>()
+        self.extra_data()?.user.as_ref()?.downcast_ref::<T>()
     }
 
     /// Take the user data out, leaving none, when it is a `T`. Answers
     /// nothing when the interpreter holds none or holds another type,
     /// and leaves what it holds in place.
     pub fn take_user_data<T: 'static>(&mut self) -> Option<T> {
-        let user = &mut self.slot_mut().user;
+        let user = &mut self.extra_data_mut().user;
         if !user.as_ref()?.is::<T>() {
             return None;
         }
@@ -53,6 +53,6 @@ impl Mrb {
 
     /// Drop the user data in place. Runs as the interpreter closes.
     pub(crate) fn drop_user_data(&mut self) {
-        self.slot_mut().user = None;
+        self.extra_data_mut().user = None;
     }
 }
