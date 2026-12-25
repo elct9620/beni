@@ -14,7 +14,7 @@ module BeniCoverage
   module ReleaseDiff
     Result = Data.define(:same, :changed, :undefined, :callees) do
       # The names whose answers may differ: those that changed, then the
-      # held ones calling a changed definition.
+      # same ones calling a changed definition.
       def leads = changed.map(&:name) + callees.map(&:name)
     end
     Change = Data.define(:name, :added, :removed)
@@ -71,7 +71,7 @@ module BeniCoverage
       found = files.map { |defined| Definitions.merge(defined) }
       undefined, same, differs = classify(names, found)
       Result.new(same:, changed: differs.map { |name| change(name, found) }, undefined:,
-                 callees: CalleeDiff.held(same, files))
+                 callees: CalleeDiff.calling_changed(same, files))
     end
 
     # +names+ split into those no release defines, those every release

@@ -39,7 +39,7 @@ module Beni
 
     # What every wasi toolchain file beni has shipped says about itself,
     # and an mruby release's own does not.
-    WASI_TOOLCHAIN_MARK = "beni:vendor:setup"
+    WASI_TOOLCHAIN_MARKER = "beni:vendor:setup"
 
     # Where a dependency staging somewhere other than its own name under
     # the vendor tree unpacks; every other one unpacks at its name.
@@ -160,7 +160,7 @@ module Beni
     # release's definition. Returns the staged path.
     def stage_wasi_toolchain_file(vendor_dir:)
       target = File.join(vendor_dir, "mruby", "tasks", "toolchains", "wasi.rake")
-      return target if File.exist?(target) && !File.read(target).include?(WASI_TOOLCHAIN_MARK)
+      return target if File.exist?(target) && !File.read(target).include?(WASI_TOOLCHAIN_MARKER)
 
       # `__dir__ || "."`: __dir__ is only nil under eval, which never
       # loads this file; the fallback satisfies steep's String? typing.

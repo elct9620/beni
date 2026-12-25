@@ -2,7 +2,7 @@ module Beni
   module Vendor
     TRANSITIVE_DEPENDENCIES: Hash[String, Array[String]]
     DEPENDENCY_FACTORIES: Hash[String, Symbol]
-    WASI_TOOLCHAIN_MARK: String
+    WASI_TOOLCHAIN_MARKER: String
     STAGED_DIRS: Hash[String, String]
     MRUBY_SOURCE_PARTS: Array[String]
 

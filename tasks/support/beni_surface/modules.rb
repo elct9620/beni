@@ -24,7 +24,7 @@ module BeniSurface
       gate = Gate.at(nil)
       source.each_line(chomp: true).with_object([]) do |line, pairs|
         unless Syntax::ATTRIBUTE.match?(line)
-          refuse_inline(line, gate.feature)
+          reject_inline(line, gate.feature)
           name = line[Syntax::MOD_DECL, :name]
           pairs << [name, gate.feature] if name && gate.feature
         end
@@ -34,8 +34,8 @@ module BeniSurface
 
     # A module written inline has no file to carry its gate to, so its
     # items would read as ungated and pass a surface test that never names them.
-    # The map refuses the source rather than measuring it wrong.
-    def refuse_inline(line, feature)
+    # The map rejects the source rather than measuring it wrong.
+    def reject_inline(line, feature)
       name = feature && line[Syntax::INLINE_MOD, :name]
       return unless name
 
