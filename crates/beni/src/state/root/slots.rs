@@ -30,8 +30,12 @@ pub(super) fn claim(mrb: &Mrb, v: Value) -> usize {
     let table = mrb.get_inner(&TABLE);
     let head = free_head(table);
     if head != 0 {
-        overwrite(mrb, table, 0, link(table, head));
-        overwrite(mrb, table, head, v);
+        // SAFETY: slot 0 and the free slot it names are within the table
+        // and hold links, and `v` belongs to `mrb`.
+        unsafe {
+            overwrite(mrb, table, 0, link(table, head));
+            overwrite(mrb, table, head, v);
+        }
         return head;
     }
     match table.push(mrb, v) {
@@ -45,13 +49,22 @@ pub(super) fn claim(mrb: &Mrb, v: Value) -> usize {
 }
 
 /// Clear `slot` and thread it onto the front of the free list.
-pub(super) fn release(mrb: &Mrb, slot: usize) {
+///
+/// # Safety
+///
+/// `slot` must come from a `claim` on `mrb` that no release has undone:
+/// a second release would hand the slot to two roots.
+pub(super) unsafe fn release(mrb: &Mrb, slot: usize) {
     if slot == PERMANENT {
         return;
     }
     let table = mrb.get_inner(&TABLE);
-    overwrite(mrb, table, slot, link(table, 0));
-    overwrite(mrb, table, 0, Value::from_int(mrb, slot as sys::mrb_int));
+    // SAFETY: slot 0 holds a link, and the caller's `slot` is one the
+    // table has.
+    unsafe {
+        overwrite(mrb, table, slot, link(table, 0));
+        overwrite(mrb, table, 0, Value::from_int(mrb, slot as sys::mrb_int));
+    }
 }
 
 /// The first free slot, or zero when there is none. Slot 0 always
@@ -59,23 +72,34 @@ pub(super) fn release(mrb: &Mrb, slot: usize) {
 /// answer one means the table is unusable — reported as "no free
 /// slot", which grows the table instead of reusing a wrong one.
 fn free_head(table: RArray) -> usize {
-    crate::Fixnum::from_value(link(table, 0))
+    // SAFETY: slot 0 holds a link.
+    crate::Fixnum::from_value(unsafe { link(table, 0) })
         .and_then(|head| usize::try_from(head.to_i64()).ok())
         .unwrap_or(0)
 }
 
-/// The free slot that `slot`, slot 0 or a free one, names as the next.
-fn link(table: RArray, slot: usize) -> Value {
-    // SAFETY: a link is an integer within the table's length, an
-    // immediate the collector never reclaims.
+/// The free slot that `slot` names as the next.
+///
+/// # Safety
+///
+/// `slot` must be slot 0 or a free one: any other holds a root, which
+/// this read would answer unheld.
+unsafe fn link(table: RArray, slot: usize) -> Value {
+    // SAFETY: the caller names a slot holding a link, an integer and so
+    // an immediate the collector never reclaims.
     unsafe { table.entry_unheld(slot) }
 }
 
 /// Write `v` over a slot the table already has.
-fn overwrite(mrb: &Mrb, table: RArray, slot: usize, v: Value) {
-    // SAFETY: `mrb` is alive, and `table` and `v` belong to it. No Ruby
-    // program reaches the table, so it is never frozen or shared, and
-    // `slot` is below its length, so the write neither raises nor
+///
+/// # Safety
+///
+/// `table` must be this module's, `slot` below its length, and both
+/// `table` and `v` belong to `mrb`: a slot past the end grows the table,
+/// which may raise with no protect frame to catch it.
+unsafe fn overwrite(mrb: &Mrb, table: RArray, slot: usize, v: Value) {
+    // SAFETY: the caller keeps `slot` within a table no Ruby program
+    // reaches, so never frozen or shared: the write neither raises nor
     // allocates (`mrb_ary_set`, `vendor/mruby/src/array.c`).
     unsafe {
         sys::mrb_ary_set(
@@ -98,7 +122,8 @@ mod tests {
         let root = |text: &[u8]| claim(&mrb, mrb.str_new(text).unwrap().as_value());
         let released = [root(b"a"), root(b"b"), root(b"c")];
         for slot in released {
-            release(&mrb, slot);
+            // SAFETY: `claim` answered each slot, released once here.
+            unsafe { release(&mrb, slot) };
         }
 
         let texts: [&[u8]; 3] = [b"d", b"e", b"f"];

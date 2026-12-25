@@ -123,7 +123,11 @@ impl<T: ReprValue> Drop for BoxValue<'_, T> {
             sys::mrb_gc_unregister(self.mrb.as_ptr(), self.value.as_value().as_raw())
         };
         #[cfg(mruby_lt_4_1)]
-        slots::release(self.mrb, self.slot);
+        // SAFETY: `BoxValue::new` claimed the slot from this interpreter,
+        // and the drop is its only release.
+        unsafe {
+            slots::release(self.mrb, self.slot)
+        };
     }
 }
 
