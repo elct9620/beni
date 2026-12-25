@@ -1945,9 +1945,9 @@ A **root** keeps a value reachable independently of the arena and of any Ruby re
 |---|---|
 | drop one `BoxValue` | releases that root alone |
 | last root over the value released | value no longer rooted |
-| mruby refuses to record or release a root | value rooted for the interpreter's remaining lifetime |
+| mruby refuses to record a root | value rooted for the interpreter's remaining lifetime |
 
-Each guard owns one root, so roots over the same value are independent and no drop affects another, a never-released root included. The value stays rooted while any root over it lives. Reachability from the arena or from Ruby is a separate matter, and neither depends on a root. Taking a root answers the guard without a `Result`, and neither taking nor releasing one can fail into an unrooted value. The failure a consumer can meet is over-retention, never a value collected while still held.
+Each guard owns one root, so roots over the same value are independent and no drop affects another, a never-released root included. The value stays rooted while any root over it lives. Reachability from the arena or from Ruby is a separate matter, and neither depends on a root. Taking a root answers the guard without a `Result` and never into an unrooted value, and releasing one never fails. The failure a consumer can meet is over-retention, never a value collected while still held.
 
 ##### Root records
 
