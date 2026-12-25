@@ -1,5 +1,5 @@
 use crate::attr::{
-    carrier_site, class_and_name, derive_attribute, reject_field_attributes, site_ident,
+    class_and_name, class_ident, derive_attribute, registered_class, reject_field_attributes,
 };
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -17,8 +17,8 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
     reject_field_attributes(&input.data)?;
 
     let ident = &input.ident;
-    let site = carrier_site(site_ident("CLASS"), &class, "InlineStruct")?;
-    let (site_decl, site_ident, path) = (&site.decl, &site.ident, &site.path);
+    let registered = registered_class(class_ident("CLASS"), &class, "InlineStruct")?;
+    let (decl, lazy, path) = (&registered.decl, &registered.ident, &registered.path);
 
     // The bound is checked where the type is declared, so a payload too
     // large fails here rather than at its first use.
@@ -26,11 +26,11 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
         const _: () = ::beni::inline_struct::Fits::<#ident>::INSIDE;
 
         const _: () = {
-        #site_decl
+        #decl
 
         unsafe impl ::beni::InlineStruct for #ident {
             fn class(mrb: &::beni::Mrb) -> ::beni::RClass {
-                mrb.get_inner(&#site_ident)
+                mrb.get_inner(&#lazy)
             }
 
             fn inline_type() -> &'static ::beni::InlineType<Self> {
@@ -38,8 +38,8 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
                 &INLINE_TYPE
             }
 
-            fn mark_carriers(mrb: &::beni::Mrb) -> ::core::result::Result<(), ::beni::Error> {
-                mrb.mark_inline_carrier_site::<Self>(&#site_ident, #path)?;
+            fn register_classes(mrb: &::beni::Mrb) -> ::core::result::Result<(), ::beni::Error> {
+                mrb.register_inline_class::<Self>(&#lazy, #path)?;
                 ::core::result::Result::Ok(())
             }
         }

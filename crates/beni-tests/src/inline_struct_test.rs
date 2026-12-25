@@ -47,7 +47,7 @@ fn define(mrb: &Mrb, name: &core::ffi::CStr) -> RClass {
 
 fn prepared(mrb: &Mrb) -> RClass {
     let class = define(mrb, c"BeniVector2D");
-    Vector2D::mark_carriers(mrb).expect("marking an ordinary class must succeed");
+    Vector2D::register_classes(mrb).expect("registering an ordinary class must succeed");
     class
 }
 
@@ -153,7 +153,7 @@ fn a_value_of_another_kind_is_a_type_error_naming_it_as_mruby_does() {
     let mrb = open_mrb();
     prepared(&mrb);
     define(&mrb, c"BeniCell");
-    Cell::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    Cell::register_classes(&mrb).expect("registering an ordinary class must succeed");
     let cell = Inline::new(&mrb, Cell(1)).as_value();
     let plain = mrb
         .class_object()
@@ -180,7 +180,7 @@ fn a_value_of_another_kind_is_a_type_error_naming_it_as_mruby_does() {
 }
 
 #[test]
-fn a_class_refuses_the_mark_unless_its_instances_are_plain_or_its_own() {
+fn a_class_refuses_an_inline_layout_unless_its_instances_are_plain_or_its_own() {
     let mrb = open_mrb();
     prepared(&mrb);
     let string_kind = mrb
@@ -209,12 +209,12 @@ fn a_class_refuses_the_mark_unless_its_instances_are_plain_or_its_own() {
 }
 
 #[test]
-fn a_subclass_defined_after_the_mark_belongs_to_the_type() {
+fn a_subclass_defined_after_registration_belongs_to_the_type() {
     let mrb = open_mrb();
     let parent = prepared(&mrb);
     let child = mrb
         .define_class(c"BeniVector3D", parent)
-        .expect("subclassing a marked class must succeed");
+        .expect("subclassing the type's class must succeed");
     define(&mrb, c"BeniCell");
 
     child
@@ -265,7 +265,7 @@ fn point_set_x(mrb: &Mrb, rb_self: Inline<Point2D>, x: f64) -> Result<(), Error>
 
 fn define_point(mrb: &Mrb) {
     let class = define(mrb, c"BeniPoint2D");
-    Point2D::mark_carriers(mrb).expect("marking an ordinary class must succeed");
+    Point2D::register_classes(mrb).expect("registering an ordinary class must succeed");
     class
         .define_singleton_method(mrb, c"create", beni::method!(point_create, 2))
         .expect("registering create must succeed");
@@ -324,7 +324,7 @@ fn the_derive_names_the_type_by_its_name_attribute() {
     let mrb = open_mrb();
     define_point(&mrb);
     define(&mrb, c"BeniSize2D");
-    Size2D::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    Size2D::register_classes(&mrb).expect("registering an ordinary class must succeed");
     let size = Size2D { w: 2.0, h: 3.0 }.into_value(&mrb);
 
     let err = Point2D::try_convert(size, &mrb).expect_err("another type's value does not convert");
@@ -341,8 +341,8 @@ fn the_derive_names_the_type_by_its_name_attribute() {
 }
 
 #[test]
-#[should_panic(expected = "never marked as a carrier class")]
-fn naming_an_unmarked_class_panics_naming_mark_carriers() {
+#[should_panic(expected = "is not registered with this interpreter")]
+fn naming_an_unregistered_class_panics_naming_register_classes() {
     let mrb = open_mrb();
     define(&mrb, c"BeniPoint2D");
 
@@ -370,17 +370,17 @@ fn marking_again_holds_the_class_the_path_now_names() {
     define_point(&mrb);
     mrb.eval::<beni::Value>("Object.send(:remove_const, :BeniPoint2D); class BeniPoint2D; end")
         .expect("rebinding the constant runs");
-    let remarked = mrb
+    let replacement = mrb
         .class_get(c"BeniPoint2D")
         .expect("the path names the new class");
 
-    Point2D::mark_carriers(&mrb).expect("the new class accepts the mark");
+    Point2D::register_classes(&mrb).expect("the new class has plain instances");
     let value = Point2D { x: 1.0, y: 2.0 }.into_value(&mrb);
 
     assert!(value
         .class(&mrb)
         .as_value()
-        .is_equal(&mrb, remarked.as_value()));
+        .is_equal(&mrb, replacement.as_value()));
 }
 
 #[test]
@@ -391,10 +391,10 @@ fn the_type_class_is_held_per_interpreter_once_marked() {
     define(&second, c"BeniPoint2D");
 
     let _ = Point2D::class(&first);
-    let unmarked =
+    let unregistered =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Point2D::class(&second)));
     assert!(
-        unmarked.is_err(),
+        unregistered.is_err(),
         "the second interpreter holds no class for the type"
     );
 }

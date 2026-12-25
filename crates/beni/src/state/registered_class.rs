@@ -1,11 +1,11 @@
-//! The carrier record: the classes `TypedData` and `InlineStruct`
-//! types were marked as in this interpreter.
+//! The classes `TypedData` and `InlineStruct` types are registered with
+//! in this interpreter.
 //!
 //! A type implemented by `#[beni::wrap]`, `#[derive(TypedData)]`, or
-//! `#[derive(InlineStruct)]` names each class by path at a naming site —
-//! the type's own `class` or an enum variant's — that holds a `Lazy`. The
-//! path resolves once, when the embedder marks the type's carriers, and
-//! every later naming reads the class the site's `Lazy` holds, so a
+//! `#[derive(InlineStruct)]` names each class by path — the type's own
+//! `class` or an enum variant's — beside a `Lazy` that holds it. The path
+//! resolves once, when the embedder registers the type's classes, and
+//! every later naming reads the class the `Lazy` holds, so a
 //! constant a Ruby program binds over that path reaches no wrap. The
 //! classes inline-struct types own are held beside them in a `Lazy` of
 //! the crate's own.
@@ -24,46 +24,45 @@ use core::ffi::CStr;
 static INLINE_OWNERS: Lazy<RArray> = Lazy::new(|mrb| mrb.hidden_ary_new());
 
 impl Mrb {
-    /// Resolve `path` from `Object`, prepare the class it names to carry
-    /// Rust data — marked as a carrier, its default allocator undefined —
-    /// and hold it as `site`'s class in this interpreter, in place of any
-    /// class `site` held. The `TypedData` macros mark each class they name
-    /// through it.
+    /// Resolve `path` from `Object`, make the class it names a data class
+    /// with its default allocator undefined, and set it as what `class`
+    /// holds in this interpreter. The `TypedData` macros register each
+    /// class they name through it.
     ///
     /// Each segment of `path` is fetched as a constant of the segment
     /// before it, the first as a constant of `Object`, so
     /// `c"Outer::Inner"` names a nested class. Surfaces an `Err` when a
     /// segment resolves to no constant, when the path resolves to a
-    /// value that is not a class, or when that class refuses the
-    /// carrier mark.
+    /// value that is not a class, or when that class cannot be a
+    /// data class.
     #[doc(hidden)]
-    pub fn mark_carrier_site(
+    pub fn register_class(
         &self,
-        site: &Lazy<RClass>,
+        class: &Lazy<RClass>,
         path: &'static CStr,
     ) -> Result<RClass, Error> {
-        let class = self.prepare_carrier(path, |class| class.set_instance_data_tt(self))?;
-        Lazy::set(site, self, class);
-        Ok(class)
+        let resolved = self.prepare_class(path, |class| class.set_instance_data_tt(self))?;
+        Lazy::set(class, self, resolved);
+        Ok(resolved)
     }
 
-    /// As `mark_carrier_site`, preparing the class `path` names so its
-    /// instances are inline structs of `T` rather than data carriers. The
-    /// `InlineStruct` macros mark the class they name through it.
+    /// As `register_class`, making the instances of the class `path`
+    /// names inline structs of `T` rather than data objects. The
+    /// `InlineStruct` macros register the class they name through it.
     #[doc(hidden)]
-    pub fn mark_inline_carrier_site<T: crate::InlineStruct>(
+    pub fn register_inline_class<T: crate::InlineStruct>(
         &self,
-        site: &Lazy<RClass>,
+        class: &Lazy<RClass>,
         path: &'static CStr,
     ) -> Result<RClass, Error> {
-        let class = self.prepare_carrier(path, |class| class.set_instance_inline_tt::<T>(self))?;
-        Lazy::set(site, self, class);
-        Ok(class)
+        let resolved = self.prepare_class(path, |class| class.set_instance_inline_tt::<T>(self))?;
+        Lazy::set(class, self, resolved);
+        Ok(resolved)
     }
 
-    /// Hold `class` in the record as belonging to the inline-struct type
+    /// Record `class` as belonging to the inline-struct type
     /// whose descriptor sits at `tag`, unless it already does.
-    pub(crate) fn hold_inline(&self, class: RClass, tag: *const ()) -> Result<(), Error> {
+    pub(crate) fn register_inline_owner(&self, class: RClass, tag: *const ()) -> Result<(), Error> {
         if self.inline_owner(class) == Some(tag) {
             return Ok(());
         }
@@ -99,13 +98,13 @@ impl Mrb {
         None
     }
 
-    fn prepare_carrier(
+    fn prepare_class(
         &self,
         path: &'static CStr,
-        mark: impl FnOnce(RClass) -> Result<(), Error>,
+        set_layout: impl FnOnce(RClass) -> Result<(), Error>,
     ) -> Result<RClass, Error> {
-        let class = self.resolve_carrier(path)?;
-        mark(class)?;
+        let class = self.resolve_class(path)?;
+        set_layout(class)?;
         class.undef_default_alloc_func(self);
         Ok(class)
     }
@@ -113,7 +112,7 @@ impl Mrb {
     /// The class `path` names, each segment fetched as a constant of
     /// the one before it, starting from `Object`, and refused as any
     /// constant key Ruby could not write is.
-    fn resolve_carrier(&self, path: &'static CStr) -> Result<RClass, Error> {
+    fn resolve_class(&self, path: &'static CStr) -> Result<RClass, Error> {
         let mut named = self.class_object().as_value();
         for segment in segments(path.to_bytes()) {
             let name = crate::symbol::Namespace::Const.intern(self, segment)?;

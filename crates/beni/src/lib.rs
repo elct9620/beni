@@ -43,7 +43,7 @@
 //!                                      bundled gems' classes)
 //!                      fiber          (fiber creation, resume, yield;
 //!                                      `fiber` feature)
-//!                      data           (DataType<T>, a carrier's data type)
+//!                      data           (DataType<T>, a data object's data type)
 //!                      typed_data     (TypedData + RTypedData / Obj<T>)
 //!                      inline_struct  (InlineStruct + Inline<T>)
 //!                      ccontext       (Ccontext RAII)
@@ -174,13 +174,13 @@ pub use typed_data::{RTypedData, TypedData};
 /// a nested class, and a path holding an empty segment is a compile
 /// error. `name` names the data type and defaults to `class`.
 ///
-/// `TypedData::mark_carriers` resolves the path, marks the class to
-/// carry data with its default allocator undefined, and holds it in the
-/// interpreter's carrier record; it answers an `Err` for a path naming
-/// no class or a class refusing the mark. Every later naming reads that
-/// record, so what a Ruby program binds over the path reaches no wrap.
+/// `TypedData::register_classes` resolves the path, makes the class a data
+/// class with its default allocator undefined, and registers it with the
+/// interpreter; it answers an `Err` for a path naming no class or a class
+/// that cannot be a data class. Every later naming reads the registered
+/// class, so what a Ruby program binds over the path reaches no wrap.
 /// Call it from the gem's `init`, for each interpreter, before any Ruby
-/// program runs — naming a class the record does not hold panics.
+/// program runs — naming a class before it is registered panics.
 ///
 /// ```
 /// # use beni::{Error, Mrb, TypedData};
@@ -188,13 +188,14 @@ pub use typed_data::{RTypedData, TypedData};
 /// # struct Point { x: i32 }
 /// fn init(mrb: &Mrb) -> Result<(), Error> {
 ///     mrb.define_class(c"Point", mrb.class_object())?;
-///     Point::mark_carriers(mrb)
+///     Point::register_classes(mrb)
 /// }
 /// ```
 ///
-/// mruby hands a class its superclass's mark and allocator state when
-/// the class is defined, so a subclass Ruby defines before the type's
-/// carriers are marked carries neither, and wrapping into it panics.
+/// mruby hands a class its superclass's instance layout and allocator
+/// state when the class is defined, so a subclass Ruby defines before
+/// the type's classes are registered carries neither, and wrapping into
+/// it panics.
 ///
 /// The attributes magnus accepts beyond `class` and `name` are GC and
 /// Ractor hints mruby's data type has no counterpart for, and are

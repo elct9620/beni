@@ -16,7 +16,7 @@
 //! `cv_name_p`, `vendor/mruby/mrbgems/mruby-metaprog/src/metaprog.c`;
 //! `mrb_const_name_p`, `vendor/mruby/src/class.c`), and a global name
 //! without `$` keys the `$`-prefixed one, as CRuby's `rb_gv_get` does. A
-//! data carrier's instance variables are the exception: mruby's data type
+//! data object's instance variables are the exception: mruby's data type
 //! has no mark hook, so its hidden ones keep what its payload holds, where
 //! magnus's payload marks.
 

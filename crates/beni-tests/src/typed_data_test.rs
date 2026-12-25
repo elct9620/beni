@@ -17,18 +17,18 @@ struct Other;
 fn define_marked(mrb: &Mrb, name: &core::ffi::CStr) -> RClass {
     let class = mrb
         .define_class(name, mrb.class_object())
-        .expect("defining the carrier class must succeed");
+        .expect("defining the data class must succeed");
     class
         .set_instance_data_tt(mrb)
-        .expect("marking an ordinary class must succeed");
+        .expect("registering an ordinary class must succeed");
     class
 }
 
 fn define_point(mrb: &Mrb) -> RClass {
     define_marked(mrb, c"BeniOther");
     let class = define_marked(mrb, c"BeniPoint");
-    Point::mark_carriers(mrb).expect("marking the point's carrier must succeed");
-    Other::mark_carriers(mrb).expect("marking the other carrier must succeed");
+    Point::register_classes(mrb).expect("registering the point's class must succeed");
+    Other::register_classes(mrb).expect("registering the other's class must succeed");
     class
         .define_method(mrb, c"x", beni::method!(point_x, 0))
         .expect("registering x must succeed");
@@ -122,7 +122,7 @@ fn a_mismatch_raises_mrubys_data_type_error() {
 
     let err = <&Point>::try_convert(mrb.str_new(b"s").unwrap().as_value(), &mrb)
         .err()
-        .expect("a String is no data carrier");
+        .expect("a String is no data object");
     assert_eq!(
         type_error_message(&mrb, err),
         "wrong argument type String (expected C data)"
@@ -130,7 +130,7 @@ fn a_mismatch_raises_mrubys_data_type_error() {
 
     let err = RTypedData::try_convert(beni::value::qnil().as_value(), &mrb)
         .err()
-        .expect("nil is no data carrier");
+        .expect("nil is no data object");
     assert_eq!(
         type_error_message(&mrb, err),
         "wrong argument type nil (expected C data)"
@@ -148,7 +148,7 @@ fn a_mismatch_raises_mrubys_data_type_error() {
 }
 
 #[test]
-fn a_duplicated_carrier_holds_no_payload() {
+fn a_duplicated_data_object_holds_no_payload() {
     let mrb = open_mrb();
     define_point(&mrb);
     let point = mrb.obj_wrap(Point { x: 4 }).as_value();
@@ -159,56 +159,57 @@ fn a_duplicated_carrier_holds_no_payload() {
     assert!(copy.is::<beni::RTypedData>());
     assert!(
         RTypedData::try_convert(copy, &mrb).is_ok(),
-        "a bare carrier is still a data carrier"
+        "a bare data object is still a data object"
     );
 
     let err = copy
         .funcall::<_, _, beni::Value>(&mrb, c"x", ())
-        .expect_err("a bare carrier converts to no Point");
+        .expect_err("a bare data object converts to no Point");
     assert_eq!(
         type_error_message(&mrb, err),
         "uninitialized BeniPoint (expected BeniPoint)"
     );
 }
 
-static UNMARKED_DROPS: AtomicUsize = AtomicUsize::new(0);
+static NEVER_DATA_CLASS_DROPS: AtomicUsize = AtomicUsize::new(0);
 
-struct Unmarked;
+struct NeverDataClass;
 
-impl Drop for Unmarked {
+impl Drop for NeverDataClass {
     fn drop(&mut self) {
-        UNMARKED_DROPS.fetch_add(1, Ordering::SeqCst);
+        NEVER_DATA_CLASS_DROPS.fetch_add(1, Ordering::SeqCst);
     }
 }
 
-static UNMARKED_TYPE: DataType<Unmarked> = DataType::new(c"BeniUnmarked");
+static NEVER_DATA_CLASS: DataType<NeverDataClass> = DataType::new(c"BeniNeverDataClass");
 
-// SAFETY: deliberately broken — `BeniUnmarked` is never marked, which
-// is the contract breach the wrap must turn into a panic.
-unsafe impl TypedData for Unmarked {
+// SAFETY: deliberately broken — `BeniNeverDataClass` is never made a data
+// class, which is the contract breach the wrap must turn into a panic.
+unsafe impl TypedData for NeverDataClass {
     fn class(mrb: &Mrb) -> RClass {
-        mrb.class_get(c"BeniUnmarked")
-            .expect("BeniUnmarked is defined")
+        mrb.class_get(c"BeniNeverDataClass")
+            .expect("BeniNeverDataClass is defined")
     }
 
     fn data_type() -> &'static DataType<Self> {
-        &UNMARKED_TYPE
+        &NEVER_DATA_CLASS
     }
 }
 
 #[test]
-fn wrapping_into_an_unmarked_class_panics_after_reclaiming_the_payload() {
-    UNMARKED_DROPS.store(0, Ordering::SeqCst);
+fn wrapping_into_a_class_that_is_no_data_class_panics_after_reclaiming_the_payload() {
+    NEVER_DATA_CLASS_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    mrb.define_class(c"BeniUnmarked", mrb.class_object())
+    mrb.define_class(c"BeniNeverDataClass", mrb.class_object())
         .expect("defining the class must succeed");
 
     let panicked =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| mrb.wrap(Unmarked))).is_err();
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| mrb.wrap(NeverDataClass)))
+            .is_err();
 
     assert!(panicked, "a broken TypedData contract panics");
     assert_eq!(
-        UNMARKED_DROPS.load(Ordering::SeqCst),
+        NEVER_DATA_CLASS_DROPS.load(Ordering::SeqCst),
         1,
         "the payload is dropped once"
     );
@@ -225,8 +226,8 @@ enum Shape {
 
 static SHAPE_TYPE: DataType<Shape> = DataType::new(c"BeniShape");
 
-// SAFETY: `BeniShape` and its subclasses are marked by the test before
-// any wrap; a subclass of a marked class is marked.
+// SAFETY: `BeniShape` and its subclasses are made data classes by the test
+// before any wrap; a data class's subclass is one too.
 unsafe impl TypedData for Shape {
     fn class(mrb: &Mrb) -> RClass {
         mrb.class_get(c"BeniShape").expect("BeniShape is defined")
@@ -249,7 +250,7 @@ fn a_value_wraps_as_the_class_its_type_names_for_it() {
     let mrb = open_mrb();
     let shape = define_marked(&mrb, c"BeniShape");
     mrb.define_class(c"BeniRound", shape)
-        .expect("a subclass of a marked class is marked");
+        .expect("a data class's subclass is one too");
 
     assert_eq!(
         mrb.wrap(Shape::Round).as_value().classname(&mrb),
@@ -289,7 +290,7 @@ fn counter_bump(_mrb: &Mrb, rb_self: &Counter) -> i32 {
 fn define_counter(mrb: &Mrb) {
     use beni::typed_data::Dup;
     let class = define_marked(mrb, c"BeniCounter");
-    Counter::mark_carriers(mrb).expect("marking the counter's carrier must succeed");
+    Counter::register_classes(mrb).expect("registering the counter's class must succeed");
     class
         .define_method(mrb, c"n", beni::method!(counter_n, 0))
         .expect("registering n must succeed");
@@ -346,7 +347,7 @@ fn clone_keeps_singleton_and_frozen_state_with_a_copied_payload() {
     let original = wrapped.as_value();
     wrapped
         .singleton_class(&mrb)
-        .expect("a carrier has a singleton class")
+        .expect("a data object has a singleton class")
         .define_method(&mrb, c"only_mine", beni::method!(counter_n, 0))
         .expect("registering a singleton method must succeed");
     original.freeze(&mrb);
@@ -401,18 +402,18 @@ fn clone_takes_no_arguments() {
 }
 
 #[test]
-fn a_data_carrier_converts_into_rtypeddata_and_any_other_value_does_not() {
+fn a_data_object_converts_into_rtypeddata_and_any_other_value_does_not() {
     let mrb = open_mrb();
     define_point(&mrb);
-    let carrier = mrb.obj_wrap(Point { x: 1 }).as_value();
+    let object = mrb.obj_wrap(Point { x: 1 }).as_value();
 
-    assert!(RTypedData::from_value(carrier).is_some());
+    assert!(RTypedData::from_value(object).is_some());
     assert!(RTypedData::from_value(mrb.str_new(b"s").unwrap().as_value()).is_none());
     assert!(RTypedData::from_value(beni::value::qnil().as_value()).is_none());
 }
 
 #[test]
-fn a_data_carrier_keeps_an_instance_variable_through_either_handle() {
+fn a_data_object_keeps_an_instance_variable_through_either_handle() {
     let mrb = open_mrb();
     define_point(&mrb);
     let name = mrb.intern(b"@tag").expect("the name interns");
@@ -420,11 +421,11 @@ fn a_data_carrier_keeps_an_instance_variable_through_either_handle() {
     let typed = mrb.obj_wrap(Point { x: 1 });
     typed
         .ivar_set(&mrb, name, 3i32)
-        .expect("assigning on an unfrozen carrier does not raise");
+        .expect("assigning on an unfrozen data object does not raise");
     let untyped = mrb.wrap(Point { x: 2 });
     untyped
         .ivar_set(&mrb, name, 4i32)
-        .expect("assigning on an unfrozen carrier does not raise");
+        .expect("assigning on an unfrozen data object does not raise");
 
     assert_eq!(typed.ivar_get::<_, i32>(&mrb, name).ok(), Some(3));
     assert_eq!(untyped.ivar_get::<_, i32>(&mrb, name).ok(), Some(4));
@@ -436,8 +437,8 @@ struct Tally {
     n: i32,
 }
 
-// A hand-marked class keeps its default allocator, so `new` and
-// `allocate` make bare carriers its `initialize` completes.
+// A data class made by hand keeps its default allocator, so `new` and
+// `allocate` make bare data objects its `initialize` completes.
 #[derive(Debug, PartialEq)]
 struct Seed {
     n: i32,
@@ -445,7 +446,7 @@ struct Seed {
 
 static SEED_TYPE: DataType<Seed> = DataType::new(c"BeniSeed");
 
-// SAFETY: every test using `Seed` marks `BeniSeed` first.
+// SAFETY: every test using `Seed` makes `BeniSeed` a data class first.
 unsafe impl TypedData for Seed {
     fn class(mrb: &Mrb) -> RClass {
         mrb.class_get(c"BeniSeed").expect("BeniSeed is defined")
@@ -497,7 +498,7 @@ fn tally_initialize_copy(mrb: &Mrb, rb_self: RTypedData, orig: &Tally) -> Result
 
 fn define_tally(mrb: &Mrb) -> RClass {
     let class = define_marked(mrb, c"BeniTally");
-    Tally::mark_carriers(mrb).expect("marking the tally's carrier must succeed");
+    Tally::register_classes(mrb).expect("registering the tally's class must succeed");
     class
         .define_method(mrb, c"n", beni::method!(tally_n, 0))
         .expect("registering n must succeed");
@@ -512,13 +513,13 @@ fn define_tally(mrb: &Mrb) -> RClass {
 }
 
 #[test]
-fn initialize_installs_the_payload_into_the_carrier_new_makes() {
+fn initialize_installs_the_payload_into_the_data_object_new_makes() {
     let mrb = open_mrb();
     define_seed(&mrb);
 
     let n = mrb
         .eval::<beni::Value>("BeniSeed.new(5).n")
-        .expect("initialize completes the carrier new made");
+        .expect("initialize completes the data object new made");
 
     assert_eq!(i32::try_convert(n, &mrb).ok(), Some(5));
 }
@@ -547,34 +548,35 @@ fn mrubys_own_copies_keep_subclass_and_frozen_state_through_initialize_copy() {
 }
 
 #[test]
-fn a_frozen_carrier_holding_no_payload_still_installs() {
+fn a_frozen_data_object_holding_no_payload_still_installs() {
     let mrb = open_mrb();
     define_seed(&mrb);
-    let carrier = mrb
+    let object = mrb
         .eval::<beni::Value>("BeniSeed.allocate.freeze")
-        .expect("allocate makes a bare carrier");
-    let carrier = RTypedData::try_convert(carrier, &mrb).expect("a bare carrier is a data carrier");
+        .expect("allocate makes a bare data object");
+    let object =
+        RTypedData::try_convert(object, &mrb).expect("a bare data object is a data object");
 
-    carrier
+    object
         .init(&mrb, Seed { n: 7 })
-        .expect("a frozen bare carrier accepts its payload");
+        .expect("a frozen bare data object accepts its payload");
 
-    assert_eq!(carrier.get::<Seed>(&mrb).map(|seed| seed.n).ok(), Some(7));
+    assert_eq!(object.get::<Seed>(&mrb).map(|seed| seed.n).ok(), Some(7));
 }
 
 #[test]
-fn a_carrier_holding_a_payload_refuses_and_hands_the_offer_back() {
+fn a_data_object_holding_a_payload_refuses_and_hands_the_offer_back() {
     let mrb = open_mrb();
     define_seed(&mrb);
-    let carrier = mrb
+    let object = mrb
         .eval::<beni::Value>("BeniSeed.new(1)")
-        .expect("new completes the carrier");
-    let carrier = RTypedData::try_convert(carrier, &mrb).expect("the seed is a data carrier");
+        .expect("new completes the data object");
+    let object = RTypedData::try_convert(object, &mrb).expect("the seed is a data object");
 
-    let answer = carrier.init(&mrb, Seed { n: 9 });
+    let answer = object.init(&mrb, Seed { n: 9 });
 
     assert_eq!(answer, Err(Seed { n: 9 }));
-    assert_eq!(carrier.get::<Seed>(&mrb).map(|seed| seed.n).ok(), Some(1));
+    assert_eq!(object.get::<Seed>(&mrb).map(|seed| seed.n).ok(), Some(1));
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -598,7 +600,7 @@ fn dup_clone_keeps_the_payload_initialize_copy_installed() {
     use beni::typed_data::Dup;
     let mrb = open_mrb();
     let class = define_marked(&mrb, c"BeniLedger");
-    Ledger::mark_carriers(&mrb).expect("marking the ledger's carrier must succeed");
+    Ledger::register_classes(&mrb).expect("registering the ledger's class must succeed");
     class
         .define_method(&mrb, c"n", beni::method!(ledger_n, 0))
         .expect("registering n must succeed");
@@ -634,7 +636,7 @@ struct Version(i32, i32);
 fn define_version(mrb: &Mrb) {
     use beni::typed_data::{Cmp, Hash, Inspect, IsEql};
     let class = define_marked(mrb, c"BeniVersion");
-    Version::mark_carriers(mrb).expect("marking the version's carrier must succeed");
+    Version::register_classes(mrb).expect("registering the version's class must succeed");
     class
         .define_singleton_method(
             mrb,

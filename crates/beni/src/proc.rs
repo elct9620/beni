@@ -111,16 +111,16 @@ impl Mrb {
         }))
     }
 
-    /// Hand `body` to a data carrier held in the one environment slot of
+    /// Hand `body` to a data object held in the one environment slot of
     /// a C-function proc, so the proc and its copies, which share that
-    /// environment, keep the carrier reachable and the collector drops
+    /// environment, keep the data object reachable and the collector drops
     /// the body with the last of them.
     fn proc_with_body(&self, body: Box<dyn ProcBody>) -> Proc {
         let ptr = Box::into_raw(Box::new(body));
-        // SAFETY: `self` is alive; `Object` accepts a data carrier
+        // SAFETY: `self` is alive; `Object` accepts a data object
         // (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`), and `PROC_BODY` is `'static`
         // and frees exactly the box handed over here.
-        let carrier = unsafe {
+        let object = unsafe {
             sys::mrb_data_object_alloc(
                 self.as_ptr(),
                 self.class_object().as_internal(),
@@ -128,8 +128,8 @@ impl Mrb {
                 PROC_BODY.as_raw(),
             )
         };
-        // SAFETY: `carrier` is the live object just allocated.
-        let env = [unsafe { sys::mrb_obj_value(carrier.cast()) }];
+        // SAFETY: `object` is the live object just allocated.
+        let env = [unsafe { sys::mrb_obj_value(object.cast()) }];
         // SAFETY: `self` is alive; the environment slot is copied from
         // `env`, which outlives the call; the proc answered is live.
         let proc_ = unsafe {
@@ -247,12 +247,12 @@ unsafe extern "C" fn proc_bridge(
 /// Run the running proc's body over the call's arguments and block.
 fn run_body(mrb: &Mrb) -> Result<Value, Error> {
     // SAFETY: the running proc is one `proc_with_body` built, whose one
-    // environment slot holds the carrier of its body.
-    let carrier = unsafe { sys::mrb_proc_cfunc_env_get(mrb.as_ptr(), 0) };
-    // SAFETY: the carrier's data is the box `proc_with_body` handed
-    // over, alive while the running proc keeps the carrier reachable.
+    // environment slot holds the data object of its body.
+    let object = unsafe { sys::mrb_proc_cfunc_env_get(mrb.as_ptr(), 0) };
+    // SAFETY: the data object's data is the box `proc_with_body` handed
+    // over, alive while the running proc keeps the data object reachable.
     let body = unsafe {
-        let rdata = sys::mrb_obj_ptr_func(carrier) as *const sys::RData;
+        let rdata = sys::mrb_obj_ptr_func(object) as *const sys::RData;
         &*((*rdata).data as *const Box<dyn ProcBody>)
     };
     crate::state::args::with_call(mrb, |args, block| body.call(mrb, args, block))

@@ -1,10 +1,10 @@
-//! `DataType<T>`, the data type a carrier is tagged with, and the class
-//! mark that makes a class allocate data carriers (`CDATA`).
+//! `DataType<T>`, the data type a data object is tagged with, and what
+//! makes a class a data class, allocating data objects (`CDATA`).
 //!
 //! A `DataType<T>` is a `'static` descriptor binding an mruby
 //! `mrb_data_type` to the Rust type `T` it carries: its release hook
-//! drops the boxed `T` when the carrier is garbage-collected. mruby
-//! compares descriptors by identity, so a carrier's data type proves its
+//! drops the boxed `T` when the data object is garbage-collected. mruby
+//! compares descriptors by identity, so a data object's data type proves its
 //! payload's Rust type; `typed_data` wraps and reads through it.
 
 use crate::{Error, Mrb, RClass};
@@ -50,8 +50,8 @@ impl<T> DataType<T> {
     }
 
     /// mruby's release hook for this type: drop the boxed `T` the
-    /// carrier owned. Registered in the `mrb_data_type` and invoked by
-    /// the GC (a C frame) when the carrier is collected — so a panic in
+    /// data object owned. Registered in the `mrb_data_type` and invoked by
+    /// the GC (a C frame) when the data object is collected — so a panic in
     /// `T`'s `Drop` is caught here, since unwinding across that frame is
     /// undefined. The drop has no error channel, so the payload is
     /// discarded.
@@ -68,7 +68,7 @@ impl<T> DataType<T> {
     }
 
     /// Pointer to the underlying `mrb_data_type`. mruby stores this in
-    /// each carrier and compares it by identity at extraction, so it
+    /// each data object and compares it by identity at extraction, so it
     /// must outlive every wrapped object — which the `'static` data type
     /// `TypedData` names guarantees.
     #[inline]
@@ -85,19 +85,19 @@ impl<T> DataType<T> {
 }
 
 impl RClass {
-    /// Mark this class, and any class later defined from it, so its
-    /// instances allocate as data carriers (`MRB_TT_CDATA`) for
+    /// Make this class, and any class later defined from it, a data
+    /// class: its instances allocate as data objects (`MRB_TT_CDATA`) for
     /// `typed_data`'s wraps. Only a class whose instances are plain objects
-    /// or already data carriers accepts; a singleton class or a built-in
+    /// or already data objects accepts; a singleton class or a built-in
     /// layout (an exception, a string, a number, …) refuses with a
-    /// `TypeError` and stays unmarked, so mruby never reads a carrier as
+    /// `TypeError` and stays as it was, so mruby never reads a data object as
     /// that layout.
     pub fn set_instance_data_tt(self, mrb: &Mrb) -> Result<(), Error> {
         let tt = crate::class::instance_tt(self.as_internal());
         if tt != sys::MRB_TT_OBJECT && tt != sys::MRB_TT_CDATA {
             return Err(crate::try_convert::type_error(
                 mrb,
-                "can't mark a class to carry Rust data unless its instances are plain objects or data carriers",
+                "can't make a class a data class unless its instances are plain objects or data objects",
             ));
         }
         // SAFETY: `self` originates from the live VM borrowed as `mrb`;

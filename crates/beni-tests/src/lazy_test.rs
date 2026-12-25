@@ -41,7 +41,7 @@ fn try_get_inner_reads_only_what_force_held() {
     assert_eq!(held.to_string(&mrb).expect("UTF-8"), "forced");
 }
 
-#[beni::wrap(class = "BeniLazyCarrier", name = "BeniLazyProbe")]
+#[beni::wrap(class = "BeniLazyObject", name = "BeniLazyProbe")]
 struct Probe(&'static AtomicUsize);
 impl Drop for Probe {
     fn drop(&mut self) {
@@ -55,9 +55,9 @@ static PROBE: Lazy<beni::RTypedData> = Lazy::new(|mrb| mrb.wrap(Probe(&DROPS)));
 #[test]
 fn a_held_value_outlives_the_scope_that_computed_it() {
     let mrb = open_mrb();
-    mrb.define_class(c"BeniLazyCarrier", mrb.class_object())
-        .expect("defining the carrier class must succeed");
-    Probe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    mrb.define_class(c"BeniLazyObject", mrb.class_object())
+        .expect("defining the data class must succeed");
+    Probe::register_classes(&mrb).expect("registering an ordinary class must succeed");
 
     let scope = mrb.arena_scope();
     Lazy::force(&PROBE, &mrb);
@@ -82,11 +82,11 @@ fn enumerated_globals(mrb: &beni::Mrb) -> Vec<String> {
 fn every_record_beni_keeps_shares_one_global() {
     static ROOTED_DROPS: AtomicUsize = AtomicUsize::new(0);
     let mrb = open_mrb();
-    mrb.define_class(c"BeniLazyCarrier", mrb.class_object())
-        .expect("defining the carrier class must succeed");
+    mrb.define_class(c"BeniLazyObject", mrb.class_object())
+        .expect("defining the data class must succeed");
     let before = enumerated_globals(&mrb);
 
-    Probe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    Probe::register_classes(&mrb).expect("registering an ordinary class must succeed");
     Lazy::force(&FORCED, &mrb);
     let wrapped = mrb.wrap(Probe(&ROOTED_DROPS));
     let _root = BoxValue::new(&mrb, wrapped.as_value());

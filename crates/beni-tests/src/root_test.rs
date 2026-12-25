@@ -5,7 +5,7 @@ use beni::{Mrb, RClass, ReprValue, TryConvert, TypedData};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 /// Payload whose `Drop` records that the collector reclaimed its
-/// carrier — the only way to observe a collection from Rust. Each
+/// data object — the only way to observe a collection from Rust. Each
 /// case carries its own probe and counter so one test's VM teardown
 /// cannot perturb another's assertion.
 static ROOTED_DROPS: AtomicUsize = AtomicUsize::new(0);
@@ -49,12 +49,12 @@ impl Drop for SharedProbe {
 }
 
 /// A class whose instances carry a data payload, defined under a
-/// name of its own so the probes cannot collide and marked as the
-/// probe type's carrier.
-fn carrier<T: TypedData>(mrb: &Mrb, name: &'static core::ffi::CStr) -> RClass {
+/// name of its own so the probes cannot collide and registered as
+/// the probe type's.
+fn data_class<T: TypedData>(mrb: &Mrb, name: &'static core::ffi::CStr) -> RClass {
     mrb.define_class(name, mrb.class_object())
-        .expect("defining the carrier class must succeed");
-    T::mark_carriers(mrb).expect("marking an ordinary class must succeed");
+        .expect("defining the data class must succeed");
+    T::register_classes(mrb).expect("registering an ordinary class must succeed");
     T::class(mrb)
 }
 
@@ -62,10 +62,10 @@ fn carrier<T: TypedData>(mrb: &Mrb, name: &'static core::ffi::CStr) -> RClass {
 fn a_registered_value_survives_collection() {
     ROOTED_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    let class = carrier::<RootedProbe>(&mrb, c"BeniRootedHolder");
+    let class = data_class::<RootedProbe>(&mrb, c"BeniRootedHolder");
 
     {
-        // The wrap leaves the carrier in the arena, so the scope's
+        // The wrap leaves the data object in the arena, so the scope's
         // end is what leaves the root as its only hold.
         let scope = mrb.arena_scope();
         let obj = mrb.wrap_as(RootedProbe, class).as_value();
@@ -86,13 +86,13 @@ fn a_registered_value_survives_collection() {
 }
 
 /// The counterpart that proves the assertion above is watching
-/// something: the same carrier without the root is reclaimed by the
+/// something: the same data object without the root is reclaimed by the
 /// same collection.
 #[test]
 fn an_unregistered_value_is_reclaimed_by_the_same_collection() {
     LOOSE_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    let class = carrier::<LooseProbe>(&mrb, c"BeniLooseHolder");
+    let class = data_class::<LooseProbe>(&mrb, c"BeniLooseHolder");
 
     {
         let scope = mrb.arena_scope();
@@ -105,7 +105,7 @@ fn an_unregistered_value_is_reclaimed_by_the_same_collection() {
     assert_eq!(
         LOOSE_DROPS.load(Ordering::SeqCst),
         1,
-        "an unrooted carrier must be reclaimed, or the rooted case proves nothing"
+        "an unrooted data object must be reclaimed, or the rooted case proves nothing"
     );
 }
 
@@ -113,7 +113,7 @@ fn an_unregistered_value_is_reclaimed_by_the_same_collection() {
 fn a_guard_holds_its_value_until_it_is_dropped() {
     GUARDED_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    let class = carrier::<GuardedProbe>(&mrb, c"BeniGuardedHolder");
+    let class = data_class::<GuardedProbe>(&mrb, c"BeniGuardedHolder");
 
     let root = {
         let scope = mrb.arena_scope();
@@ -149,7 +149,7 @@ fn a_guard_holds_its_value_until_it_is_dropped() {
 fn roots_over_one_value_release_independently() {
     SHARED_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    let class = carrier::<SharedProbe>(&mrb, c"BeniSharedHolder");
+    let class = data_class::<SharedProbe>(&mrb, c"BeniSharedHolder");
 
     let survivor = {
         let scope = mrb.arena_scope();
@@ -193,7 +193,7 @@ impl Drop for PermanentProbe {
 fn releasing_a_root_leaves_a_permanent_root_over_the_value() {
     PERMANENT_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    let class = carrier::<PermanentProbe>(&mrb, c"BeniPermanentHolder");
+    let class = data_class::<PermanentProbe>(&mrb, c"BeniPermanentHolder");
 
     {
         let scope = mrb.arena_scope();
@@ -226,8 +226,8 @@ impl Drop for HiddenProbe {
 fn a_hidden_instance_variable_holds_its_value_until_overwritten() {
     HIDDEN_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    let class = carrier::<HiddenProbe>(&mrb, c"BeniHiddenHolder");
-    // The holder is itself a carrier, the place a payload keeps a value.
+    let class = data_class::<HiddenProbe>(&mrb, c"BeniHiddenHolder");
+    // The holder is itself a data object, the place a payload keeps a value.
     let holder = mrb.wrap_as(HiddenProbe, class);
     let _root = BoxValue::new(&mrb, holder.as_value());
 
@@ -262,13 +262,13 @@ fn a_hidden_instance_variable_holds_its_value_until_overwritten() {
 struct HiddenLister;
 
 #[test]
-fn a_carriers_iteration_visits_its_hidden_instance_variables() {
+fn a_data_objects_iteration_visits_its_hidden_instance_variables() {
     let mrb = open_mrb();
-    let class = carrier::<HiddenLister>(&mrb, c"BeniHiddenLister");
+    let class = data_class::<HiddenLister>(&mrb, c"BeniHiddenLister");
     let holder = mrb.wrap_as(HiddenLister, class);
     holder
         .ivar_set(&mrb, "held", 1i32)
-        .expect("a carrier takes a hidden instance variable");
+        .expect("a data object takes a hidden instance variable");
 
     let mut visited = Vec::new();
     holder.ivar_foreach(&mrb, |name, _| {
@@ -296,7 +296,7 @@ impl Drop for ConvertedProbe {
 fn a_guard_converted_into_a_value_leaves_it_held_by_the_arena() {
     use beni::IntoValue;
     let mrb = open_mrb();
-    let class = carrier::<ConvertedProbe>(&mrb, c"BeniConvertedHolder");
+    let class = data_class::<ConvertedProbe>(&mrb, c"BeniConvertedHolder");
 
     let root = {
         let scope = mrb.arena_scope();
@@ -374,7 +374,7 @@ impl Drop for CrowdedProbe {
 fn a_guard_beside_more_than_one_arrays_worth_holds_and_releases_its_value() {
     CROWDED_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    let class = carrier::<CrowdedProbe>(&mrb, c"BeniCrowdedHolder");
+    let class = data_class::<CrowdedProbe>(&mrb, c"BeniCrowdedHolder");
     // As many guards as one Array holds by default
     // (`MRB_ARY_LENGTH_MAX`), the record they share before mruby 4.1.
     let _held: Vec<_> = (0..131072)

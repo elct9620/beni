@@ -29,7 +29,7 @@ Each item is named by its path from the crate root.
 | `sys` | the raw FFI, with `protect` and `catch_unwind` |
 
 `#[beni::wrap]` and `#[derive(beni::TypedData)]` implement `TypedData`
-for the class `mark_carriers` prepares from the gem's `init`.
+for the class `register_classes` registers from the gem's `init`.
 `#[derive(beni::InlineStruct)]` or `#[beni::wrap(..., inline)]` does the
 same for `InlineStruct`, copied through `Inline<T>`. `method!` converts
 the arguments and seals the panic boundary. `sys::protect` turns a raw

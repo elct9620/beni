@@ -3,11 +3,11 @@
 //!
 //! A Rust type implements `TypedData` to name its `DataType` and the
 //! class its values wrap as; `Mrb::wrap` / `Mrb::obj_wrap` box a value
-//! into a data carrier (`CDATA`) of that class, answered as an untyped
+//! into a data object (`CDATA`) of that class, answered as an untyped
 //! `RTypedData` or a typed `Obj<T>` handle, and `&T` / `Obj<T>` convert
 //! back through `TryConvert`. The mruby GC owns a wrapped payload and
 //! drops it through the data type's release hook; nothing on the typed
-//! surface replaces a payload once a carrier holds one.
+//! surface replaces a payload once a data object holds one.
 
 use crate::{
     sys::AsRawValue, Class, DataType, Error, FromValue, IntoValue, Mrb, RClass, ReprValue,
@@ -46,17 +46,17 @@ use core::ops::Deref;
 ///
 /// # Safety
 ///
-/// Every class `class` and `class_for` name must be marked through
-/// `RClass::set_instance_data_tt` before a value wraps into it, so a
-/// wrap allocates a data carrier rather than raising; `mark_carriers`
-/// is where an implementation does that marking. `class_for` names
-/// `class` or a subclass of it.
+/// Every class `class` and `class_for` name must be made a data class
+/// through `RClass::set_instance_data_tt` before a value wraps into it,
+/// so a wrap allocates a data object rather than raising;
+/// `register_classes` is where an implementation does so. `class_for`
+/// names `class` or a subclass of it.
 pub unsafe trait TypedData: Send + Sized + 'static {
     /// The class a value of this type wraps as, and the class a
     /// conversion failure names.
     fn class(mrb: &Mrb) -> RClass;
 
-    /// The data type this Rust type's carriers are tagged with.
+    /// The data type this Rust type's data objects are tagged with.
     fn data_type() -> &'static DataType<Self>;
 
     /// The class one particular value wraps as — `class` unless
@@ -66,15 +66,15 @@ pub unsafe trait TypedData: Send + Sized + 'static {
         Self::class(mrb)
     }
 
-    /// Prepare every class this type names in `mrb` to carry Rust
-    /// data: marked as a carrier, its default allocator undefined.
-    /// This is how an implementation keeps the trait's contract, and
-    /// the embedder calls it once per interpreter while its gems
-    /// install, before any Ruby program runs. Preparing the class
-    /// `class` answers is what an implementation written by hand
-    /// needs; the `wrap` and `TypedData` macros prepare each class
-    /// they name and hold it in the interpreter's carrier record.
-    fn mark_carriers(mrb: &Mrb) -> Result<(), Error> {
+    /// Register every class this type names with `mrb`: made a data
+    /// class, its default allocator undefined. This is how an
+    /// implementation keeps the trait's contract, and the embedder calls
+    /// it once per interpreter while its gems install, before any Ruby
+    /// program runs. The provided one prepares the class `class` answers,
+    /// which is what an implementation written by hand needs; the `wrap`
+    /// and `TypedData` macros prepare each class they name and keep it as
+    /// the class later namings read.
+    fn register_classes(mrb: &Mrb) -> Result<(), Error> {
         let class = Self::class(mrb);
         class.set_instance_data_tt(mrb)?;
         class.undef_default_alloc_func(mrb);
@@ -82,8 +82,8 @@ pub unsafe trait TypedData: Send + Sized + 'static {
     }
 }
 
-/// Untyped handle on a data carrier — an mruby object carrying Rust
-/// data of any data type, or a bare carrier holding none. Mirrors
+/// Untyped handle on a data object — an mruby object carrying Rust
+/// data of any data type, or a bare data object holding none. Mirrors
 /// magnus's `RTypedData`.
 #[repr(transparent)]
 #[derive(Copy, Clone)]
@@ -91,7 +91,7 @@ pub struct RTypedData(Value);
 
 impl RTypedData {
     /// Wrap a `Value` the caller has already determined to be a data
-    /// carrier.
+    /// data object.
     ///
     /// # Safety
     ///
@@ -102,36 +102,36 @@ impl RTypedData {
     }
 
     /// Borrow the payload as a `T`, or answer the `TypeError` mruby's
-    /// data-type check raises when the carrier holds no payload or one
+    /// data-type check raises when the data object holds no payload or one
     /// of another data type.
     #[inline]
     pub fn get<T: TypedData>(self, mrb: &Mrb) -> Result<&T, Error> {
         // SAFETY: the borrow is bounded by `mrb`, and the payload lives
-        // while its carrier stays reachable (the GC validity rule).
+        // while its data object stays reachable (the GC validity rule).
         payload(self.0, mrb).map(|ptr| unsafe { &*ptr })
     }
 
-    /// The payload as a raw pointer, with `get`'s `Err` for a carrier
+    /// The payload as a raw pointer, with `get`'s `Err` for a data object
     /// that holds no `T`. Taking the pointer is safe; dereferencing it
-    /// requires the carrier to stay reachable and the payload to see no
+    /// requires the data object to stay reachable and the payload to see no
     /// aliased write. Mirrors magnus's `RTypedData::as_ptr`.
     #[inline]
     pub fn as_ptr<T: TypedData>(self, mrb: &Mrb) -> Result<*mut T, Error> {
         payload(self.0, mrb).map(<*const T>::cast_mut)
     }
 
-    /// Install `data` as the payload of a carrier holding none — what
-    /// mruby's `dup` and `clone` make of a carrier, as do `new` and
+    /// Install `data` as the payload of a data object holding none — what
+    /// mruby's `dup` and `clone` make of a data object, as do `new` and
     /// `allocate` while its class keeps its default allocator — so its
-    /// `initialize` or `initialize_copy` completes it. A carrier already
+    /// `initialize` or `initialize_copy` completes it. A data object already
     /// holding a payload refuses, handing `data` back. mruby gives a class
-    /// whose instances are data carriers no allocator to fill the payload
+    /// whose instances are data objects no allocator to fill the payload
     /// as it allocates, the step magnus's `define_alloc_func` takes on
     /// CRuby.
     pub fn init<T: TypedData>(self, mrb: &Mrb, data: T) -> Result<(), T> {
-        // SAFETY: an `RTypedData` names a live data carrier.
+        // SAFETY: an `RTypedData` names a live data object.
         let rdata = unsafe { sys::mrb_obj_ptr_func(self.0.as_raw()) } as *mut sys::RData;
-        // SAFETY: as above; the read leaves the carrier unchanged.
+        // SAFETY: as above; the read leaves the data object unchanged.
         if !unsafe { (*rdata).data }.is_null() {
             return Err(data);
         }
@@ -142,9 +142,9 @@ impl RTypedData {
             T::class(mrb).as_value().inspect(mrb),
         );
         let payload = Box::into_raw(Box::new(data));
-        // SAFETY: the carrier holds no payload, so nothing is released or
+        // SAFETY: the data object holds no payload, so nothing is released or
         // lost; the box is handed to it under `T`'s data type, whose
-        // release hook drops it with the carrier.
+        // release hook drops it with the data object.
         unsafe {
             sys::mrb_data_init(self.0.as_raw(), payload.cast(), T::data_type().as_raw());
         }
@@ -152,7 +152,7 @@ impl RTypedData {
     }
 }
 
-/// Typed handle on a data carrier known to hold a `T`. Dereferences to
+/// Typed handle on a data object known to hold a `T`. Dereferences to
 /// the payload. Mirrors magnus's `typed_data::Obj`.
 #[repr(transparent)]
 pub struct Obj<T> {
@@ -170,11 +170,11 @@ impl<T: TypedData> Clone for Obj<T> {
 
 impl<T: TypedData> Obj<T> {
     /// The payload as a raw pointer. Taking the pointer is safe;
-    /// dereferencing it requires the carrier to stay reachable and the
+    /// dereferencing it requires the data object to stay reachable and the
     /// payload to see no aliased write. Mirrors magnus's `Obj::as_ptr`.
     #[inline]
     pub fn as_ptr(obj: Self) -> *mut T {
-        // SAFETY: an `Obj<T>` names a live data carrier; the read leaves
+        // SAFETY: an `Obj<T>` names a live data object; the read leaves
         // it unchanged.
         unsafe {
             let rdata = sys::mrb_obj_ptr_func(obj.inner.0.as_raw()) as *const sys::RData;
@@ -188,8 +188,8 @@ impl<T: TypedData> Deref for Obj<T> {
 
     fn deref(&self) -> &T {
         // SAFETY: an `Obj<T>` is made only by wrapping a `T` or by a
-        // conversion that checked the carrier holds `T`'s data type, and
-        // no typed operation replaces a held payload, so the carrier's
+        // conversion that checked the data object holds `T`'s data type, and
+        // no typed operation replaces a held payload, so the data object's
         // data slot points at a live `T` while it stays reachable.
         unsafe { &*Self::as_ptr(*self) }
     }
@@ -228,8 +228,8 @@ impl Mrb {
     ///
     /// # Panics
     ///
-    /// When `class` cannot carry data — it was never marked, breaking
-    /// `TypedData`'s contract. The payload is dropped first.
+    /// When `class` is no data class, breaking `TypedData`'s contract. The
+    /// payload is dropped first.
     pub fn wrap_as<T: TypedData>(&self, data: T, class: RClass) -> RTypedData {
         if !crate::class::allocates_as(self, class, sys::MRB_TT_CDATA) {
             drop(data);
@@ -240,9 +240,9 @@ impl Mrb {
         }
         let ptr = Box::into_raw(Box::new(data)) as *mut core::ffi::c_void;
         // SAFETY: `self` is alive; `class` is from the same VM and
-        // allocates data carriers, so the allocation does not raise;
+        // allocates data objects, so the allocation does not raise;
         // `ptr` is a freshly leaked `Box<T>`; the data type is
-        // `'static`, so it outlives the carrier.
+        // `'static`, so it outlives the data object.
         let rdata = unsafe {
             sys::mrb_data_object_alloc(
                 self.as_ptr(),
@@ -278,7 +278,7 @@ impl Mrb {
 }
 
 /// Copies a `TypedData` payload across mruby's `dup` and `clone`, which
-/// otherwise copy a carrier without it. Mirrors magnus's
+/// otherwise copy a data object without it. Mirrors magnus's
 /// `typed_data::Dup`; register each as the method it replaces:
 ///
 /// ```
@@ -431,8 +431,8 @@ fn typed<T: TypedData>(inner: RTypedData) -> Obj<T> {
 }
 
 /// The payload of `val` as a `T`, or the `TypeError` mruby's own
-/// `mrb_data_check_type` raises for a value that is no carrier, a
-/// carrier of another data type, or a bare carrier.
+/// `mrb_data_check_type` raises for a value that is no data object,
+/// a data object of another data type, or a bare data object.
 fn payload<T: TypedData>(val: Value, mrb: &Mrb) -> Result<*const T, Error> {
     let ty = T::data_type().as_raw();
     // SAFETY: `mrb` is alive and `val` is from the same VM;
@@ -446,8 +446,8 @@ fn payload<T: TypedData>(val: Value, mrb: &Mrb) -> Result<*const T, Error> {
         // raises the mismatch's `TypeError`, caught by `protect`.
         unsafe { sys::mrb_data_check_type(mrb.as_ptr(), val.as_raw(), ty) };
     })?;
-    // A carrier of `T`'s data type whose payload is NULL is a bare
-    // carrier the check lets through; it is uninitialized all the same.
+    // A data object of `T`'s data type whose payload is NULL is a bare
+    // data object the check lets through; it is uninitialized all the same.
     Err(crate::try_convert::type_error(
         mrb,
         &format!(
@@ -472,17 +472,17 @@ impl TryConvert for RTypedData {
         }
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; a
-            // non-carrier raises mruby's own `TypeError`, caught by
+            // non-data object raises mruby's own `TypeError`, caught by
             // `protect`.
             unsafe { sys::mrb_check_type(mrb.as_ptr(), val.as_raw(), sys::MRB_TT_CDATA) };
         })?;
-        unreachable!("mrb_check_type raises for every value that is no data carrier")
+        unreachable!("mrb_check_type raises for every value that is no data object")
     }
 }
 
 impl<T: TypedData> TryConvert for &T {
     fn try_convert(val: Value, mrb: &Mrb) -> Result<Self, Error> {
-        // SAFETY: the payload lives while its carrier stays reachable,
+        // SAFETY: the payload lives while its data object stays reachable,
         // which the consumer upholds under the GC validity rule, as for
         // magnus's unconstrained typed-data reference.
         payload(val, mrb).map(|ptr| unsafe { &*ptr })

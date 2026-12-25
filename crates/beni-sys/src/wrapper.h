@@ -461,13 +461,13 @@ mrb_undef_value_func(void)
   return mrb_undef_value();
 }
 
-/* Mark a class so its instances allocate as the given vtype.
+/* Make a class's instances allocate as the given vtype.
  * Counterpart to the `MRB_SET_INSTANCE_TT(c, tt)` macro in
  * <mruby/class.h>, which rewrites the instance-type bits of the
  * class's `flags` word. bindgen cannot expand the macro, so the C
  * compiler packs the flags from mruby's own header rather than a
  * Rust-side mirror of the bit layout. A CDATA-backed class calls this
- * with `MRB_TT_CDATA` so instances allocate as data carriers. */
+ * with `MRB_TT_CDATA` so instances allocate as data objects. */
 static inline void
 mrb_set_instance_tt_func(struct RClass *c, enum mrb_vtype tt)
 {

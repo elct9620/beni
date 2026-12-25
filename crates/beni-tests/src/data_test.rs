@@ -5,8 +5,8 @@ use beni::{FromValue, IntoValue, RObject, TypedData};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Payload with no observable drop — the value wrapped where only the
-/// carrier's class matters.
-#[beni::wrap(class = "BeniDataMarkedBase", name = "BeniHolder")]
+/// data object's class matters.
+#[beni::wrap(class = "BeniDataClassBase", name = "BeniHolder")]
 struct Holder {
     tag: i32,
 }
@@ -30,10 +30,10 @@ fn release_hook_drops_the_boxed_value_on_close() {
         let mrb = open_mrb();
         let class = mrb
             .define_class(c"BeniDropHolder", mrb.class_object())
-            .expect("defining the carrier class must succeed");
-        DropProbe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+            .expect("defining the data class must succeed");
+        DropProbe::register_classes(&mrb).expect("registering an ordinary class must succeed");
 
-        // Root the carrier so it survives until close, then let the
+        // Root the data object so it survives until close, then let the
         // VM drop: `mrb_close` sweeps it and invokes the release hook.
         let obj = mrb.wrap_as(DropProbe, class).as_value();
         mrb.gv_set(c"$beni_data_probe", obj)
@@ -65,16 +65,16 @@ fn release_hook_runs_on_the_thread_the_interpreter_was_carried_to() {
     let mrb = open_mrb();
     let class = mrb
         .define_class(c"BeniThreadHolder", mrb.class_object())
-        .expect("defining the carrier class must succeed");
-    ThreadProbe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+        .expect("defining the data class must succeed");
+    ThreadProbe::register_classes(&mrb).expect("registering an ordinary class must succeed");
 
-    // Root the carrier so nothing collects it before the close that
+    // Root the data object so nothing collects it before the close that
     // happens on the far thread.
     let obj = mrb.wrap_as(ThreadProbe, class).as_value();
     mrb.gv_set(c"$beni_thread_probe", obj)
         .expect("the name interns");
 
-    let carrier = std::thread::spawn(move || {
+    let closer = std::thread::spawn(move || {
         let id = std::thread::current().id();
         drop(mrb);
         id
@@ -83,7 +83,7 @@ fn release_hook_runs_on_the_thread_the_interpreter_was_carried_to() {
     .expect("the thread carrying the interpreter ran to completion");
 
     assert_ne!(
-        carrier,
+        closer,
         std::thread::current().id(),
         "the close must have happened away from this thread"
     );
@@ -91,7 +91,7 @@ fn release_hook_runs_on_the_thread_the_interpreter_was_carried_to() {
         *RELEASED_ON
             .lock()
             .expect("the probe mutex is never poisoned"),
-        Some(carrier),
+        Some(closer),
         "the payload is released wherever its interpreter is reached from"
     );
 }
@@ -116,10 +116,10 @@ fn release_hook_contains_a_panicking_drop_on_close() {
         let mrb = open_mrb();
         let class = mrb
             .define_class(c"BeniPanicHolder", mrb.class_object())
-            .expect("defining the carrier class must succeed");
-        PanicOnDrop::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+            .expect("defining the data class must succeed");
+        PanicOnDrop::register_classes(&mrb).expect("registering an ordinary class must succeed");
 
-        // Root the carrier so `mrb_close` sweeps it and invokes the
+        // Root the data object so `mrb_close` sweeps it and invokes the
         // release hook, which drops a payload whose `Drop` panics.
         let obj = mrb.wrap_as(PanicOnDrop, class).as_value();
         mrb.gv_set(c"$beni_data_panic", obj)
@@ -135,22 +135,22 @@ fn release_hook_contains_a_panicking_drop_on_close() {
     );
 }
 
-/// `err` is the marking refusal: a `TypeError` naming the layouts that
-/// accept the mark.
-fn assert_mark_refused(mrb: &beni::Mrb, err: beni::Error) {
+/// `err` is the data-class refusal: a `TypeError` naming the layouts that
+/// can become a data class.
+fn assert_data_class_refused(mrb: &beni::Mrb, err: beni::Error) {
     let message = err.message(mrb);
     match err {
         beni::Error::Exception(exc) => assert_eq!(exc.class(mrb).name(mrb), "TypeError"),
         other => panic!("the refusal must carry an exception, got {other:?}"),
     }
     assert!(
-        message.contains("plain objects or data carriers"),
-        "the refusal must name the layouts that accept the mark: {message}"
+        message.contains("plain objects or data objects"),
+        "the refusal must name the layouts a data class can come from: {message}"
     );
 }
 
 #[test]
-fn marking_refuses_a_singleton_class_so_no_carrier_shares_it() {
+fn a_data_class_refuses_a_singleton_class_so_no_data_object_shares_it() {
     let mrb = open_mrb();
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"data_singleton_test.rb");
@@ -162,16 +162,16 @@ fn marking_refuses_a_singleton_class_so_no_carrier_shares_it() {
         .singleton_class(&mrb)
         .expect("an ordinary object has a singleton class");
 
-    mrb.define_class(c"BeniDataMarkedBase", mrb.class_object())
+    mrb.define_class(c"BeniDataClassBase", mrb.class_object())
         .expect("defining the holder's class must succeed");
-    Holder::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    Holder::register_classes(&mrb).expect("registering an ordinary class must succeed");
 
     let err = singleton
         .set_instance_data_tt(&mrb)
-        .expect_err("a singleton class must refuse the mark");
-    assert_mark_refused(&mrb, err);
+        .expect_err("a singleton class must refuse to become a data class");
+    assert_data_class_refused(&mrb, err);
 
-    // Left unmarked, the singleton class allocates no carrier that would
+    // Left as it was, the singleton class allocates no data object that would
     // share it with the object it belongs to.
     let wrapped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         mrb.wrap_as(Holder { tag: 1 }, singleton)
@@ -180,7 +180,7 @@ fn marking_refuses_a_singleton_class_so_no_carrier_shares_it() {
 }
 
 #[test]
-fn marking_refuses_an_exception_class_so_its_instances_stay_exceptions() {
+fn a_data_class_refuses_an_exception_class_so_its_instances_stay_exceptions() {
     let mrb = open_mrb();
     let exception = mrb
         .class_get(c"Exception")
@@ -195,8 +195,8 @@ fn marking_refuses_an_exception_class_so_its_instances_stay_exceptions() {
     for class in [exception, runtime_error, own] {
         let err = class
             .set_instance_data_tt(&mrb)
-            .expect_err("an exception class must refuse the mark");
-        assert_mark_refused(&mrb, err);
+            .expect_err("an exception class must refuse to become a data class");
+        assert_data_class_refused(&mrb, err);
         let still = <beni::ExceptionClass as beni::FromValue>::from_value(class.as_value())
             .expect("the refused class is still an exception class");
         assert!(still
@@ -207,7 +207,7 @@ fn marking_refuses_an_exception_class_so_its_instances_stay_exceptions() {
 }
 
 #[test]
-fn marking_refuses_every_built_in_layout_so_its_instances_keep_it() {
+fn a_data_class_refuses_every_built_in_layout_so_its_instances_keep_it() {
     let mrb = open_mrb();
     mrb.eval::<beni::Value>("class BeniDataRefusedString < String; end")
         .expect("defining the String subclass must succeed");
@@ -228,11 +228,11 @@ fn marking_refuses_every_built_in_layout_so_its_instances_keep_it() {
         let class = mrb.class_get(name).expect("the class is defined");
         let err = class
             .set_instance_data_tt(&mrb)
-            .expect_err("a built-in layout must refuse the mark");
-        assert_mark_refused(&mrb, err);
+            .expect_err("a built-in layout must refuse to become a data class");
+        assert_data_class_refused(&mrb, err);
     }
 
-    // Left unmarked, each class still allocates in its own layout: strings
+    // Left as it was, each class still allocates in its own layout: strings
     // and floats box, and the subclass's instances are strings its
     // inherited methods read.
     assert_eq!(
@@ -250,22 +250,22 @@ fn marking_refuses_every_built_in_layout_so_its_instances_keep_it() {
 }
 
 #[test]
-fn a_class_defined_from_a_marked_class_carries_data_and_accepts_the_mark() {
+fn a_class_defined_from_a_data_class_is_one_and_accepts_again() {
     let mrb = open_mrb();
     let base = mrb
-        .define_class(c"BeniDataMarkedBase", mrb.class_object())
+        .define_class(c"BeniDataClassBase", mrb.class_object())
         .expect("defining the base class must succeed");
-    Holder::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    Holder::register_classes(&mrb).expect("registering an ordinary class must succeed");
     let derived = mrb
-        .define_class(c"BeniDataMarkedDerived", base)
+        .define_class(c"BeniDataClassDerived", base)
         .expect("defining the subclass must succeed");
 
-    // A class defined from a marked class is marked too.
+    // A class defined from a data class is one too.
     let obj = mrb.wrap_as(Holder { tag: 3 }, derived);
     assert_eq!(obj.get::<Holder>(&mrb).map(|h| h.tag).ok(), Some(3));
     derived
         .set_instance_data_tt(&mrb)
-        .expect("a class whose instances are data carriers accepts the mark");
+        .expect("a class whose instances are data objects accepts again");
 }
 
 /// `err` is mruby's allocator refusal for `class`.
@@ -282,15 +282,15 @@ fn assert_allocator_undefined(mrb: &beni::Mrb, err: beni::Error, class: &str) {
 fn an_undefined_allocator_refuses_new_and_allocate_but_not_a_wrap_or_copy() {
     let mrb = open_mrb();
     let class = mrb
-        .define_class(c"BeniDataMarkedBase", mrb.class_object())
+        .define_class(c"BeniDataClassBase", mrb.class_object())
         .expect("defining the class must succeed");
-    Holder::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    Holder::register_classes(&mrb).expect("registering an ordinary class must succeed");
 
-    for src in ["BeniDataMarkedBase.new", "BeniDataMarkedBase.allocate"] {
+    for src in ["BeniDataClassBase.new", "BeniDataClassBase.allocate"] {
         let err = mrb
             .eval::<beni::Value>(src)
             .expect_err("Ruby cannot allocate the class");
-        assert_allocator_undefined(&mrb, err, "BeniDataMarkedBase");
+        assert_allocator_undefined(&mrb, err, "BeniDataClassBase");
     }
 
     // A wrap and mruby's copies allocate without the default allocator.
@@ -300,7 +300,7 @@ fn an_undefined_allocator_refuses_new_and_allocate_but_not_a_wrap_or_copy() {
         let copied = wrapped
             .as_value()
             .funcall::<_, _, beni::Value>(&mrb, copy, ())
-            .expect("copying a carrier still allocates");
+            .expect("copying a data object still allocates");
         assert!(copied.is_kind_of(&mrb, class));
     }
 }
@@ -332,14 +332,14 @@ fn only_a_class_defined_after_the_allocator_is_undefined_inherits_it() {
 fn a_payload_reads_back_as_a_raw_pointer_through_either_handle() {
     let mrb = open_mrb();
     let class = mrb
-        .define_class(c"BeniDataMarkedBase", mrb.class_object())
+        .define_class(c"BeniDataClassBase", mrb.class_object())
         .expect("defining the class must succeed");
-    Holder::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    Holder::register_classes(&mrb).expect("registering an ordinary class must succeed");
 
     let obj = mrb.obj_wrap_as(Holder { tag: 9 }, class);
     let raw = beni::typed_data::Obj::as_ptr(obj);
     assert!(core::ptr::eq(raw, &*obj));
-    let untyped = beni::RTypedData::from_value(obj.as_value()).expect("a data carrier");
+    let untyped = beni::RTypedData::from_value(obj.as_value()).expect("a data object");
     assert_eq!(untyped.as_ptr::<Holder>(&mrb).ok(), Some(raw));
     assert!(untyped.as_ptr::<DropProbe>(&mrb).is_err());
 }

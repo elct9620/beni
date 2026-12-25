@@ -120,7 +120,7 @@ typed:
   mrb_bigint_p: "`RBignum::from_value` — the arbitrary-width tag, magnus's `RBignum`"
   mrb_module_p: "`RModule::from_value`, the downcast reading the value tag"
   mrb_proc_p: "`Proc::from_value`, the downcast reading the value tag"
-  mrb_proc_new_cfunc_with_env: "`Mrb::proc_new`, `Mrb::proc_from_fn` — the Rust body rides in a data carrier held in the proc's one environment slot, which the proc and its copies share (`mrb_proc_new_cfunc_with_env`, `mrb_proc_copy`, `vendor/mruby/src/proc.c`), so the collector drops the body with the last of them"
+  mrb_proc_new_cfunc_with_env: "`Mrb::proc_new`, `Mrb::proc_from_fn` — the Rust body rides in a data object held in the proc's one environment slot, which the proc and its copies share (`mrb_proc_new_cfunc_with_env`, `mrb_proc_copy`, `vendor/mruby/src/proc.c`), so the collector drops the body with the last of them"
   mrb_range_p: "`Range::from_value`, the downcast reading the value tag"
   mrb_sclass_p: "`RClass::is_singleton` on a `RClass::from_value` handle — the downcast accepts the class and singleton-class tags alike, and mruby keeps `singleton_class?` in the class-ext gem"
   mrb_string_p: "`RString::from_value`, the downcast reading the value tag"
@@ -156,13 +156,13 @@ typed:
   mrb_cv_get: Module::cvar_get
   mrb_mod_cv_set: "`Module::cvar_set` — `mrb_cv_set` is a forwarding wrapper whose body is `mrb_mod_cv_set(mrb, mrb_class_ptr(mod), sym, v)` (`mrb_cv_set`, `vendor/mruby/src/variable.c`), so the two write alike for every class handle"
   mrb_cv_set: Module::cvar_set
-  mrb_data_check_get_ptr: "`TryConvert` for `&T` / `Obj<T>` and `RTypedData::get` — the type-checked read of a carrier's payload"
+  mrb_data_check_get_ptr: "`TryConvert` for `&T` / `Obj<T>` and `RTypedData::get` — the type-checked read of a data object's payload"
   mrb_data_check_type: "`TryConvert` for `&T` / `Obj<T>` and `RTypedData::get` — a mismatch surfaces the `TypeError` this check raises, protected into an `Err`"
   mrb_data_get_ptr: "`TryConvert` for `&T` / `Obj<T>` and `RTypedData::get` — the raising read, whose body is `mrb_data_check_type` then `DATA_PTR` (`mrb_data_get_ptr`, `vendor/mruby/src/etc.c`); the `TypeError` it raises is the `Err` those reads answer"
-  mrb_data_init: "`RTypedData::init` — installs a payload into a carrier holding none, refusing one that holds a payload; `typed_data::Dup::clone` installs a clone of the payload into the bare carrier `mrb_obj_clone` made"
+  mrb_data_init: "`RTypedData::init` — installs a payload into a data object holding none, refusing one that holds a payload; `typed_data::Dup::clone` installs a clone of the payload into the bare data object `mrb_obj_clone` made"
   mrb_istruct_ptr: "`Inline::get` and `Inline::set` — read and replace the payload by copy, the only access to it the typed surface hands out"
   mrb_istruct_size: "`InlineStruct` — the payload bound a type must fit, held at compile time"
-  mrb_data_object_alloc: "`Mrb::wrap_as`, and `wrap` / `obj_wrap` / `obj_wrap_as` through it — an unmarked class, which breaks `TypedData`'s contract, is refused from its flags before allocating, so the payload is reclaimed and the wrap panics rather than raising across the boundary"
+  mrb_data_object_alloc: "`Mrb::wrap_as`, and `wrap` / `obj_wrap` / `obj_wrap_as` through it — a class that is no data class, which breaks `TypedData`'s contract, is refused from its flags before allocating, so the payload is reclaimed and the wrap panics rather than raising across the boundary"
   mrb_define_alias: "`Module::define_alias` with name keys — interns and routes through `mrb_define_alias_id`"
   mrb_alias_method: "`Module::define_alias` — `mrb_define_alias_id` is a forwarding wrapper whose body is `mrb_alias_method(mrb, klass, a, b)` (`mrb_define_alias_id`, `vendor/mruby/src/class.c`), taking the same arguments"
   mrb_define_alias_id: "`Module::define_alias` with `Id` keys (the symbol-or-name key, both names keyed independently)"
@@ -400,17 +400,17 @@ extensions:
     Cached qnil/qtrue/qfalse/qundef singletons over `mrb_nil_value` /
     `mrb_true_value` / `mrb_false_value` / `mrb_undef_value`.
   DataType: >-
-    Typed CDATA carrier over `mrb_data_type` + `mrb_data_object_alloc`,
+    Typed data object over `mrb_data_type` + `mrb_data_object_alloc`,
     reached through `TypedData`, magnus's shape: a Rust type names its own
-    `DataType` and class, so a wrap and a read take no descriptor. The class
-    mark is a separate class-setup step (`RClass::set_instance_data_tt`) that
-    magnus has no counterpart for, since mruby allocates a carrier only from
-    a marked class; `TypedData`'s unsafe contract makes every class it names
-    a marked one, which keeps wrapping infallible. The mark is refused unless
-    the class allocates plain objects or is already a carrier, so no built-in
-    layout is read as a carrier. The `DataType::dfree` release hook wraps the
-    payload drop in `catch_unwind` so a panicking `T::drop` cannot unwind
-    across the C frame of mruby's GC sweep, where unwinding is undefined.
+    `DataType` and class, so a wrap and a read take no descriptor. Making a
+    class a data class is a separate step (`RClass::set_instance_data_tt`) that
+    magnus has no counterpart for, since mruby allocates a data object only
+    from one; `TypedData`'s unsafe contract makes every class it names a data
+    class, which keeps wrapping infallible. It is refused unless the class
+    allocates plain objects or data objects, so no built-in layout is read as
+    a data object. The `DataType::dfree` release hook wraps the payload drop
+    in `catch_unwind` so a panicking `T::drop` cannot unwind across the C
+    frame of mruby's GC sweep, where unwinding is undefined.
   convert: >-
     `IntoValue` / `FromValue` trait conversions (magnus-style) layered on
     the value box/unbox primitives, including `FromValue for String` and

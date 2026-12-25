@@ -412,7 +412,7 @@ names and rejects every other value:
 | `Exception` | an exception object |
 | `RObject` | an ordinary object — what `Object.new` allocates, and `new` on any class whose instances no other row names |
 | `Fiber` / `RStruct` / `RSet` / `RComplex` / `RRational` | a Fiber / Struct / Set / Complex / Rational, from the gem defining each |
-| `RTypedData` | a data carrier, holding a payload or not |
+| `RTypedData` | a data object, holding a payload or not |
 | `RInlineStruct` | an inline struct of any type |
 | `RCptr` | a bare C pointer a C extension boxed |
 
@@ -456,7 +456,7 @@ the `IntoValue` rows marked "always" also raise nothing and run no Ruby:
 | a typed handle on a Ruby value: every Type discrimination handle but `Qundef`, the `TryConvert`-only handles `NumericValue`, `Time`, `RFile`, and `Enumerator`, and `Obj<T>` | yields that same value | `IntoValue`, always |
 | `Id` | boxes into the symbol value it names | `IntoValue`, always |
 | `BoxValue<T>` | yields the rooted value, held in the arena before the root is released | `IntoValue` |
-| `T: TypedData` | a data carrier: a new instance of the class its type names for it, as `obj_wrap` does | `IntoValue`, for every type keeping the `TypedData` contract |
+| `T: TypedData` | a data object: a new instance of the class its type names for it, as `obj_wrap` does | `IntoValue`, for every type keeping the `TypedData` contract |
 | `Inline<T>` | the handle's own value, an inline struct | `IntoValue`, for every type keeping the `InlineStruct` contract |
 | a `T` the `InlineStruct` macros implement | a new instance of its type's class, as `Inline::new` does | `IntoValue`, for every type keeping the `InlineStruct` contract |
 | `String` / `&str` / `char` | a new String of its UTF-8 bytes | `TryIntoValue` |
@@ -621,12 +621,12 @@ owned type when every element type is.
 
 ##### TryConvert data
 
-Data targets convert a data carrier or an inline struct:
+Data targets convert a data object or an inline struct:
 
 | Target | Converts | Result |
 |---|---|---|
-| `RTypedData` | any data carrier, holding a payload or not | typed handle |
-| `&T` / `Obj<T>` for `T: TypedData` | a data carrier holding a payload of `T`'s data type | reference to the payload, or typed handle |
+| `RTypedData` | any data object, holding a payload or not | typed handle |
+| `&T` / `Obj<T>` for `T: TypedData` | a data object holding a payload of `T`'s data type | reference to the payload, or typed handle |
 | `Inline<T>`, or a `T` the `InlineStruct` macros implement, for `T: InlineStruct` | an inline struct whose class belongs to `T` | typed handle, or a copy of the payload |
 
 Every other value surfaces a `TypeError`. For `&T` / `Obj<T>` it is the one
@@ -634,16 +634,16 @@ mruby's own data-type check raises:
 
 | Target | Value | `TypeError` message |
 |---|---|---|
-| `RTypedData`, `&T` / `Obj<T>` | no data carrier | "wrong argument type *value* (expected C data)" |
-| `&T` / `Obj<T>` | a carrier of another data type | "wrong argument type *name* (expected *T name*)" |
-| `&T` / `Obj<T>` | a carrier holding no payload | "uninitialized *class* (expected *T name*)" |
+| `RTypedData`, `&T` / `Obj<T>` | no data object | "wrong argument type *value* (expected C data)" |
+| `&T` / `Obj<T>` | a data object of another data type | "wrong argument type *name* (expected *T name*)" |
+| `&T` / `Obj<T>` | a data object holding no payload | "uninitialized *class* (expected *T name*)" |
 | `Inline<T>` / `T: InlineStruct` | any other value | "wrong argument type *value* (expected *T name*)" |
 
 For `RTypedData` and the inline struct targets, *value* is named as mruby's own
 type check names it. *name* is the other data type's name and *class* the
-carrier's class. *T name* is the name `T`'s data type declares, or for an
+data object's class. *T name* is the name `T`'s data type declares, or for an
 inline struct target the name `T` declares. The reference borrows the payload
-for as long as its carrier stays reachable.
+for as long as its data object stays reachable.
 
 ##### Numeric quantities
 
@@ -1050,8 +1050,8 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's slice of a collection length; reading an instance-variable holder's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the parse radix is invalid; a strict parse's bytes are not a valid integer in the radix; a parsed integer is beyond the configured integer width of an archive without bigint; a strict parse's bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`), or its begin falls before the collection start (`RangeError`, whose message renders the Range through its `to_s`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice answers its begin offset and selected length |
 | Builds to a caller's length: a string copy, C-string, capacity, or concatenation; an array or hash capacity; an array from a slice; keys / values; a `TryIntoValue` conversion, and each operation taking one | a length past its limit, or a hash capacity past mruby's table (`ArgumentError`) | `Result` |
 | Allocates an instance without dispatching: a class's bare allocation | the class is a singleton class, its default allocator is undefined, or its instances are of an immediate or C-pointer type (`TypeError`) | `Result` |
-| Marks a class so its instances carry Rust data; prepares a `TypedData` type's carrier classes in an interpreter | the class's instances are neither plain objects nor data carriers: a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number (`TypeError`); preparing also when a class path resolves to no class, or to a value that is not a class | `Result` |
-| Reads a data carrier's payload through an `RTypedData` handle; copies a carrier through `typed_data::Dup`'s `clone` | the carrier holds no payload, or one of another data type (`TypeError`); `clone` also when it is passed an argument (`ArgumentError`), the copy's `initialize_copy` raises, or that `initialize_copy` installs a payload of another data type (`TypeError`) | `Result` |
+| Makes a class a data class; registers a `TypedData` type's classes with an interpreter | the class's instances are neither plain objects nor data objects: a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number (`TypeError`); registering also when a class path resolves to no class, or to a value that is not a class | `Result` |
+| Reads a data object's payload through an `RTypedData` handle; copies a data object through `typed_data::Dup`'s `clone` | the data object holds no payload, or one of another data type (`TypeError`); `clone` also when it is passed an argument (`ArgumentError`), the copy's `initialize_copy` raises, or that `initialize_copy` installs a payload of another data type (`TypeError`) | `Result` |
 | Prepares an `InlineStruct` type's class in an interpreter; converts a value to an inline struct of a type; replaces an inline struct's payload | preparing: the class's instances are not plain objects and the class does not belong to the same type (`TypeError`), or the class path resolves to no class or to a value that is not a class; converting: the value is no inline struct of the type (`TypeError`); replacing: the receiver is frozen (`FrozenError`) | `Result` |
 | Reads the call's arguments by shape: a scan read or the single-argument read in a method registered for any arity; a named keyword read of a keyword hash; a block read | the call does not fit the read's shape: too few or too many positionals; an argument or keyword value of the wrong type; a missing required block; a missing required keyword; a keyword no list names when the read collects no rest. A scan read of an array-handle splat and an optional block alone fits every call | `Result` |
 | Compiles and runs Ruby source, under a caller's compile context or one borrowed for the load | the source does not parse; the context's filename is too long to be a symbol; from mruby 4.1, a name the program carries finds no dynamic symbol slot; a codegen step fails; the program raises while it runs | `Result`; a parse failure carries a parse message, every other failure carries the exception |
@@ -1431,12 +1431,12 @@ mruby keeps state its C code reads back unchecked under names no Ruby program ca
 
 | Namespace | Operations | Admits |
 |---|---|---|
-| instance variable | every instance-variable operation | `@`, then identifier characters; on a data carrier, any name |
+| instance variable | every instance-variable operation | `@`, then identifier characters; on a data object, any name |
 | class variable | every class-variable operation | `@@`, then identifier characters |
 | constant | constant operations, class and module definition and lookup, `define_global_const` | an ASCII uppercase letter, then identifier characters |
 | global variable | every global-variable operation | every name, `$` prefixed when it lacks one |
 
-An identifier character is an ASCII letter or digit, `_`, or any non-ASCII byte. An instance or class variable needs at least one, and its first is not a digit. A data carrier admits every name because its hidden instance variables keep what its payload holds. A global key without `$` names the global with one, as CRuby's `rb_gv_get` and `rb_gv_set` do.
+An identifier character is an ASCII letter or digit, `_`, or any non-ASCII byte. An instance or class variable needs at least one, and its first is not a digit. A data object admits every name because its hidden instance variables keep what its payload holds. A global key without `$` names the global with one, as CRuby's `rb_gv_get` and `rb_gv_set` do.
 
 ##### Refused names
 
@@ -1694,27 +1694,27 @@ A class handle allocates an instance without running `initialize`, mirroring `ma
 
 ##### Typed data contract
 
-A Rust-owned value backs an mruby object through the data-carrier mechanism (`CDATA`), in `magnus`'s typed-data shape. A Rust type opts in by implementing the `unsafe` `TypedData` trait.
+A Rust-owned value backs an mruby object through the data-object mechanism (`CDATA`), in `magnus`'s typed-data shape. A Rust type opts in by implementing the `unsafe` `TypedData` trait.
 
 | Trait item | Meaning |
 |---|---|
 | data type | a `'static` descriptor carrying the name mruby diagnostics show; its release drops the payload |
 | class | the class its values wrap as, optionally per value: that class or a subclass |
-| `mark_carriers` | marks, for one interpreter, the class the implementation's own `class` answers |
+| `register_classes` | makes the class the implementation's own `class` answers a data class in one interpreter |
 
-The implementer upholds the trait's contract: every class it names is marked to carry data, as below, before a value wraps into it. The macros below replace `mark_carriers` with one preparing every class they name. A data type belongs to one Rust type, so a carrier of `T`'s data type holds a `T`.
+The implementer upholds the trait's contract: every class it names is a data class, as below, before a value wraps into it. The macros below replace `register_classes` with one registering every class they name. A data type belongs to one Rust type, so a data object of `T`'s data type holds a `T`.
 
-##### Carrier marking
+##### Data classes
 
-A class is marked so its instances are data carriers holding Rust data, and a class defined from a marked superclass is marked too. Marking is fallible.
+A class is made a data class, whose instances are data objects holding Rust data. A class defined from a data class is a data class too. Making one is fallible.
 
-| Class | Mark |
+| Class | Made a data class |
 |---|---|
-| instances are plain objects or data carriers | accepted |
+| instances are plain objects or data objects | accepted |
 | a singleton class, whose one instance is the object it belongs to | `Err` carrying a `TypeError` |
 | instances have a built-in layout of their own | `Err` carrying a `TypeError` |
 
-Built-in layouts are an exception, a string, an array, a hash, a range, a proc, a number, and a class or module, subclasses included. A rejecting class stays unmarked, so every instance keeps the layout mruby's own methods read.
+Built-in layouts are an exception, a string, an array, a hash, a range, a proc, a number, and a class or module, subclasses included. A rejected class stays as it was, so every instance keeps the layout mruby's own methods read.
 
 ##### Allocator undefinition
 
@@ -1724,7 +1724,7 @@ A class's default allocator is undefined in one call, mirroring `magnus`'s `unde
 |---|---|
 | Ruby's `new` and `allocate`, and the bare allocation | mruby's `TypeError` "allocator undefined for *class*" |
 | a wrap into it | still allocates |
-| `dup` / `clone` of one of its carriers | still allocates |
+| `dup` / `clone` of one of its data objects | still allocates |
 
 ##### Typed data wrapping
 
@@ -1734,9 +1734,9 @@ A `TypedData` value wraps as a new instance of the class its type names for it, 
 |---|---|
 | wrap, type keeping its contract | does not fail |
 | wrap into a class that cannot carry data | contract broken: reclaims the payload and panics rather than raising across the boundary |
-| carrier collected | the collector releases the payload, on whichever thread reaches the interpreter |
+| data object collected | the collector releases the payload, on whichever thread reaches the interpreter |
 
-The mruby garbage collector owns a wrapped payload and releases it on whichever thread reaches the interpreter, so a type is `TypedData` only if it can cross threads. The collector never traces into a payload. A value a payload keeps past the frame that stored it stays valid only through a GC validity rule exemption. The exemptions are a hidden instance variable of its carrier, or a root.
+The mruby garbage collector owns a wrapped payload and releases it on whichever thread reaches the interpreter, so a type is `TypedData` only if it can cross threads. The collector never traces into a payload. A value a payload keeps past the frame that stored it stays valid only through a GC validity rule exemption. The exemptions are a hidden instance variable of its data object, or a root.
 
 ##### Payload access
 
@@ -1748,24 +1748,24 @@ A wrapped payload reads back as `&T` through three paths.
 | an `RTypedData` handle's read | that rule's `Result` |
 | an `Obj<T>` handle | dereferences to the payload it was converted or wrapped with |
 
-The handle paths also answer the payload as a raw `*mut T`, mirroring `magnus`'s `as_ptr`: the `RTypedData` handle with its read's `Result`, the `Obj<T>` handle always. Taking the pointer is safe; dereferencing it is `unsafe`, the caller keeping the carrier reachable and the payload free of aliased writes.
+The handle paths also answer the payload as a raw `*mut T`, mirroring `magnus`'s `as_ptr`: the `RTypedData` handle with its read's `Result`, the `Obj<T>` handle always. Taking the pointer is safe; dereferencing it is `unsafe`, the caller keeping the data object reachable and the payload free of aliased writes.
 
-A payload is installed only into a carrier holding none, and nothing on the typed surface replaces or removes one once a carrier holds it. A reference therefore stays valid for as long as its carrier stays reachable.
+A payload is installed only into a data object holding none, and nothing on the typed surface replaces or removes one once a data object holds it. A reference therefore stays valid for as long as its data object stays reachable.
 
 ##### Payload installation
 
-mruby gives a class whose instances are data carriers no allocator of its own: its `new` and `allocate` while its default allocator stands, and mruby's `dup` and `clone` of one of its carriers, make a carrier holding no payload. A payload is installed into such a carrier through its `RTypedData` handle, so a Ruby-side `initialize` or `initialize_copy` gives the carrier its payload. `magnus` has no counterpart, CRuby's allocator filling a payload as it allocates.
+mruby gives a class whose instances are data objects no allocator of its own: its `new` and `allocate` while its default allocator stands, and mruby's `dup` and `clone` of one of its data objects, make a data object holding no payload. A payload is installed into such a data object through its `RTypedData` handle, so a Ruby-side `initialize` or `initialize_copy` gives the data object its payload. `magnus` has no counterpart, CRuby's allocator filling a payload as it allocates.
 
-| Carrier | Install |
+| Data object | Install |
 |---|---|
-| holds no payload, frozen or not | installs the payload; the carrier converts as `T` from then on |
+| holds no payload, frozen or not | installs the payload; the data object converts as `T` from then on |
 | already holds a payload | refused: the offered payload handed back, the held one unchanged |
 
-The carrier's class is `T`'s class or a subclass of it, which a debug build asserts. An install into a carrier of another class completes, and the carrier converts as `T`.
+The data object's class is `T`'s class or a subclass of it, which a debug build asserts. An install into a data object of another class completes, and the data object converts as `T`.
 
-##### Carrier copies
+##### Data object copies
 
-mruby's `dup` and `clone` of a data carrier copy the object without its payload, leaving a carrier that holds none and converts to no `T`. A type that is `TypedData` and `Clone` copies its payload through `typed_data::Dup`, mirroring `magnus`'s.
+mruby's `dup` and `clone` of a data object copy the object without its payload, leaving a data object that holds none and converts to no `T`. A type that is `TypedData` and `Clone` copies its payload through `typed_data::Dup`, mirroring `magnus`'s.
 
 | Method | Behavior |
 |---|---|
@@ -1774,7 +1774,7 @@ mruby's `dup` and `clone` of a data carrier copy the object without its payload,
 
 A method returning `dup`'s answer wraps it as a new instance. `clone` installs a clone of the payload into the copy, unless the copy's `initialize_copy` installed one of its own, which the copy keeps. It keeps the receiver's singleton class and frozen state and runs its `initialize_copy`. It takes no arguments, as mruby's own does not: an argument surfaces the `ArgumentError` mruby raises for a wrong argument count. A raising `initialize_copy` surfaces as an `Err`.
 
-##### Carrier comparisons
+##### Data object comparisons
 
 Four helper traits, mirroring `magnus`'s, give a `TypedData` type a Ruby method from a Rust trait it implements. Each registers as the method it defines:
 
@@ -1811,39 +1811,39 @@ A `class` path's segments are fetched one after another, so `"Outer::Inner"` nam
 
 A segment is fetched as the typed surface fetches any constant. No `const_get` method takes part, so a program defining one changes nothing a path resolves to.
 
-##### Carrier preparation
+##### Class registration
 
-`TypedData::mark_carriers` prepares every class a generated implementation names, the type's own and each enum variant's, in the interpreter at hand. This is how the macros uphold the `TypedData` contract. For each class it does the following:
+`TypedData::register_classes` registers every class a generated implementation names, the type's own and each enum variant's, with the interpreter at hand. This is how the macros uphold the `TypedData` contract. For each class it does the following:
 
 1. Resolve the path.
-2. Mark the class to carry data.
+2. Make the class a data class.
 3. Undefine the class's default allocator.
-4. Hold the class in the interpreter's carrier record for the naming site — the type's own `class` or one enum variant's.
+4. Register the class with the interpreter, for the type's own `class` or for that enum variant.
 
-It surfaces an `Err` when a path resolves to no class, resolves to a value that is not a class, or names a class that refuses the mark. Marking a naming site the record already holds resolves its path again and replaces what it holds. The embedder calls `mark_carriers` for each type in each interpreter while installing its gems, before any Ruby program runs, so every path resolves against the classes the embedder defined.
+It surfaces an `Err` when a path resolves to no class, resolves to a value that is not a class, or names a class that cannot be a data class. Registering a type again resolves each path again and replaces the class registered for it. The embedder calls `register_classes` for each type in each interpreter while installing its gems, before any Ruby program runs, so every path resolves against the classes the embedder defined.
 
-mruby hands a class its superclass's mark and allocator state when the class is defined.
+mruby hands a class its superclass's instance layout and allocator state when the class is defined.
 
 | Class defined from the type's class | Carries |
 |---|---|
-| before `mark_carriers` marks it | neither; wrapping into it breaks the contract as an unmarked class does |
-| by a Ruby program | both, since marking while gems install precedes every class a Ruby program defines |
+| before `register_classes` registers that class | neither; wrapping into it breaks the contract as any class that is no data class does |
+| by a Ruby program | both, since registering while gems install precedes every class a Ruby program defines |
 
-##### Carrier record use
+##### Registered classes
 
-A carrier record holds each class as a lazy value, so it is kept inside the interpreter holding it and keeps its class reachable for as long as that interpreter lives. It is named as no Ruby global variable, so no guest program reads or writes it. No class crosses from one interpreter to another, and each interpreter is marked on its own.
+A registered class is held as a lazy value, so it is kept inside the interpreter it is registered with and stays reachable for as long as that interpreter lives. It is named as no Ruby global variable, so no guest program reads or writes it. No class crosses from one interpreter to another, and a type registers with each interpreter on its own.
 
 | Reader | Answers |
 |---|---|
-| a generated `TypedData::class` | the class the carrier record holds for that naming site |
-| a generated enum variant's class | the class the carrier record holds for that naming site |
-| either, for a naming site the record holds no class for | panics, naming the `mark_carriers` call that puts it there |
+| a generated `TypedData::class` | the class registered for the type |
+| a generated enum variant's class | the class registered for that variant |
+| either, before its class is registered | panics, naming the `register_classes` call that registers it |
 
 Wrapping resolves no constant and dispatches no Ruby method, so what a Ruby program binds over a path changes no class a value wraps into.
 
 ##### Inline struct contract
 
-A Rust value also backs an mruby object as an inline struct (`ISTRUCT`), mruby's layout for plain data stored inside the object itself. A Rust type opts in by implementing the `unsafe` `InlineStruct` trait, which requires `bytemuck::Pod` and `Send`. The type names the class its values wrap as and the name diagnostics show for it. `InlineStruct::mark_carriers` prepares that class in one interpreter.
+A Rust value also backs an mruby object as an inline struct (`ISTRUCT`), mruby's layout for plain data stored inside the object itself. A Rust type opts in by implementing the `unsafe` `InlineStruct` trait, which requires `bytemuck::Pod` and `Send`. The type names the class its values wrap as and the name diagnostics show for it. `InlineStruct::register_classes` registers that class with one interpreter.
 
 | Constraint | Consequence |
 |---|---|
@@ -1851,17 +1851,17 @@ A Rust value also backs an mruby object as an inline struct (`ISTRUCT`), mruby's
 | alignment exceeds a pointer's | does not compile as an `InlineStruct` |
 | `Pod` admits no `Value` or typed handle | holds no value; the collector never traces its payload; no instance variables |
 
-##### Inline struct marking
+##### Inline struct classes
 
-`mark_carriers` resolves the class path as the `TypedData` macros resolve theirs, marks the class so its instances are inline structs, and undefines its default allocator. It holds the class in the interpreter's carrier record together with the type it belongs to, and as that type's class, replacing the class an earlier `mark_carriers` of the type held. A class belongs to an `InlineStruct` type when the nearest class in its ancestry the record holds, the class itself or a superclass, is held for that type.
+`register_classes` resolves the class path as the `TypedData` macros resolve theirs, makes the class's instances inline structs, and undefines its default allocator. It registers the class with the interpreter as the type's class, replacing the class an earlier `register_classes` of the type registered, and records which type the class belongs to. A class belongs to an `InlineStruct` type when the nearest class in its ancestry with a recorded type, the class itself or a superclass, is recorded for that type.
 
-A generated `InlineStruct::class` answers the type's class the record holds, and panics naming `mark_carriers` when the record holds none.
+A generated `InlineStruct::class` answers the type's registered class, and panics naming `register_classes` when none is registered.
 
 | Class | Outcome |
 |---|---|
-| instances are plain objects | accepts the mark |
-| belongs to the same type | accepts the mark |
-| any other, an inline-struct class mruby or a C gem defined included | refuses with a `TypeError`; stays unmarked |
+| instances are plain objects | accepted |
+| belongs to the same type | accepted |
+| any other, an inline-struct class mruby or a C gem defined included | refused with a `TypeError`; stays as it was |
 | path resolves to no class, or to a non-class value | `Err` |
 
 ##### Inline struct handle
@@ -1956,7 +1956,7 @@ Rooting keeps its record inside the interpreter. A guest program that enumerates
 |---|---|---|
 | never-released roots | mruby's entry | mruby's registry, no entry |
 | releasable roots | beni's entry | mruby's registry, no entry |
-| lazy values and carrier records | beni's entry | beni's entry |
+| lazy values and registered classes | beni's entry | beni's entry |
 
 Neither entry is named as a Ruby global variable, and neither record is an object `ObjectSpace` enumerates, so no guest program can read or write it; the entry's name is visible to enumeration alone.
 
@@ -2359,7 +2359,7 @@ rule; the consumer upholds it.
 | Kept reachable by | Exempt for as long as |
 |---|---|
 | a root | the root lives |
-| a hidden instance variable of a data carrier | the carrier stays reachable and the variable keeps that value |
+| a hidden instance variable of a data object | the data object stays reachable and the variable keeps that value |
 
 ##### Domain Crossing
 
@@ -2599,19 +2599,19 @@ as `>= 4.1` or `< 4.1`.
 | A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as a symbol-or-name key | surfaced as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure answers instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
 | From mruby 4.1, a new name given to a creating intern other than the static one, or carried by a program being compiled, while a sweep leaves the interpreter at its limit of dynamic symbols | surfaced as a Rust `Err` carrying the `RuntimeError` "symbol table overflow", never unwinds across FFI |
 | A name the instance-variable, class-variable, or constant namespace does not admit, given to an operation in it | surfaced as a Rust `Err` carrying the namespace's `NameError`, without acting; a total predicate answers `false` |
-| A class whose instances are neither plain objects nor data carriers — a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number — marked to carry Rust data | surfaced as a Rust `Err` carrying a `TypeError`; the class stays unmarked |
-| A `TypedData` value wrapped as an instance of a class that cannot carry data — one never marked, breaking the `TypedData` contract | the payload not yet handed to a carrier is reclaimed, never leaked, and the wrap panics; nothing unwinds across FFI |
-| A `TypedData` type's carriers marked in an interpreter where a path resolves to no class, resolves to a value that is not a class, or names a class that refuses the mark | surfaced as a Rust `Err`; whichever classes it marked before the failure stay marked and held |
-| An `InlineStruct` type's class marked in an interpreter where the path resolves to no class or to a value that is not a class, or names a class whose instances are not plain objects and that does not belong to the same type | surfaced as a Rust `Err`; the class stays unmarked |
-| An `InlineStruct` value wrapped as an instance of a class whose instances are not inline structs — one never marked, breaking the `InlineStruct` contract | the wrap panics; nothing unwinds across FFI |
+| A class whose instances are neither plain objects nor data objects — a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number — made a data class | surfaced as a Rust `Err` carrying a `TypeError`; the class stays as it was |
+| A `TypedData` value wrapped as an instance of a class that is no data class, breaking the `TypedData` contract | the payload not yet handed to a data object is reclaimed, never leaked, and the wrap panics; nothing unwinds across FFI |
+| A `TypedData` type's classes registered with an interpreter where a path resolves to no class, resolves to a value that is not a class, or names a class that cannot be a data class | surfaced as a Rust `Err`; whichever classes it registered before the failure stay registered |
+| An `InlineStruct` type's class registered with an interpreter where the path resolves to no class or to a value that is not a class, or names a class whose instances are not plain objects and that does not belong to the same type | surfaced as a Rust `Err`; the class stays as it was |
+| An `InlineStruct` value wrapped as an instance of a class whose instances are not inline structs, breaking the `InlineStruct` contract | the wrap panics; nothing unwinds across FFI |
 | A value converted to an inline struct of a type it is not, or an inline struct's payload replaced while it is frozen | surfaced as a Rust `Err` carrying the `TypeError` or `FrozenError`, never unwinds across FFI |
-| A macro-implemented `TypedData` type naming a class — through a wrap or `TypedData::class` — at a naming site the interpreter's carrier record holds no class for, or a macro-implemented `InlineStruct` type naming its class while the record holds none for it | panics, naming the `mark_carriers` call that records it; a value being wrapped is dropped, never leaked, and nothing unwinds across FFI |
+| A macro-implemented `TypedData` type naming a class — through a wrap or `TypedData::class` — before that class is registered with the interpreter, or a macro-implemented `InlineStruct` type naming its class before it is registered | panics, naming the `register_classes` call that registers it; a value being wrapped is dropped, never leaked, and nothing unwinds across FFI |
 | Ruby's `new` or `allocate` on a class whose default allocator is undefined | raises mruby's `TypeError` "allocator undefined for *class*"; reached through the typed surface, surfaced as a Rust `Err` |
 | A bare allocation of a singleton class, of a class whose default allocator is undefined, or of a class whose instances are of an immediate or C-pointer type | surfaced as a Rust `Err` carrying mruby's `TypeError`; nothing is allocated |
 | A `wrap` or `TypedData` derive missing `class`, given an attribute the macros do not accept, a value holding a NUL byte, or a `class` path holding an empty segment, or applied to a type with generic parameters or lifetimes | a compile error naming the offending attribute, value, or generics; nothing is generated |
 | An `InlineStruct` derive or `wrap(inline)` applied to an enum, a union, or a type with generic parameters or lifetimes, given an attribute it does not accept, or applied to a type that is not `bytemuck::Pod` or exceeds three pointer widths in size or a pointer's alignment | a compile error; nothing usable is generated |
 | Installing user data into an interpreter whose slot already holds a value | refused; the offered value handed back and the held value unchanged |
-| Installing a payload into a data carrier that already holds one | refused; the offered payload handed back and the held payload unchanged |
+| Installing a payload into a data object that already holds one | refused; the offered payload handed back and the held payload unchanged |
 | A hash walk the running release ends because a visit changed its pairs — by its iterate closure or by a pair's conversion re-entering the VM | surfaced as a Rust `Err` carrying the error mruby raises, never unwinds across FFI; the walk hands over only pairs the hash held during the walk |
 | Dumping a Proc backed by a C function, or a dump mruby cannot complete | surfaced as a Rust `Err` carrying an exception, no bytes produced |
 | A precompiled bytecode blob the interpreter cannot read as a program | surfaced as a Rust `Err` carrying a `ScriptError` whose message names which structural check failed; nothing runs |
@@ -2654,11 +2654,13 @@ as `>= 4.1` or `< 4.1`.
 | compile context | a top-level local variable scope, and a filename stamp once one is set, shared by every load compiled through it; a program compiled under a filename-stamped one raises exceptions carrying a source-line backtrace. A load given no context borrows one with no filename for its own duration |
 | parse message | the line, column, and message text beni reports one compiler diagnostic in — an error or a warning; a failure the compiler recorded no diagnostic for is reported in the same shape |
 | exception class | `Exception` itself or an ordinary class descending from it — never a singleton class — so every instance it allocates is an exception; the class an `ExceptionClass` handle names |
-| carrier record | one interpreter's record of the class each naming site of a macro-implemented `TypedData` type — its own `class` or an enum variant's — was marked as, and of each class an `InlineStruct` type was marked as together with the type it belongs to and the class `mark_carriers` last prepared for it; `mark_carriers` writes it and every naming of such a class, and every conversion to an inline struct, reads it |
-| instance-variable holder | an object mruby lets hold instance variables — a plain object, a class or module (a singleton class included), a hash, a data carrier, or an exception; reached through `RObject`, `RClass`, `RModule`, `ExceptionClass`, `RHash`, `RTypedData`, `Obj<T>`, or `Exception` |
+| data object | an mruby object in the `CDATA` layout, holding a Rust-owned payload of one data type or none |
+| data class | a class whose instances are data objects |
+| registered class | the class one interpreter holds for a macro-implemented `TypedData` type, for one of its enum variants, or for an `InlineStruct` type; `register_classes` registers it, and every naming of the type's class reads it |
+| instance-variable holder | an object mruby lets hold instance variables — a plain object, a class or module (a singleton class included), a hash, a data object, or an exception; reached through `RObject`, `RClass`, `RModule`, `ExceptionClass`, `RHash`, `RTypedData`, `Obj<T>`, or `Exception` |
 | inline struct | an object in mruby's `ISTRUCT` layout, holding up to three pointer widths of plain data inside the object itself — no heap payload, no release hook, no instance variables |
-| hidden instance variable | an instance variable of a data carrier whose name does not begin with `@`, which no Ruby program can read, write, list, or remove; only a caller of the embedder API reaches it |
-| plain object | an instance in the ordinary object layout `Object` and `BasicObject` give their instances, rather than a built-in type's own layout (an exception, a string, a number, …) or a data carrier's; a class allocates its instances in the layout its superclass allocated in when the class was defined |
+| hidden instance variable | an instance variable of a data object whose name does not begin with `@`, which no Ruby program can read, write, list, or remove; only a caller of the embedder API reaches it |
+| plain object | an instance in the ordinary object layout `Object` and `BasicObject` give their instances, rather than a built-in type's own layout (an exception, a string, a number, …) or a data object's; a class allocates its instances in the layout its superclass allocated in when the class was defined |
 | target declaration | a `target <name>` entry in the Rakefile block — names one build target to verify; its own block holds the target's toolchain references |
 | toolchain reference | a block-less `toolchain <name>` inside a target declaration's block — requests the named toolchain for vendoring |
 | toolchain definition | a top-level `toolchain <name>` block carrying `version` and `sha256` — one checksum, or a table of one per build platform — replaces the named toolchain's built-in pair; a `prism` one also selects `prism` |

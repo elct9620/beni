@@ -248,7 +248,7 @@ impl<T: crate::TypedData> Object for crate::typed_data::Obj<T> {}
 impl Object for crate::Exception {}
 
 /// The id `name` keys among `holder`'s instance variables: any name on a
-/// data carrier, whose hidden ones keep what its payload holds, and only
+/// data object, whose hidden ones keep what its payload holds, and only
 /// a name Ruby could write on any other holder.
 fn ivar_key<K: IntoId>(mrb: &Mrb, holder: Value, name: K) -> Result<crate::Id, Error> {
     if holder.tag() == sys::MRB_TT_CDATA {

@@ -1,6 +1,6 @@
 use crate::attr::{
-    beni_attribute, carrier_site, class_and_name, derive_attribute, reject_field_attributes,
-    site_ident, variant_class, CarrierSite,
+    beni_attribute, class_and_name, class_ident, derive_attribute, registered_class,
+    reject_field_attributes, variant_class, RegisteredClass,
 };
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -41,27 +41,27 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
     let (class, name) = class_and_name(attr)?;
 
     let ident = &input.ident;
-    let own = carrier_site(site_ident("CLASS"), &class, "TypedData")?;
-    let variants = variant_sites(&input.data)?;
+    let own = registered_class(class_ident("CLASS"), &class, "TypedData")?;
+    let variants = variant_classes(&input.data)?;
     let class_for = class_for(&variants, variant_count(&input.data));
     reject_field_attributes(&input.data)?;
 
-    let own_site = &own.ident;
-    let sites = core::iter::once(&own).chain(variants.iter().map(|(_, site)| site));
-    let decls = sites.clone().map(|site| &site.decl);
-    let marks = sites.map(|CarrierSite { ident, path, .. }| {
-        quote! { mrb.mark_carrier_site(&#ident, #path)?; }
+    let own_ident = &own.ident;
+    let classes = core::iter::once(&own).chain(variants.iter().map(|(_, class)| class));
+    let decls = classes.clone().map(|class| &class.decl);
+    let registrations = classes.map(|RegisteredClass { ident, path, .. }| {
+        quote! { mrb.register_class(&#ident, #path)?; }
     });
 
-    // Every class the implementation names is marked as it is named,
-    // which is the contract `unsafe impl TypedData` asks of it.
+    // Every class the implementation names is made a data class as it
+    // registers, which is the contract `unsafe impl TypedData` asks of it.
     Ok(quote! {
         const _: () = {
             #(#decls)*
 
             unsafe impl ::beni::TypedData for #ident {
                 fn class(mrb: &::beni::Mrb) -> ::beni::RClass {
-                    mrb.get_inner(&#own_site)
+                    mrb.get_inner(&#own_ident)
                 }
 
                 fn data_type() -> &'static ::beni::DataType<Self> {
@@ -69,8 +69,8 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
                     &DATA_TYPE
                 }
 
-                fn mark_carriers(mrb: &::beni::Mrb) -> ::core::result::Result<(), ::beni::Error> {
-                    #(#marks)*
+                fn register_classes(mrb: &::beni::Mrb) -> ::core::result::Result<(), ::beni::Error> {
+                    #(#registrations)*
                     ::core::result::Result::Ok(())
                 }
 
@@ -80,33 +80,33 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
     })
 }
 
-/// The naming site of each enum variant carrying `#[beni(class = "...")]`,
+/// The class of each enum variant carrying `#[beni(class = "...")]`,
 /// beside the variant it names.
-fn variant_sites(data: &Data) -> Result<Vec<(&syn::Ident, CarrierSite)>, Error> {
+fn variant_classes(data: &Data) -> Result<Vec<(&syn::Ident, RegisteredClass)>, Error> {
     let Data::Enum(data) = data else {
         return Ok(Vec::new());
     };
-    let mut sites = Vec::new();
+    let mut classes = Vec::new();
     for (index, variant) in data.variants.iter().enumerate() {
         if let Some(attr) = beni_attribute(&variant.attrs)? {
-            let class = variant_class(attr)?;
-            let ident = site_ident(&format!("VARIANT_{index}"));
-            sites.push((&variant.ident, carrier_site(ident, &class, "TypedData")?));
+            let path = variant_class(attr)?;
+            let ident = class_ident(&format!("VARIANT_{index}"));
+            classes.push((&variant.ident, registered_class(ident, &path, "TypedData")?));
         }
     }
-    Ok(sites)
+    Ok(classes)
 }
 
 /// `class_for` answering each variant's own class, for an enum whose
 /// variants carry `#[beni(class = "...")]`; nothing otherwise. A variant
 /// without a class of its own answers the type's class.
-fn class_for(variants: &[(&syn::Ident, CarrierSite)], count: usize) -> TokenStream {
+fn class_for(variants: &[(&syn::Ident, RegisteredClass)], count: usize) -> TokenStream {
     if variants.is_empty() {
         return TokenStream::new();
     }
-    let arms = variants.iter().map(|(variant, site)| {
-        let site = &site.ident;
-        quote! { Self::#variant { .. } => mrb.get_inner(&#site) }
+    let arms = variants.iter().map(|(variant, class)| {
+        let lazy = &class.ident;
+        quote! { Self::#variant { .. } => mrb.get_inner(&#lazy) }
     });
     let rest =
         (variants.len() < count).then(|| quote! { _ => <Self as ::beni::TypedData>::class(mrb), });

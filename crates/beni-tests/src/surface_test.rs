@@ -128,7 +128,7 @@ fn full_api_surface_is_reachable_from_outside() {
         #[repr(C)]
         struct Inlined(u32);
         let _ = Inline::<Inlined>::new;
-        let _ = Mrb::mark_inline_carrier_site::<Inlined>;
+        let _ = Mrb::register_inline_class::<Inlined>;
     }
     let _ = DataType::<i32>::new;
     let _ = beni::value::Lazy::<RClass>::new;
@@ -372,7 +372,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::incremental_gc;
     let _ = Mrb::intern;
     let _ = Mrb::intern_static;
-    let _ = Mrb::mark_carrier_site;
+    let _ = Mrb::register_class;
     let _ = Mrb::module_new;
     let _ = Mrb::str_new_static;
     let _ = beni::Id::dump;

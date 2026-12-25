@@ -122,8 +122,8 @@ fn only_gc_step_collects_while_the_scheduler_drives_collection() {
     let mrb = open_mrb();
     let class = mrb
         .define_class(c"BeniSteppedHolder", mrb.class_object())
-        .expect("defining the carrier class must succeed");
-    SteppedProbe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+        .expect("defining the data class must succeed");
+    SteppedProbe::register_classes(&mrb).expect("registering an ordinary class must succeed");
     mrb.gc_scheduler_driven(true)
         .expect("an enabled collector hands over");
     {

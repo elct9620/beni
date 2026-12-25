@@ -24,8 +24,8 @@ struct Stringly;
 #[beni::wrap(class = "BeniWrapBase")]
 struct Based;
 
-#[beni::wrap(class = "BeniWrapUnmarked")]
-struct Unmarked;
+#[beni::wrap(class = "BeniWrapUnregistered")]
+struct Unregistered;
 
 #[derive(beni::TypedData)]
 #[beni(class = "BeniWrapShape")]
@@ -65,7 +65,7 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
 fn a_nested_path_names_its_class_and_prepares_it_to_carry_data() {
     let mrb = open_mrb();
     define(&mrb, "module BeniWrapOuter; class Inner; end; end");
-    Nested::mark_carriers(&mrb).expect("the path names a class");
+    Nested::register_classes(&mrb).expect("the path names a class");
 
     let wrapped = mrb.wrap(Nested);
 
@@ -84,8 +84,8 @@ fn a_nested_path_names_its_class_and_prepares_it_to_carry_data() {
 fn the_data_type_is_named_after_the_class_unless_named_otherwise() {
     let mrb = open_mrb();
     define(&mrb, "class BeniWrapDefaultName; end");
-    CustomName::mark_carriers(&mrb).expect("the path names a class");
-    DefaultName::mark_carriers(&mrb).expect("the path names a class");
+    CustomName::register_classes(&mrb).expect("the path names a class");
+    DefaultName::register_classes(&mrb).expect("the path names a class");
 
     let custom = mrb.wrap(CustomName).as_value();
     let default = mrb.wrap(DefaultName).as_value();
@@ -103,18 +103,21 @@ fn a_path_naming_no_class_surfaces_an_error() {
     let mrb = open_mrb();
     define(&mrb, "BeniWrapMissing = 1");
 
-    let err = Missing::mark_carriers(&mrb).expect_err("the path names no class");
+    let err = Missing::register_classes(&mrb).expect_err("the path names no class");
 
     assert_eq!(err.message(&mrb), "1 is not a class");
 }
 
 #[test]
-fn a_class_refusing_the_mark_surfaces_an_error() {
+fn a_class_with_a_built_in_layout_surfaces_an_error() {
     let mrb = open_mrb();
 
-    let err = Stringly::mark_carriers(&mrb).expect_err("a string's layout refuses the mark");
+    let err =
+        Stringly::register_classes(&mrb).expect_err("a string's layout cannot be a data class");
 
-    assert!(err.message(&mrb).contains("carry Rust data"));
+    assert!(err
+        .message(&mrb)
+        .contains("can't make a class a data class"));
     assert!(
         mrb.eval::<beni::Value>("String.new").is_ok(),
         "a refused class keeps its allocator"
@@ -125,7 +128,7 @@ fn a_class_refusing_the_mark_surfaces_an_error() {
 fn each_variant_wraps_as_its_own_class_or_the_types() {
     let mrb = open_mrb();
     define(&mrb, "class BeniWrapShape; class Circle < self; end; end");
-    Shape::mark_carriers(&mrb).expect("both paths name classes");
+    Shape::register_classes(&mrb).expect("both paths name classes");
 
     let circle = mrb.wrap(Shape::Circle).as_value();
     let square = mrb.wrap(Shape::Square).as_value();
@@ -141,7 +144,7 @@ fn an_enum_whose_every_variant_names_a_class_wraps_each_as_it() {
         &mrb,
         "class BeniWrapSign; class Plus < self; end; class Minus < self; end; end",
     );
-    Sign::mark_carriers(&mrb).expect("every path names a class");
+    Sign::register_classes(&mrb).expect("every path names a class");
 
     let plus = mrb.wrap(Sign::Plus).as_value();
     let minus = mrb.wrap(Sign::Minus).as_value();
@@ -158,18 +161,18 @@ fn a_subclass_defined_before_the_class_is_named_cannot_be_wrapped_into() {
         "class BeniWrapBase; end; class BeniWrapEarly < BeniWrapBase; end",
     );
     let early = class(&mrb, "BeniWrapEarly");
-    Based::mark_carriers(&mrb).expect("the path names a class");
+    Based::register_classes(&mrb).expect("the path names a class");
 
     let wrapped = catch_unwind(AssertUnwindSafe(|| mrb.wrap_as(Based, early)));
 
-    assert!(wrapped.is_err(), "the earlier subclass took no mark");
+    assert!(wrapped.is_err(), "the earlier subclass is no data class");
 }
 
 #[test]
 fn a_subclass_defined_after_the_class_is_named_carries_data() {
     let mrb = open_mrb();
     define(&mrb, "class BeniWrapBase; end");
-    Based::mark_carriers(&mrb).expect("the path names a class");
+    Based::register_classes(&mrb).expect("the path names a class");
     define(&mrb, "class BeniWrapLate < BeniWrapBase; end");
     let late = class(&mrb, "BeniWrapLate");
 
@@ -184,8 +187,8 @@ fn each_interpreter_resolves_its_own_class() {
     let second = open_mrb();
     define(&first, "module BeniWrapOuter; class Inner; end; end");
     define(&second, "module BeniWrapOuter; class Inner; end; end");
-    Nested::mark_carriers(&first).expect("the path names a class");
-    Nested::mark_carriers(&second).expect("the path names a class");
+    Nested::register_classes(&first).expect("the path names a class");
+    Nested::register_classes(&second).expect("the path names a class");
 
     let in_first = first.wrap(Nested);
     let in_second = second.wrap(Nested);
@@ -199,27 +202,27 @@ fn each_interpreter_resolves_its_own_class() {
 }
 
 #[test]
-fn naming_a_class_whose_carriers_are_unmarked_panics() {
+fn naming_a_class_whose_name_is_unregistered_panics() {
     let mrb = open_mrb();
-    define(&mrb, "class BeniWrapUnmarked; end");
+    define(&mrb, "class BeniWrapUnregistered; end");
 
-    let payload = catch_unwind(AssertUnwindSafe(|| mrb.wrap(Unmarked)))
+    let payload = catch_unwind(AssertUnwindSafe(|| mrb.wrap(Unregistered)))
         .err()
         .unwrap();
 
     let message = panic_message(payload);
-    assert!(message.starts_with("BeniWrapUnmarked was never marked as a carrier class"));
+    assert!(message.starts_with("BeniWrapUnregistered is not registered with this interpreter"));
     assert!(
-        message.contains("mark_carriers"),
-        "the panic names what would have marked it: {message}"
+        message.contains("register_classes"),
+        "the panic names what would have registered it: {message}"
     );
 }
 
 #[test]
-fn a_program_redefining_const_get_names_no_carrier_class() {
+fn a_program_redefining_const_get_names_no_registered_class() {
     let mrb = open_mrb();
     define(&mrb, "class BeniWrapDefaultName; end");
-    DefaultName::mark_carriers(&mrb).expect("the path names a class");
+    DefaultName::register_classes(&mrb).expect("the path names a class");
     define(
         &mrb,
         "class BeniWrapImpostor; end; def Object.const_get(name); BeniWrapImpostor; end",
@@ -231,10 +234,10 @@ fn a_program_redefining_const_get_names_no_carrier_class() {
 }
 
 #[test]
-fn a_program_binding_over_the_path_names_no_carrier_class() {
+fn a_program_binding_over_the_path_names_no_registered_class() {
     let mrb = open_mrb();
     define(&mrb, "class BeniWrapDefaultName; end");
-    DefaultName::mark_carriers(&mrb).expect("the path names a class");
+    DefaultName::register_classes(&mrb).expect("the path names a class");
     define(&mrb, "Object.const_set(:BeniWrapDefaultName, Class.new)");
 
     let wrapped = mrb.wrap(DefaultName);
@@ -247,16 +250,16 @@ fn a_program_binding_over_the_path_names_no_carrier_class() {
 }
 
 #[test]
-fn no_named_class_allocates_an_empty_carrier_after_marking() {
+fn no_named_class_allocates_an_empty_data_object_once_registered() {
     let mrb = open_mrb();
     define(&mrb, "class BeniWrapShape; class Circle < self; end; end");
 
-    Shape::mark_carriers(&mrb).expect("both paths name classes");
+    Shape::register_classes(&mrb).expect("both paths name classes");
 
     for src in ["BeniWrapShape.allocate", "BeniWrapShape::Circle.allocate"] {
         let err = mrb
             .eval::<beni::Value>(src)
-            .expect_err("no program allocates an empty carrier");
+            .expect_err("no program allocates an empty data object");
         assert!(err.message(&mrb).starts_with("allocator undefined for"));
     }
 }
@@ -265,7 +268,7 @@ fn no_named_class_allocates_an_empty_carrier_after_marking() {
 fn a_program_binding_a_non_class_over_the_path_still_wraps() {
     let mrb = open_mrb();
     define(&mrb, "class BeniWrapBase; end");
-    Based::mark_carriers(&mrb).expect("the path names a class");
+    Based::register_classes(&mrb).expect("the path names a class");
     define(&mrb, "Object.const_set(:BeniWrapBase, 1)");
 
     let wrapped = mrb.wrap(Based);

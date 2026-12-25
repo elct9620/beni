@@ -10,8 +10,8 @@ use beni::{ForEach, IntoValue, Mrb, RObject, RString, ReprValue, TypedData, Valu
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 /// Payload whose `Drop` counts into the case's own counter — the only
-/// way to observe from Rust that the collector reclaimed its carrier.
-#[beni::wrap(class = "BeniReachCarrier", name = "BeniReachProbe")]
+/// way to observe from Rust that the collector reclaimed its object.
+#[beni::wrap(class = "BeniReachObject", name = "BeniReachProbe")]
 struct Probe(&'static AtomicUsize);
 impl Drop for Probe {
     fn drop(&mut self) {
@@ -19,12 +19,12 @@ impl Drop for Probe {
     }
 }
 
-/// A carrier whose only hold, once this returns, is whatever `store`
+/// A data object whose only hold, once this returns, is whatever `store`
 /// put it in: the arena scope it was made in has already ended.
-fn stored_carrier(mrb: &Mrb, drops: &'static AtomicUsize, store: impl FnOnce(Value)) {
-    mrb.define_class(c"BeniReachCarrier", mrb.class_object())
-        .expect("defining the carrier class must succeed");
-    Probe::mark_carriers(mrb).expect("marking an ordinary class must succeed");
+fn stored_object(mrb: &Mrb, drops: &'static AtomicUsize, store: impl FnOnce(Value)) {
+    mrb.define_class(c"BeniReachObject", mrb.class_object())
+        .expect("defining the data class must succeed");
+    Probe::register_classes(mrb).expect("registering an ordinary class must succeed");
     let class = Probe::class(mrb);
     let scope = mrb.arena_scope();
     let obj = mrb.wrap_as(Probe(drops), class).as_value();
@@ -46,7 +46,7 @@ fn an_array_entry_outlives_the_array_clearing() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
     let _root = BoxValue::new(&mrb, ary.as_value());
-    stored_carrier(&mrb, &DROPS, |obj| {
+    stored_object(&mrb, &DROPS, |obj| {
         ary.push(&mrb, obj).expect("push must succeed")
     });
 
@@ -69,7 +69,7 @@ fn an_instance_variable_outlives_its_overwrite() {
         .expect("an Object constructs without raising");
     let _root = BoxValue::new(&mrb, holder);
     let holder = RObject::from_value(holder).expect("Object.new answers a plain object");
-    stored_carrier(&mrb, &DROPS, |obj| {
+    stored_object(&mrb, &DROPS, |obj| {
         holder
             .ivar_set(&mrb, "@probe", obj)
             .expect("ivar_set must succeed")
@@ -93,7 +93,7 @@ fn an_instance_variable_outlives_its_overwrite() {
 fn a_global_outlives_its_removal() {
     static DROPS: AtomicUsize = AtomicUsize::new(0);
     let mrb = open_mrb();
-    stored_carrier(&mrb, &DROPS, |obj| {
+    stored_object(&mrb, &DROPS, |obj| {
         mrb.gv_set("$beni_reach", obj).expect("gv_set must succeed")
     });
 
@@ -113,7 +113,7 @@ fn a_walked_hash_value_outlives_the_hash_clearing() {
     let mrb = open_mrb();
     let hash = mrb.hash_new();
     let _root = BoxValue::new(&mrb, hash.as_value());
-    stored_carrier(&mrb, &DROPS, |obj| {
+    stored_object(&mrb, &DROPS, |obj| {
         hash.aset(&mrb, true.into_value(&mrb), obj)
             .expect("set must succeed")
     });
@@ -139,9 +139,9 @@ fn a_walk_err_exception_outlives_the_walk() {
     let hash = mrb.hash_new();
     hash.aset(&mrb, true.into_value(&mrb), true.into_value(&mrb))
         .expect("set must succeed");
-    mrb.define_class(c"BeniReachCarrier", mrb.class_object())
-        .expect("defining the carrier class must succeed");
-    Probe::mark_carriers(&mrb).expect("marking an ordinary class must succeed");
+    mrb.define_class(c"BeniReachObject", mrb.class_object())
+        .expect("defining the data class must succeed");
+    Probe::register_classes(&mrb).expect("registering an ordinary class must succeed");
 
     let err = hash
         .foreach(&mrb, |_: Value, _: Value| -> Result<ForEach, beni::Error> {
@@ -161,7 +161,7 @@ fn a_raised_exception_outlives_its_clearing() {
     let runtime_error = mrb
         .exc_get("RuntimeError")
         .expect("RuntimeError is a core class");
-    stored_carrier(&mrb, &DROPS, |obj| {
+    stored_object(&mrb, &DROPS, |obj| {
         let exc = runtime_error.new_str(&mrb, mrb.str_new("staged".as_bytes()).unwrap());
         exc.ivar_set(&mrb, "@probe", obj)
             .expect("ivar_set must succeed");
@@ -194,7 +194,7 @@ fn a_root_outlives_a_program_clearing_every_array() {
     static DROPS: AtomicUsize = AtomicUsize::new(0);
     let mrb = open_mrb();
     let mut root = None;
-    stored_carrier(&mrb, &DROPS, |obj| {
+    stored_object(&mrb, &DROPS, |obj| {
         root = Some(BoxValue::new(&mrb, obj));
     });
 

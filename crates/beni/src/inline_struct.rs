@@ -5,7 +5,7 @@
 //! wrap as and the `InlineType` diagnostics name it by; `Inline::new`
 //! stores a value inside a new instance of that class and `Inline<T>`
 //! reads and replaces it by copy. The object carries no type tag of its
-//! own, so the interpreter's carrier record names the type each marked
+//! own, so the interpreter records the type each inline-struct
 //! class belongs to.
 
 use crate::{sys::AsRawValue, Class, Error, IntoValue, Mrb, RClass, ReprValue, TryConvert, Value};
@@ -74,22 +74,22 @@ use core::marker::PhantomData;
 ///
 /// # Safety
 ///
-/// The class `class` names must be marked for this type through
+/// The class `class` names must be made this type's through
 /// `RClass::set_instance_inline_tt` before a value wraps into it;
-/// `mark_carriers` is where an implementation does that marking.
+/// `register_classes` is where an implementation does so.
 pub unsafe trait InlineStruct: bytemuck::Pod + Send {
     /// The class a value of this type wraps as.
     fn class(mrb: &Mrb) -> RClass;
 
     /// The descriptor naming this type, whose address is the type's
-    /// identity in the carrier record.
+    /// identity where the interpreter records its class.
     fn inline_type() -> &'static InlineType<Self>;
 
-    /// Prepare the class this type names in `mrb`: marked so its
-    /// instances are inline structs of this type, its default
-    /// allocator undefined. The embedder calls it once per interpreter
-    /// while its gems install, before any Ruby program runs.
-    fn mark_carriers(mrb: &Mrb) -> Result<(), Error> {
+    /// Register the class this type names with `mrb`: its instances
+    /// made inline structs of this type, its default allocator
+    /// undefined. The embedder calls it once per interpreter while its
+    /// gems install, before any Ruby program runs.
+    fn register_classes(mrb: &Mrb) -> Result<(), Error> {
         let class = Self::class(mrb);
         class.set_instance_inline_tt::<Self>(mrb)?;
         class.undef_default_alloc_func(mrb);
@@ -143,8 +143,8 @@ impl<T: InlineStruct> Inline<T> {
     ///
     /// # Panics
     ///
-    /// When that class's instances are not inline structs — it was never
-    /// marked, breaking `InlineStruct`'s contract.
+    /// When that class's instances are not inline structs, breaking
+    /// `InlineStruct`'s contract.
     pub fn new(mrb: &Mrb, data: T) -> Self {
         let () = Fits::<T>::INSIDE;
         let class = T::class(mrb);
@@ -193,10 +193,10 @@ impl<T: InlineStruct> Inline<T> {
 }
 
 impl RClass {
-    /// Mark this class, and any class later defined from it, so its
-    /// instances are inline structs of `T`. Only a class whose instances
+    /// Make the instances of this class, and of any class later defined
+    /// from it, inline structs of `T`. Only a class whose instances
     /// are plain objects, or a class already belonging to `T`, accepts;
-    /// any other refuses with a `TypeError` and stays unmarked.
+    /// any other refuses with a `TypeError` and stays as it was.
     pub fn set_instance_inline_tt<T: InlineStruct>(self, mrb: &Mrb) -> Result<(), Error> {
         let tt = crate::class::instance_tt(self.as_internal());
         let plain = tt == sys::MRB_TT_OBJECT;
@@ -205,12 +205,12 @@ impl RClass {
             return Err(crate::try_convert::type_error(
                 mrb,
                 &format!(
-                    "can't mark a class to carry {} unless its instances are plain objects or inline structs of it",
+                    "can't make a class hold {} unless its instances are plain objects or inline structs of it",
                     T::inline_type().name()
                 ),
             ));
         }
-        mrb.hold_inline(self, T::inline_type().tag())?;
+        mrb.register_inline_owner(self, T::inline_type().tag())?;
         // SAFETY: `self` is a live class of the VM borrowed as `mrb`; the
         // shim only rewrites its instance-type flag bits.
         unsafe { sys::mrb_set_instance_tt_func(self.as_internal(), sys::MRB_TT_ISTRUCT) };

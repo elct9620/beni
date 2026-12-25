@@ -41,7 +41,7 @@
 //!   * `load` — RITE bytecode loaders
 //!   * `protect` — closure-based `mrb_protect_error`
 //!   * `root` — GC roots outliving the frame that made the value
-//!   * `carrier` — the class each `TypedData` class path was marked as
+//!   * `registered_class` — the class each macro-implemented type names
 //!   * `extra_data` — what the typed surface keeps in `mrb->ud`
 //!   * `user_data` — the one piece of embedder data the owner installs
 //!
@@ -50,7 +50,6 @@
 
 pub mod arena;
 pub mod args;
-pub mod carrier;
 mod classes;
 pub mod define;
 pub mod exception;
@@ -59,6 +58,7 @@ pub mod factory;
 pub mod lazy;
 pub mod load;
 pub mod protect;
+pub mod registered_class;
 pub mod root;
 pub mod symbol;
 pub mod user_data;

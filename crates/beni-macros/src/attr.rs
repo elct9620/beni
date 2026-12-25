@@ -62,49 +62,53 @@ fn class_attribute(attr: &Attribute, with_name: bool) -> Result<(LitStr, Option<
     Ok((class, name))
 }
 
-/// The identifier of a naming site the expansion declares.
-pub fn site_ident(name: &str) -> Ident {
+/// The identifier of a registered class's static.
+pub fn class_ident(name: &str) -> Ident {
     Ident::new(name, Span::call_site())
 }
 
-/// A naming site: the `Lazy` static `ident` holding, in each
-/// interpreter, the class `path` was marked as. Read before it is marked,
-/// it panics naming the `mark_carriers` call that marks it. Nothing
-/// resolves on a read: the path resolved when the type's carriers were
-/// marked, so what a Ruby program binds over it reaches no wrap.
-pub struct CarrierSite {
+/// A class an expansion names: the `Lazy` static `ident` holding, in each
+/// interpreter, the class `path` resolved to when it was registered. Read
+/// before then, it panics naming the `register_classes` call that registers
+/// it. Nothing resolves on a read, so what a Ruby program binds over it
+/// reaches no wrap.
+pub struct RegisteredClass {
     pub ident: Ident,
     pub path: Literal,
     pub decl: TokenStream,
 }
 
-pub fn carrier_site(ident: Ident, path: &LitStr, trait_name: &str) -> Result<CarrierSite, Error> {
-    let literal = carrier_path(path)?;
-    let unmarked = unmarked(path, trait_name);
+pub fn registered_class(
+    ident: Ident,
+    path: &LitStr,
+    trait_name: &str,
+) -> Result<RegisteredClass, Error> {
+    let literal = class_path(path)?;
+    let unregistered = unregistered(path, trait_name);
     let decl = quote! {
         static #ident: ::beni::value::Lazy<::beni::RClass> =
-            ::beni::value::Lazy::new(|_| #unmarked);
+            ::beni::value::Lazy::new(|_| #unregistered);
     };
-    Ok(CarrierSite {
+    Ok(RegisteredClass {
         ident,
         path: literal,
         decl,
     })
 }
 
-/// The panic naming the `mark_carriers` call that holds `path`'s class.
-pub fn unmarked(path: &LitStr, trait_name: &str) -> TokenStream {
+/// The panic naming the `register_classes` call that registers `path`.
+pub fn unregistered(path: &LitStr, trait_name: &str) -> TokenStream {
     let text = path.value();
     let message = format!(
-        "{{}} was never marked as a carrier class in this interpreter; \
-         call <Self as ::beni::{trait_name}>::mark_carriers while the gem installs"
+        "{{}} is not registered with this interpreter; \
+         call <Self as ::beni::{trait_name}>::register_classes while the gem installs"
     );
     quote! { ::core::panic!(#message, #text) }
 }
 
-/// A class path as the C string a carrier mark resolves, rejecting a
+/// A class path as the C string a registration resolves, rejecting a
 /// path holding a segment no constant fetch could resolve.
-pub fn carrier_path(path: &LitStr) -> Result<Literal, Error> {
+pub fn class_path(path: &LitStr) -> Result<Literal, Error> {
     let text = path.value();
     if text.split("::").any(str::is_empty) {
         return Err(Error::new(path.span(), "class path holds an empty segment"));
