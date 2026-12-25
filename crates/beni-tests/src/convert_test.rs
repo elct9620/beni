@@ -8,7 +8,7 @@ use beni::{
 // Boxes through mruby's generic `mrb_int_value` / `mrb_float_value`
 // constructors and unboxes through the macro-expanding C helpers —
 // the full ABI-alignment path. A bindgen/archive layout mismatch
-// (wrong defines fed to the trampoline compile) corrupts these
+// (wrong defines fed to the static wrapper compile) corrupts these
 // roundtrips before anything else.
 #[test]
 fn scalars_roundtrip_through_a_live_vm() {

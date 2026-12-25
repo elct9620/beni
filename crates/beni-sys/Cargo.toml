@@ -11,7 +11,7 @@
 # macros and unexported helpers that bindgen cannot reach directly
 # (`RSTRING_PTR` / `RSTRING_LEN`, `mrb_obj_ptr`, `mrb_gc_arena_save`
 # / `_restore`, `mrb_proc_new`). bindgen's `wrap_static_fns` emits
-# trampolines for each into the single `mruby_static_wrappers.c`
+# static wrappers for each into the single `mruby_static_wrappers.c`
 # file in OUT_DIR — that file is the entire C translation unit the
 # crate compiles.
 #
@@ -90,7 +90,7 @@ crate-type = ["rlib"]
 doctest = false
 
 [build-dependencies]
-# `cc` compiles the bindgen-emitted static-fn trampoline file — the
+# `cc` compiles the bindgen-emitted static wrapper file — the
 # crate's single C translation unit — against the staged mruby
 # headers, so it only runs when archive discovery links a build (see
 # `build.rs`).

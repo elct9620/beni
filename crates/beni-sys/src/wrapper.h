@@ -4,13 +4,13 @@
  * Pulled in by `build.rs::run_bindgen` to expose the mruby C API
  * surface the `beni` wrapper builds on. The static inline wrappers
  * below are the crate's entire C surface, and bindgen's
- * `wrap_static_fns` emits a single trampoline file from them.
+ * `wrap_static_fns` emits a single static wrapper file from them.
  *
  * The `<stdbool.h>` and `<sys/select.h>` pre-includes are not used
  * by the mruby surface itself — they cover bindgen's `wrap_static_fns`
- * trampoline file. bindgen emits a trampoline for every `static inline`
+ * static wrapper file. bindgen emits a static wrapper for every `static inline`
  * function reached through the include tree, including wasi-libc
- * helpers like `FD_ISSET`; the generated trampoline file `#include`s
+ * helpers like `FD_ISSET`; the generated file `#include`s
  * only this wrapper, so `bool` and `fd_set` must resolve here even
  * though the safe layer never calls those helpers. `<sys/select.h>`
  * is POSIX and has no Windows counterpart, and nothing on that
@@ -124,7 +124,7 @@ mrb_rarray_ptr_func(mrb_value a)
  * Counterpart to the `mrb_obj_ptr(v)` macro in <mruby/value.h>,
  * which expands via `mrb_val_union(v).p`. Folding the union read
  * into a single C function sidesteps the wasm32 union-return ABI
- * mismatch bindgen's trampoline would otherwise hit. */
+ * mismatch bindgen's wrapper would otherwise hit. */
 static inline struct RObject *
 mrb_obj_ptr_func(mrb_value v)
 {
@@ -216,7 +216,7 @@ mrb_gc_arena_release_func(mrb_state *mrb, int idx)
  * so the `-fvisibility=default` workaround in `build.rs` does not
  * make bindgen pick it up. The static archive still resolves the
  * symbol at link time; wrap it in a `static inline` here so
- * bindgen's `wrap_static_fns` emits a trampoline Rust can call. */
+ * bindgen's `wrap_static_fns` emits a wrapper Rust can call. */
 static inline struct RProc *
 mrb_proc_new_func(mrb_state *mrb, const mrb_irep *irep)
 {

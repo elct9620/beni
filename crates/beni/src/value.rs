@@ -51,7 +51,7 @@ impl Immediates {
             // `mrb_nil_value` / `mrb_true_value` / `mrb_false_value` /
             // `mrb_undef_value`
             // (`MRB_INLINE`s reached through bindgen's static-fn
-            // trampolines). They do not touch `mrb_state`.
+            // static wrappers). They do not touch `mrb_state`.
             unsafe {
                 Immediates {
                     qnil: sys::mrb_nil_value(),
@@ -378,7 +378,7 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// TRUE when `self` is `nil`. Pure tag predicate via mruby's
-    /// `mrb_nil_p(v)`, reached through bindgen's static-fn trampoline
+    /// `mrb_nil_p(v)`, reached through bindgen's static wrapper
     /// — the `wrapper.h` shim wraps the macro so the C compiler reads
     /// the boxing-config layout the archive was built with.
     #[inline]
@@ -710,7 +710,7 @@ impl Value {
 
     /// `mrb_int_value(mrb, n)` — construct an mruby Integer from `n`,
     /// via mruby's own boxing-agnostic `MRB_INLINE` constructor
-    /// (reached through bindgen's static-fn trampoline, compiled with
+    /// (reached through bindgen's static wrapper, compiled with
     /// the same defines as the linked archive). Consumers box a Rust
     /// integer through `IntoValue`, which offers only the integers the
     /// configured width holds.
@@ -722,7 +722,7 @@ impl Value {
 
     /// `mrb_float_value(mrb, f)` — construct an mruby Float from `f`,
     /// via mruby's boxing-agnostic `MRB_INLINE` constructor (same
-    /// trampoline route as `Value::from_int`). Crate-internal like
+    /// route as `Value::from_int`). Crate-internal like
     /// `Value::from_int`: a Rust float reaches the value domain through
     /// `IntoValue`, which offers only the floats the configured width
     /// holds.

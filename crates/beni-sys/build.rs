@@ -1,5 +1,5 @@
 // build.rs — beni-sys archive discovery, bindgen run, and static-fn
-// trampoline compilation.
+// static wrapper compilation.
 //
 // Purpose
 // -------
@@ -10,11 +10,11 @@
 //      FFI surface into `$OUT_DIR/bindings.rs`, each foreign block
 //      reopened as `mruby_extern!` so the crate's panic strategy picks
 //      the ABI mruby's functions are declared with. The static-fn
-//      trampolines bindgen needs to reach `MRB_INLINE` helpers and
+//      static wrappers bindgen needs to reach `MRB_INLINE` helpers and
 //      the `wrapper.h`-defined inline wrappers land in
 //      `$OUT_DIR/mruby_static_wrappers.c`.
-//   2. Compiles the bindgen-emitted trampoline file against mruby's
-//      headers so the trampoline symbols (`mrb_obj_value__extern`,
+//   2. Compiles the bindgen-emitted static wrapper file against mruby's
+//      headers so the wrapper symbols (`mrb_obj_value__extern`,
 //      `mrb_rstring_ptr_func__extern`, etc.) resolve into the rlib's
 //      object set. The single-translation-unit file produced by
 //      bindgen is the entire C surface.
@@ -83,7 +83,7 @@
 // interface, recording the compiler that built it, the flags that
 // compiler was given, and the libraries it needs; `Beni::Builder`
 // requests it on every build). A flag holds only for the compiler it
-// was written for, so the two consumers differ: the trampoline compile
+// was written for, so the two consumers differ: the static wrapper compile
 // uses the compiler the sidecar names and sees every flag it carries,
 // less the include path this script substitutes; bindgen, which parses
 // with libclang rather than that compiler, sees only the flags
@@ -261,7 +261,7 @@ fn main() {
 
     // The complete header tree mruby copies next to the archive on
     // every build — the single include root for bindgen and the
-    // trampoline compile.
+    // static wrapper compile.
     let include_root = lib_dir.join("..").join("include");
     if !include_root.exists() {
         panic!(
@@ -310,7 +310,7 @@ fn main() {
         &bindings_rs,
         &static_wrappers_c,
     );
-    compile_trampolines(&include_root, &compiler, &compile_flags, &static_wrappers_c);
+    compile_static_wrappers(&include_root, &compiler, &compile_flags, &static_wrappers_c);
     check_and_publish_bindings(&bindings_rs);
 
     // The archive sits where discovery found it; every other library
@@ -421,7 +421,7 @@ fn run_bindgen(
         // of its bitfields, so those fields sit where mruby puts them.
         .opaque_type("mrb_gc")
         .prepend_enum_name(false)
-        // Generate trampolines for `static inline` helpers reached
+        // Generate static wrappers for `static inline` helpers reached
         // through `wrapper.h` — both mruby's own (`mrb_nil_value`,
         // `mrb_obj_value`, `mrb_symbol_value`, …) and the macro wrappers
         // declared in `wrapper.h` (`mrb_rstring_ptr_func`, `mrb_obj_ptr_func`,
@@ -437,7 +437,7 @@ fn run_bindgen(
         .expect("bindgen: failed to write bindings.rs");
 }
 
-fn compile_trampolines(
+fn compile_static_wrappers(
     include_root: &Path,
     compiler: &str,
     compile_flags: &[String],
@@ -446,7 +446,7 @@ fn compile_trampolines(
     if !static_wrappers_c.exists() {
         // bindgen always emits this file when `wrap_static_fns` is
         // on; absence means the build is incomplete. Fail loudly so
-        // a stale OUT_DIR cannot ship a link graph missing trampoline
+        // a stale OUT_DIR cannot ship a link graph missing wrapper
         // symbols.
         panic!(
             "beni-sys: bindgen did not emit {}",
@@ -464,5 +464,5 @@ fn compile_trampolines(
     build
         .file(static_wrappers_c)
         .include(include_root)
-        .compile("beni_mruby_trampolines");
+        .compile("beni_mruby_static_wrappers");
 }

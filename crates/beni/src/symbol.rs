@@ -135,7 +135,7 @@ pub struct Symbol(pub(crate) Value);
 impl From<Id> for Symbol {
     /// Box the id through mruby's boxing-agnostic `mrb_symbol_value`
     /// constructor (an `MRB_INLINE` reached through bindgen's static-fn
-    /// trampoline), touching no `mrb_state`.
+    /// static wrapper), touching no `mrb_state`.
     #[inline]
     fn from(id: Id) -> Self {
         // SAFETY: `mrb_symbol_value` boxes a sym id and touches no

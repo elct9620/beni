@@ -11,8 +11,8 @@
 //!     `mrb_gc_arena_save` / `_restore`) and unexported helpers
 //!     (`mrb_proc_new`) that bindgen cannot reach directly.
 //!   * `build.rs::run_bindgen` emits the Rust bindings into
-//!     `$OUT_DIR/bindings.rs` and the static-fn trampolines into
-//!     `$OUT_DIR/mruby_static_wrappers.c`. The trampoline file is
+//!     `$OUT_DIR/bindings.rs` and the static wrappers into
+//!     `$OUT_DIR/mruby_static_wrappers.c`. The static wrapper file is
 //!     the single C translation unit the crate compiles.
 //!
 //! See `build.rs::run_bindgen` for the two documented workarounds
@@ -168,8 +168,8 @@ pub type mrb_func_t = unsafe extern "C" fn(mrb: *mut mrb_state, self_: mrb_value
 // MRB_ARGS_ANY() / MRB_ARGS_REQ(n); bindgen cannot expand macros, so
 // the `mrb_args_*_func` static-inline shims in `wrapper.h` emit the
 // bit packing from mruby's own header (reached through bindgen's
-// `wrap_static_fns` trampolines). These safe wrappers forward to the
-// trampolines so method-registration sites keep a const-like call
+// `wrap_static_fns` wrappers). These safe wrappers forward to the
+// static wrappers so method-registration sites keep a const-like call
 // shape without an `unsafe` block, and the encoding can never desync
 // from a mruby vendor bump the way a Rust-side bit-packing mirror
 // could.

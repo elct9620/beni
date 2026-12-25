@@ -70,7 +70,7 @@ impl Sidecar {
 /// less its include path, which names the header tree through a make
 /// variable no reader outside make can expand; `build.rs` substitutes
 /// the tree staged beside the archive. Everything else the archive saw
-/// reaches the trampoline compile, which uses the compiler these flags
+/// reaches the static wrapper compile, which uses the compiler these flags
 /// were written for.
 ///
 /// A quoted value has spaces the whitespace split would sever, so a
@@ -233,7 +233,7 @@ fn parse_link_libs(sidecar: &Sidecar) -> Vec<String> {
 /// The compiler that built the discovered archive. A cross build's
 /// sidecar names it by path, a host build by a name off `PATH`; either
 /// way it is the compiler the sidecar's flags were written for, and the
-/// one the trampoline compile uses.
+/// one the static wrapper compile uses.
 fn parse_compiler(sidecar: &Sidecar) -> String {
     sidecar.line("MRUBY_CC").trim().to_owned()
 }
@@ -327,10 +327,10 @@ mod tests {
     }
 
     #[test]
-    fn a_cross_builds_flags_reach_the_trampoline_compile_whole() {
+    fn a_cross_builds_flags_reach_the_static_wrapper_compile_whole() {
         // The target and sysroot belong to the compiler the sidecar
         // names, and `-mllvm -wasm-use-legacy-eh=false` decides how
-        // setjmp compiles; the trampoline compile uses that compiler,
+        // setjmp compiles; the static wrapper compile uses that compiler,
         // so all of them reach it.
         let sidecar = sidecar(
             "wasi",

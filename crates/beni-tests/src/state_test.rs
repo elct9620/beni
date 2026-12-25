@@ -7,7 +7,7 @@ fn open_boots_and_closes_a_live_interpreter() {
     // With the vendored archive linked, `open` boots a real
     // interpreter through `mrb_open`; the drop runs `mrb_close`.
     // This is the host-native smoke test of the whole link graph
-    // (bindings + trampolines + the archive).
+    // (bindings + static wrappers + the archive).
     let mrb = open_mrb();
     drop(mrb);
 }
