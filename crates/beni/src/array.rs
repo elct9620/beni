@@ -105,7 +105,7 @@ impl RArray {
         };
         // SAFETY: `self` is Array-tagged by the `from_value_unchecked`
         // contract; `mrb_ary_entry` is bounds-tolerant.
-        mrb.hold(Value::from_raw_unchecked(unsafe {
+        mrb.gc_protect(Value::from_raw_unchecked(unsafe {
             sys::mrb_ary_entry(self.0.as_raw(), idx)
         }))
     }
@@ -119,7 +119,7 @@ impl RArray {
     /// the value, as a record beni holds for the interpreter's lifetime
     /// keeps every element it holds.
     #[inline]
-    pub(crate) unsafe fn entry_unheld(self, index: usize) -> Value {
+    pub(crate) unsafe fn entry_unprotected(self, index: usize) -> Value {
         // SAFETY: `self` is Array-tagged by the `from_value_unchecked`
         // contract; `mrb_ary_entry` is bounds-tolerant and neither
         // raises nor dispatches.
@@ -306,7 +306,7 @@ impl RArray {
     pub fn join<T: IntoRString>(self, mrb: &Mrb, sep: T) -> Result<RString, Error> {
         let sep = sep.into_r_string(mrb)?;
         #[cfg(mruby_gte_4_1)]
-        return self.join_held(mrb, sep);
+        return self.join_protected(mrb, sep);
         #[cfg(mruby_lt_4_1)]
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -327,7 +327,7 @@ impl RArray {
     /// `entered` until the walk leaves it. A raise long-jumps across this
     /// frame, so it holds no value that needs dropping.
     #[cfg(mruby_gte_4_1)]
-    fn join_held(self, mrb: &Mrb, sep: RString) -> Result<RString, Error> {
+    fn join_protected(self, mrb: &Mrb, sep: RString) -> Result<RString, Error> {
         let joined = mrb.protect(|mrb| {
             let m = mrb.as_ptr();
             // Parent array, index pairs, as `join_ary` keeps them.

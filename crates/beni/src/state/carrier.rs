@@ -43,7 +43,7 @@ impl Mrb {
         path: &'static CStr,
     ) -> Result<RClass, Error> {
         let class = self.prepare_carrier(path, |class| class.set_instance_data_tt(self))?;
-        Lazy::hold(site, self, class);
+        Lazy::set(site, self, class);
         Ok(class)
     }
 
@@ -57,7 +57,7 @@ impl Mrb {
         path: &'static CStr,
     ) -> Result<RClass, Error> {
         let class = self.prepare_carrier(path, |class| class.set_instance_inline_tt::<T>(self))?;
-        Lazy::hold(site, self, class);
+        Lazy::set(site, self, class);
         Ok(class)
     }
 
@@ -137,7 +137,7 @@ fn owner_of(owners: RArray, class: *mut sys::RClass) -> Option<*const ()> {
 /// reads take no arena slot.
 fn pairs(array: RArray) -> impl Iterator<Item = (Value, *const ())> {
     // SAFETY: the record keeps every entry reachable.
-    let entry = move |index: usize| unsafe { array.entry_unheld(index) };
+    let entry = move |index: usize| unsafe { array.entry_unprotected(index) };
     (0..array.len() / 2).map(move |pair| {
         // SAFETY: the record pairs every class with the C pointer
         // `push_pair` boxed for it.

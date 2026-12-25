@@ -51,7 +51,7 @@ impl Mrb {
 
     /// Protect `v` in the arena as it crosses out to Rust, so it stays
     /// reachable after the object it was read out of lets it go.
-    pub(crate) fn hold(&self, v: Value) -> Value {
+    pub(crate) fn gc_protect(&self, v: Value) -> Value {
         // SAFETY: `self` is alive; `v` originates from the same VM, and
         // protecting an immediate is a no-op.
         unsafe { sys::mrb_gc_protect(self.as_ptr(), v.as_raw()) };

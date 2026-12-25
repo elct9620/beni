@@ -137,7 +137,7 @@ impl<T: ReprValue> Drop for BoxValue<'_, T> {
 impl<T: ReprValue> crate::IntoValue for BoxValue<'_, T> {
     #[inline]
     fn into_value(self, _: &Mrb) -> crate::Value {
-        self.mrb.hold(self.value.as_value())
+        self.mrb.gc_protect(self.value.as_value())
     }
 }
 

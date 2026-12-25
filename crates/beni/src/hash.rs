@@ -323,8 +323,8 @@ impl RHash {
         let mut pairs = C::default();
         self.walk(mrb, None, |key, val| {
             let _held_while_converting = mrb.arena_scope();
-            let key = K::try_convert(mrb.hold(key), mrb)?;
-            let val = V::try_convert(mrb.hold(val), mrb)?;
+            let key = K::try_convert(mrb.gc_protect(key), mrb)?;
+            let val = V::try_convert(mrb.gc_protect(val), mrb)?;
             pairs.extend(core::iter::once((key, val)));
             Ok(ForEach::Continue)
         })?;
@@ -386,8 +386,8 @@ impl RHash {
             // the caller's arena, keeping both entries reachable.
             let (key, val) = unsafe {
                 (
-                    snapshot.entry_unheld(2 * pair),
-                    snapshot.entry_unheld(2 * pair + 1),
+                    snapshot.entry_unprotected(2 * pair),
+                    snapshot.entry_unprotected(2 * pair + 1),
                 )
             };
             if visit_one(&mut visit, key, val)? == ForEach::Stop {
@@ -481,7 +481,7 @@ impl RHash {
                 // The protect frame released the arena the visit held this
                 // exception in; hold it again as it crosses out.
                 if let Error::Exception(exc) = err {
-                    mrb.hold(exc);
+                    mrb.gc_protect(exc);
                 }
                 Err(err)
             }

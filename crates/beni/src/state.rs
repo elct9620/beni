@@ -211,7 +211,7 @@ impl Mrb {
         }
         // The handle is the exception's only root while it is pending, so
         // the arena holds it before the handle is cleared.
-        let exc = self.hold(Value::from_raw_unchecked(unsafe {
+        let exc = self.gc_protect(Value::from_raw_unchecked(unsafe {
             sys::mrb_obj_value(exc as *mut core::ffi::c_void)
         }));
         // SAFETY: `mrb_clear_error` only clears `mrb->exc`; the arena

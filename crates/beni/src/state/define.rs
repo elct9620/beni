@@ -223,7 +223,7 @@ impl Mrb {
     fn read_global(&self, id: crate::Id) -> Result<Value, Error> {
         // SAFETY: `self` is alive; the id was interned against it, and a
         // global read before mruby 4.1 only looks the table up.
-        Ok(self.hold(Value::from_raw_unchecked(unsafe {
+        Ok(self.gc_protect(Value::from_raw_unchecked(unsafe {
             sys::mrb_gv_get(self.as_ptr(), id.to_raw())
         })))
     }

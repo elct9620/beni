@@ -429,7 +429,7 @@ pub trait Class: crate::Module {
         let parent = unsafe { sys::mrb_class_superclass_func(self.raw()) };
         (!parent.is_null()).then(|| {
             let parent = RClass::from_raw_unchecked(parent);
-            mrb.hold(parent.as_value());
+            mrb.gc_protect(parent.as_value());
             parent
         })
     }

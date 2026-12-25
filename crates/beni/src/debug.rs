@@ -222,7 +222,7 @@ impl<'a> TraceArg<'a> {
     pub fn debug_inspector(self) -> DebugInspector<'a> {
         DebugInspector {
             mrb: self.mrb,
-            holds: false,
+            protects: false,
             idle: false,
             at_instruction: true,
             _call: PhantomData,
@@ -242,10 +242,10 @@ impl<'a> TraceArg<'a> {
 #[derive(Clone, Copy)]
 pub struct DebugInspector<'a> {
     mrb: *mut sys::mrb_state,
-    /// Whether a read holds what it answers in the arena: opened from
+    /// Whether a read protects what it answers in the arena: opened from
     /// Rust code, the closure may call Ruby before it uses a value, and
     /// a hook runs none.
-    holds: bool,
+    protects: bool,
     /// Whether it was opened from Rust code no Ruby call reached, where
     /// the fiber's base frame still names the code of the last run.
     idle: bool,
@@ -295,7 +295,7 @@ impl<'a> DebugInspector<'a> {
         let frame = self.frame(index)?;
         // SAFETY: register `0` of every frame is its `self`, and the frame
         // lies in the stack the call keeps in place.
-        Some(self.handed(Value::from_raw_unchecked(unsafe { *frame.stack })))
+        Some(self.protect_if_needed(Value::from_raw_unchecked(unsafe { *frame.stack })))
     }
 
     /// The class or module defining the indexed frame's method, or nothing
@@ -309,7 +309,7 @@ impl<'a> DebugInspector<'a> {
         // SAFETY: `frame` lies in the running fiber's frame stack, which
         // the call keeps in place.
         let class = defining(unsafe { sys::mrb_vm_ci_target_class(frame) })?;
-        self.handed(class.as_value());
+        self.protect_if_needed(class.as_value());
         Some(class)
     }
 
@@ -365,7 +365,7 @@ impl<'a> DebugInspector<'a> {
                     let raw = unsafe { *values.add(slot + 1) };
                     locals.push((
                         Id::from_raw_unchecked(name),
-                        self.handed(Value::from_raw_unchecked(raw)),
+                        self.protect_if_needed(Value::from_raw_unchecked(raw)),
                     ));
                 }
             }
@@ -401,9 +401,9 @@ impl<'a> DebugInspector<'a> {
         matches!(name, Some([b'*' | b'&', ..]))
     }
 
-    /// `value`, held in the arena when this inspector holds its reads.
-    fn handed(self, value: Value) -> Value {
-        if self.holds {
+    /// `value`, protected in the arena when this inspector protects its reads.
+    fn protect_if_needed(self, value: Value) -> Value {
+        if self.protects {
             // SAFETY: the call keeps the state live, and protecting an
             // immediate is a no-op.
             unsafe { sys::mrb_gc_protect(self.mrb, value.as_raw()) };
@@ -414,10 +414,10 @@ impl<'a> DebugInspector<'a> {
     /// An inspector opened from Rust code, over no frames when no Ruby
     /// call is running: every call into Rust pushes a frame above the
     /// fiber's base.
-    fn opened(mrb: &'a Mrb, holds: bool) -> Self {
+    fn opened(mrb: &'a Mrb, protects: bool) -> Self {
         let mut inspector = DebugInspector {
             mrb: mrb.as_ptr(),
-            holds,
+            protects,
             idle: false,
             at_instruction: false,
             _call: PhantomData,

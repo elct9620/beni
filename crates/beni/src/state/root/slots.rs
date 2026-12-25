@@ -39,7 +39,7 @@ pub(super) fn register(mrb: &Mrb, v: Value) -> RootIndex {
         .find_map(|table| reuse(mrb, table, v))
         .unwrap_or_else(|| {
             let table = table_after(mrb, newest.as_value());
-            Lazy::hold(&TABLE, mrb, table);
+            Lazy::set(&TABLE, mrb, table);
             grow(mrb, table, v).expect("a fresh Array accepts a push")
         })
 }
@@ -78,7 +78,7 @@ fn table_after(mrb: &Mrb, previous: Value) -> RArray {
 fn previous(table: RArray) -> Option<RArray> {
     // SAFETY: the chain keeps every table reachable for the interpreter's
     // lifetime.
-    RArray::from_value(unsafe { table.entry_unheld(PREVIOUS) })
+    RArray::from_value(unsafe { table.entry_unprotected(PREVIOUS) })
 }
 
 /// Record `v` in the first free slot of `table`, when it has one.
@@ -116,11 +116,11 @@ fn first_free(table: RArray) -> Option<usize> {
 /// # Safety
 ///
 /// `slot` must be `FREE_HEAD` or a free one: any other holds a value,
-/// which this read would answer unheld.
+/// which this read would answer unprotected.
 unsafe fn link(table: RArray, slot: usize) -> Value {
     // SAFETY: the caller names a slot holding a link, an integer and so
     // an immediate the collector never reclaims.
-    unsafe { table.entry_unheld(slot) }
+    unsafe { table.entry_unprotected(slot) }
 }
 
 /// Write `v` over a slot the table already has.

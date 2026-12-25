@@ -81,7 +81,7 @@ pub trait Object: ReprValue {
         let sym = ivar_key(mrb, self.as_value(), name)?.to_raw();
         // SAFETY: `mrb` is alive; `self` is a holder of the same VM, and
         // `mrb_iv_get` reads its table without dispatching.
-        let value = mrb.hold(Value::from_raw_unchecked(unsafe {
+        let value = mrb.gc_protect(Value::from_raw_unchecked(unsafe {
             sys::mrb_iv_get(mrb.as_ptr(), self.as_value().0, sym)
         }));
         U::try_convert(value, mrb)

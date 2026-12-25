@@ -6,7 +6,7 @@
 //! process, and each interpreter keeps the value at that index in its own
 //! record — an Array no Ruby program can read or write: it sits under a
 //! global whose name carries no `$`, and it carries no class, so
-//! `ObjectSpace` passes over it. An unheld entry holds undef, a value no
+//! `ObjectSpace` passes over it. An unset entry holds undef, a value no
 //! computed handle can be. An interpreter beni opened also keeps the
 //! record in its slot once found, so later reads skip the global lookup.
 
@@ -69,8 +69,8 @@ impl<T: ReprValue> Lazy<T> {
         Some(unsafe { <T as crate::value::private::ReprValue>::from_value_unchecked(held) })
     }
 
-    /// Hold `value` in `mrb` in place of whatever it held.
-    pub(crate) fn hold(this: &Self, mrb: &Mrb, value: T) {
+    /// Set the value `mrb` holds, in place of whatever it held.
+    pub(crate) fn set(this: &Self, mrb: &Mrb, value: T) {
         mrb.set_lazy_entry(this.index(), value.as_value());
     }
 
@@ -98,7 +98,7 @@ impl<T: ReprValue> InnerValue for &Lazy<T> {
             return held;
         }
         let value = (self.func)(mrb);
-        Lazy::hold(self, mrb, value);
+        Lazy::set(self, mrb, value);
         value
     }
 }
@@ -120,7 +120,7 @@ impl Mrb {
         }
         // SAFETY: the record, held under its global for the interpreter's
         // lifetime, keeps every value it holds reachable.
-        let held = unsafe { record.entry_unheld(index) };
+        let held = unsafe { record.entry_unprotected(index) };
         Qundef::from_value(held).is_none().then_some(held)
     }
 
@@ -138,10 +138,10 @@ impl Mrb {
         });
         // SAFETY: the record no Ruby program reaches holds it, and a read
         // answers `None` for it.
-        let unheld = unsafe { crate::value::qundef().as_value() };
+        let unset = unsafe { crate::value::qundef().as_value() };
         while record.len() < index {
             record
-                .push(self, unheld)
+                .push(self, unset)
                 .expect("the record no Ruby program reaches is never frozen");
         }
         record
