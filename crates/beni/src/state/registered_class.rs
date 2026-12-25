@@ -25,7 +25,7 @@ static INLINE_OWNERS: Lazy<RArray> = Lazy::new(|mrb| mrb.hidden_ary_new());
 
 impl Mrb {
     /// Resolve `path` from `Object`, make the class it names a data class
-    /// with its default allocator undefined, and set it as what `class`
+    /// with its default allocator undefined, and set it as what `registered`
     /// holds in this interpreter. The `TypedData` macros register each
     /// class they name through it.
     ///
@@ -38,11 +38,11 @@ impl Mrb {
     #[doc(hidden)]
     pub fn register_class(
         &self,
-        class: &Lazy<RClass>,
+        registered: &Lazy<RClass>,
         path: &'static CStr,
     ) -> Result<RClass, Error> {
         let resolved = self.prepare_class(path, |class| class.set_instance_data_tt(self))?;
-        Lazy::set(class, self, resolved);
+        Lazy::set(registered, self, resolved);
         Ok(resolved)
     }
 
@@ -52,11 +52,11 @@ impl Mrb {
     #[doc(hidden)]
     pub fn register_inline_class<T: crate::InlineStruct>(
         &self,
-        class: &Lazy<RClass>,
+        registered: &Lazy<RClass>,
         path: &'static CStr,
     ) -> Result<RClass, Error> {
         let resolved = self.prepare_class(path, |class| class.set_instance_inline_tt::<T>(self))?;
-        Lazy::set(class, self, resolved);
+        Lazy::set(registered, self, resolved);
         Ok(resolved)
     }
 
