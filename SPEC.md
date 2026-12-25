@@ -1639,18 +1639,18 @@ The scan read mirrors `magnus`'s `scan_args`, reading the frame where magnus rea
 | optional positionals | `Some` of the converted value when supplied, `None` when omitted |
 | splat | the remaining positionals: an array handle, or values each through `TryConvert` into an owned type |
 | trailing required positionals | after the splat, each through `TryConvert` |
-| keyword bucket | the call's keyword arguments, always as a hash |
+| keyword hash | the call's keyword arguments, always as a hash |
 | block | a required block (absent: `ArgumentError`) or an optional one (absent: `None`) |
 
 An array-handle splat stays valid for the whole call, whatever the body re-enters. A scan read without a block part ignores a block the call passes. A scan read whose only parts are an array-handle splat and an optional block fits every call and always answers `Ok`.
 
 ##### Scan read keywords
 
-The keyword bucket holds the call's keyword arguments apart from the positionals. Keywords land as follows.
+The keyword hash holds the call's keyword arguments apart from the positionals. Keywords land as follows.
 
 | Case | Outcome |
 |---|---|
-| call passed no keywords | the bucket is an empty hash, not absent |
+| call passed no keywords | the keyword hash is empty, not absent |
 | explicit positional hash the caller wrote | never captured; stays among the positionals |
 | non-empty keyword hash, scan read without a keyword part | read as its last positional |
 

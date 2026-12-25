@@ -13,7 +13,7 @@
 //! Each part is `()` when the shape has none of it. Where magnus scans an
 //! argument slice, `scan_args` reads the frame, because mruby parses
 //! arguments only from the frame; the `Args` it answers has magnus's shape.
-//! `get_kwargs` takes a keyword bucket apart by name, as magnus's does.
+//! `get_kwargs` takes a keyword hash apart by name, as magnus's does.
 
 use crate::state::args::{capture_all_kwargs, slice_from_argv, ArgsCopy};
 use crate::try_convert::argument_error;
@@ -34,7 +34,7 @@ pub struct Args<Req, Opt, Splat, Trail, Kw, Block> {
     pub splat: Splat,
     /// Required positionals after the splat.
     pub trailing: Trail,
-    /// The keyword bucket.
+    /// The keyword hash.
     pub keywords: Kw,
     /// The block.
     pub block: Block,
@@ -80,8 +80,8 @@ mod private {
     pub trait ScanArgsKw: Sized {
         const REQ: bool;
 
-        /// `bucket` is the keyword bucket exactly when `REQ` is set.
-        fn from_bucket(bucket: Option<RHash>) -> Self;
+        /// `hash` is the keyword hash exactly when `REQ` is set.
+        fn from_opt(hash: Option<RHash>) -> Self;
     }
 
     pub trait ScanArgsBlock: Sized {
@@ -161,14 +161,14 @@ mod private {
     impl ScanArgsKw for () {
         const REQ: bool = false;
 
-        fn from_bucket(_: Option<RHash>) -> Self {}
+        fn from_opt(_: Option<RHash>) -> Self {}
     }
 
     impl ScanArgsKw for RHash {
         const REQ: bool = true;
 
-        fn from_bucket(bucket: Option<RHash>) -> Self {
-            bucket.expect("a keyword part reads the keyword bucket")
+        fn from_opt(hash: Option<RHash>) -> Self {
+            hash.expect("a keyword part reads the keyword hash")
         }
     }
 
@@ -207,7 +207,7 @@ impl<T: private::ScanArgsOpt> ScanArgsOpt for T {}
 pub trait ScanArgsSplat: private::ScanArgsSplat {}
 impl<T: private::ScanArgsSplat> ScanArgsSplat for T {}
 
-/// The keyword bucket of `scan_args`, or the unnamed keywords of
+/// The keyword hash of `scan_args`, or the unnamed keywords of
 /// `get_kwargs`: `()` or an `RHash`.
 pub trait ScanArgsKw: private::ScanArgsKw {}
 impl<T: private::ScanArgsKw> ScanArgsKw for T {}
@@ -244,8 +244,8 @@ where
     Kw: ScanArgsKw,
     Block: ScanArgsBlock,
 {
-    let call = read_call(mrb, Kw::REQ);
-    let positionals = call.positionals.as_slice();
+    let frame = read_frame(mrb, Kw::REQ);
+    let positionals = frame.positionals.as_slice();
     let fixed = Req::LEN + Trail::LEN;
     let max = (!Splat::REQ).then_some(fixed + Opt::LEN);
     if positionals.len() < fixed || max.is_some_and(|max| positionals.len() > max) {
@@ -265,8 +265,8 @@ where
         optional: Opt::from_options(mrb, &slots[..Opt::LEN])?,
         splat: Splat::from_slice(mrb, splat)?,
         trailing: Trail::from_slice(mrb, trailing)?,
-        keywords: Kw::from_bucket(call.keywords),
-        block: Block::from_block(mrb, call.block)?,
+        keywords: Kw::from_opt(frame.keywords),
+        block: Block::from_block(mrb, frame.block)?,
     })
 }
 
@@ -283,9 +283,9 @@ where
 ///
 /// ```
 /// # use beni::{Error, Mrb, RHash};
-/// # fn test(mrb: &Mrb, bucket: RHash) -> Result<(), Error> {
+/// # fn test(mrb: &Mrb, kw: RHash) -> Result<(), Error> {
 /// // def test(a:, b:, c: nil, **rest)
-/// let kw = beni::scan_args::get_kwargs(mrb, bucket, &["a", "b"], &["c"])?;
+/// let kw = beni::scan_args::get_kwargs(mrb, kw, &["a", "b"], &["c"])?;
 /// let (a, b): (String, usize) = kw.required;
 /// let (c,): (Option<bool>,) = kw.optional;
 /// let rest: RHash = kw.splat;
@@ -339,12 +339,12 @@ where
     Ok(KwArgs {
         required: Req::from_slice(mrb, &required_values[..Req::LEN])?,
         optional: Opt::from_options(mrb, &optional_values[..Opt::LEN])?,
-        splat: Splat::from_bucket(Splat::REQ.then_some(rest)),
+        splat: Splat::from_opt(Splat::REQ.then_some(rest)),
     })
 }
 
 /// The call frame as one read sees it: the positionals copied out of the
-/// frame that keeps their values alive, the keyword bucket, and the block
+/// frame that keeps their values alive, the keyword hash, and the block
 /// slot.
 pub(crate) struct Frame {
     pub(crate) positionals: ArgsCopy,
@@ -352,15 +352,15 @@ pub(crate) struct Frame {
     pub(crate) block: Value,
 }
 
-/// Read the frame once, keeping the keywords in their own bucket when
+/// Read the frame once, keeping the keywords in their own hash when
 /// `keywords` is set, which leaves the frame as it was, and otherwise
 /// letting mruby fold a non-empty keyword hash into the positionals.
-pub(crate) fn read_call(mrb: &Mrb, keywords: bool) -> Frame {
-    let call = read_raw(mrb, keywords);
+pub(crate) fn read_frame(mrb: &Mrb, keywords: bool) -> Frame {
+    let frame = read_raw_frame(mrb, keywords);
     Frame {
-        positionals: ArgsCopy::new(call.positionals, None),
-        keywords: call.keywords,
-        block: call.block,
+        positionals: ArgsCopy::new(frame.positionals, None),
+        keywords: frame.keywords,
+        block: frame.block,
     }
 }
 
@@ -373,17 +373,17 @@ pub(crate) struct RawFrame<'a> {
     pub(crate) block: Value,
 }
 
-/// `read_call` without the copy.
-pub(crate) fn read_raw<'a>(mrb: &'a Mrb, keywords: bool) -> RawFrame<'a> {
+/// `read_frame` without the copy.
+pub(crate) fn read_raw_frame<'a>(mrb: &'a Mrb, keywords: bool) -> RawFrame<'a> {
     let mut argv: *const sys::mrb_value = core::ptr::null();
     let mut argc: sys::mrb_int = 0;
-    let mut bucket = sys::mrb_value::zeroed();
-    let mut kwargs = capture_all_kwargs(&mut bucket);
+    let mut hash = sys::mrb_value::zeroed();
+    let mut kwargs = capture_all_kwargs(&mut hash);
     let mut block = sys::mrb_value::zeroed();
     // SAFETY: `mrb` is alive by the borrow. Neither format can raise: the
     // uncopied rest accepts every count, the capture-all keyword read
     // rejects nothing, and the plain block read never checks. Each writes
-    // the argv pointer + length pair, the capture-all bucket through
+    // the argv pointer + length pair, the capture-all hash through
     // `kwargs` for `":"`, and the block slot.
     unsafe {
         if keywords {
@@ -407,10 +407,10 @@ pub(crate) fn read_raw<'a>(mrb: &'a Mrb, keywords: bool) -> RawFrame<'a> {
     }
     RawFrame {
         positionals: slice_from_argv(argv, argc),
-        // SAFETY: the capture-all read fills `bucket` with a Hash, an
+        // SAFETY: the capture-all read fills `hash` with a Hash, an
         // empty one when the call passed no keywords.
         keywords: keywords
-            .then(|| unsafe { RHash::from_value_unchecked(Value::from_raw_unchecked(bucket)) }),
+            .then(|| unsafe { RHash::from_value_unchecked(Value::from_raw_unchecked(hash)) }),
         block: Value::from_raw_unchecked(block),
     }
 }

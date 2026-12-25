@@ -94,7 +94,7 @@ fn a_positional_of_the_wrong_type_is_a_type_error() {
 }
 
 // def m(*rest, **kw) — answered as [rest.size, kw].
-fn keyword_bucket(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
+fn keyword_hash(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
     let args = scan_args::<(), (), RArray, (), RHash, ()>(mrb)?;
     Ok(mrb
         .ary_new_from_values(&[
@@ -106,9 +106,9 @@ fn keyword_bucket(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Err
 }
 
 #[test]
-fn the_keyword_bucket_holds_keywords_apart_from_the_positionals() {
+fn the_keyword_hash_holds_keywords_apart_from_the_positionals() {
     let mrb = open_mrb();
-    define(&mrb, c"kw", beni::method!(keyword_bucket, -1));
+    define(&mrb, c"kw", beni::method!(keyword_hash, -1));
 
     let read = |src| eval::<RArray>(&mrb, src).as_value().inspect(&mrb);
     assert_eq!(read("kw(1, a: 2)"), "[1, {a: 2}]");
@@ -246,9 +246,9 @@ fn or_nil(mrb: &Mrb, value: Option<impl IntoValue>) -> Value {
 
 // def t(a:, b:, c: nil, **rest) — answered as [a, b, c, rest].
 fn named_keywords(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
-    let bucket = scan_args::<(), (), (), (), RHash, ()>(mrb)?.keywords;
+    let keywords = scan_args::<(), (), (), (), RHash, ()>(mrb)?.keywords;
     let kw =
-        get_kwargs::<_, (String, i32), (Option<bool>,), RHash>(mrb, bucket, &["a", "b"], &["c"])?;
+        get_kwargs::<_, (String, i32), (Option<bool>,), RHash>(mrb, keywords, &["a", "b"], &["c"])?;
     let (a, b) = kw.required;
     let (c,) = kw.optional;
     Ok(mrb
@@ -280,16 +280,16 @@ fn named_keywords_bind_required_optional_and_rest() {
     assert_eq!(raise_of(&mrb, "named(a: 1, b: 1)").0, "TypeError");
 }
 
-// def t(c: nil, d: nil) — answered as [c, d, the bucket's size afterwards].
+// def t(c: nil, d: nil) — answered as [c, d, the keyword hash's size afterwards].
 fn optional_keywords(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
-    let bucket = scan_args::<(), (), (), (), RHash, ()>(mrb)?.keywords;
-    let kw = get_kwargs::<_, (), (Option<i32>, Option<i32>), ()>(mrb, bucket, &[], &["c", "d"])?;
+    let keywords = scan_args::<(), (), (), (), RHash, ()>(mrb)?.keywords;
+    let kw = get_kwargs::<_, (), (Option<i32>, Option<i32>), ()>(mrb, keywords, &[], &["c", "d"])?;
     let (c, d) = kw.optional;
     Ok(mrb
         .ary_new_from_values(&[
             or_nil(mrb, c),
             or_nil(mrb, d),
-            (bucket.len() as i32).into_value(mrb),
+            (keywords.len() as i32).into_value(mrb),
         ])
         .unwrap()
         .as_value())
@@ -320,8 +320,8 @@ fn a_keyword_no_list_names_is_an_argument_error_without_a_rest() {
 }
 
 fn mismatched_names(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<(), Error> {
-    let bucket = mrb.hash_new();
-    get_kwargs::<_, (i32, i32), (), ()>(mrb, bucket, &["a"], &[])?;
+    let keywords = mrb.hash_new();
+    get_kwargs::<_, (i32, i32), (), ()>(mrb, keywords, &["a"], &[])?;
     Ok(())
 }
 

@@ -351,13 +351,13 @@ fn the_argument_slice_holds_every_positional_mruby_packs_into_one_array() {
 }
 
 // Clears the keyword hash the slice ends with, then answers the size of
-// the keyword bucket a scan read finds.
+// the keyword hash a scan read finds.
 fn clear_then_scan(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<Value, Error> {
     let handed = beni::RHash::from_value(*args.last().expect("the call passed keywords"))
         .expect("the trailing value is the keyword hash");
     handed.clear(mrb)?;
-    let bucket = scan_args::<(), (), RArray, (), beni::RHash, ()>(mrb)?.keywords;
-    Ok((bucket.len() as i32).into_value(mrb))
+    let keywords = scan_args::<(), (), RArray, (), beni::RHash, ()>(mrb)?.keywords;
+    Ok((keywords.len() as i32).into_value(mrb))
 }
 
 #[test]
@@ -374,14 +374,14 @@ fn the_slice_carries_the_calls_own_keyword_hash() {
     assert_eq!(i32::try_convert(found, &mrb).ok(), Some(0));
 }
 
-// [slice length, keyword bucket size] — the scan read runs after the
+// [slice length, keyword hash size] — the scan read runs after the
 // slice was handed over.
 fn keywords_after_the_slice(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<Value, Error> {
-    let bucket = scan_args::<(), (), RArray, (), beni::RHash, ()>(mrb)?.keywords;
+    let keywords = scan_args::<(), (), RArray, (), beni::RHash, ()>(mrb)?.keywords;
     Ok(mrb
         .ary_new_from_values(&[
             (args.len() as i32).into_value(mrb),
-            (bucket.len() as i32).into_value(mrb),
+            (keywords.len() as i32).into_value(mrb),
         ])
         .unwrap()
         .as_value())

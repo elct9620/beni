@@ -119,7 +119,7 @@ const INLINE_ARGS: usize = 8;
 /// whole call.
 pub(crate) fn with_args<R>(mrb: &Mrb, body: impl FnOnce(&[Value]) -> R) -> R {
     if keywords_given(mrb) {
-        return with_call(mrb, |args, _| body(args));
+        return with_args_and_block(mrb, |args, _| body(args));
     }
     body(ArgsCopy::new(frame_positionals(mrb), None).as_slice())
 }
@@ -138,17 +138,20 @@ pub(crate) fn frame_args<const N: usize>(mrb: &Mrb) -> Option<[Value; N]> {
 
 /// As `with_args`, also handing over the call's block: the `Proc` the
 /// call passed, or `None` when it passed none.
-pub(crate) fn with_call<R>(mrb: &Mrb, body: impl FnOnce(&[Value], Option<crate::Proc>) -> R) -> R {
-    // A call without keywords is read without the keyword bucket, which
+pub(crate) fn with_args_and_block<R>(
+    mrb: &Mrb,
+    body: impl FnOnce(&[Value], Option<crate::Proc>) -> R,
+) -> R {
+    // A call without keywords is read without the keyword hash, which
     // mruby fills with a fresh Hash on every call; with none to fold into
     // the positionals, that read leaves the frame as it was too.
-    let call = crate::scan_args::read_raw(mrb, keywords_given(mrb));
-    let block = crate::Proc::from_value(call.block);
-    let keywords = call
+    let frame = crate::scan_args::read_raw_frame(mrb, keywords_given(mrb));
+    let block = crate::Proc::from_value(frame.block);
+    let keywords = frame
         .keywords
         .filter(|keywords| !keywords.is_empty())
         .map(ReprValue::as_value);
-    body(ArgsCopy::new(call.positionals, keywords).as_slice(), block)
+    body(ArgsCopy::new(frame.positionals, keywords).as_slice(), block)
 }
 
 /// The current call's positionals as they stand in its frame.

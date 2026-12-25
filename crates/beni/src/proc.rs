@@ -255,7 +255,7 @@ fn run_body(mrb: &Mrb) -> Result<Value, Error> {
         let rdata = sys::mrb_obj_ptr_func(object) as *const sys::RData;
         &*((*rdata).data as *const Box<dyn ProcBody>)
     };
-    crate::state::args::with_call(mrb, |args, block| body.call(mrb, args, block))
+    crate::state::args::with_args_and_block(mrb, |args, block| body.call(mrb, args, block))
 }
 
 /// What a dump carries beside the compiled instructions.
