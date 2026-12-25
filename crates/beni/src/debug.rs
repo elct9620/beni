@@ -95,7 +95,7 @@ impl Mrb {
         F: FnOnce(DebugInspector<'_>) -> R,
         R: BlockReturn,
     {
-        let inspector = DebugInspector::opened(self, true);
+        let inspector = DebugInspector::new(self, true);
         crate::method::private::BlockReturn::into_block_return(func(inspector), self)
     }
 
@@ -103,7 +103,7 @@ impl Mrb {
     /// or `0` with no Ruby call running. Mirrors magnus's
     /// `Ruby::debug_inspector_current_depth`.
     pub fn debug_inspector_current_depth(&self) -> usize {
-        DebugInspector::opened(self, false)
+        DebugInspector::new(self, false)
             .frame_depth(0)
             .map_or(0, |depth| depth + 1)
     }
@@ -310,7 +310,7 @@ impl<'a> DebugInspector<'a> {
         }
         // SAFETY: `frame` lies in the running fiber's frame stack, which
         // the call keeps in place.
-        let class = defining(unsafe { sys::mrb_vm_ci_target_class(frame) })?;
+        let class = resolve_include_class(unsafe { sys::mrb_vm_ci_target_class(frame) })?;
         self.protect_if_needed(class.as_value());
         Some(class)
     }
@@ -416,7 +416,7 @@ impl<'a> DebugInspector<'a> {
     /// An inspector opened from Rust code, over no frames when no Ruby
     /// call is running: every call into Rust pushes a frame above the
     /// fiber's base.
-    fn opened(mrb: &'a Mrb, protects: bool) -> Self {
+    fn new(mrb: &'a Mrb, protects: bool) -> Self {
         let mut inspector = DebugInspector {
             mrb: mrb.as_ptr(),
             protects,
@@ -500,7 +500,7 @@ pub struct Irep(usize);
 /// with prepended modules is an include class; an include class points at
 /// the class or module it was made from (`include_class_new`,
 /// `mrb_prepend_module`, `vendor/mruby/src/class.c`).
-fn defining(class: *mut sys::RClass) -> Option<ClassOrModule> {
+fn resolve_include_class(class: *mut sys::RClass) -> Option<ClassOrModule> {
     if class.is_null() {
         return None;
     }

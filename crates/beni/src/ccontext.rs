@@ -236,12 +236,12 @@ impl<'mrb> Ccontext<'mrb> {
         #[cfg(mruby_lt_4_1)]
         let parser = parse(self.mrb);
         if parser.is_null() {
-            return Err(Error::Syntax(ParseMessage::unrecorded()));
+            return Err(Error::Syntax(ParseMessage::without_diagnostic()));
         }
 
         // SAFETY: `parser` is non-NULL and untouched since the parse;
         // the buffer outlives this read either way.
-        let warnings = unsafe { ParseMessage::recorded(&(*parser).warn_buffer) };
+        let warnings = unsafe { ParseMessage::from_buffer(&(*parser).warn_buffer) };
         self.warnings.replace(warnings);
 
         // SAFETY: `parser` is non-NULL and untouched since the parse.

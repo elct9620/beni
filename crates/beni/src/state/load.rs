@@ -35,7 +35,9 @@ impl Mrb {
             // and a load that never reached the compiler has the same
             // nothing to report as one whose compiler recorded no
             // diagnostic.
-            return Err(crate::Error::Syntax(crate::ParseMessage::unrecorded()));
+            return Err(crate::Error::Syntax(
+                crate::ParseMessage::without_diagnostic(),
+            ));
         };
         cxt.load_nstring(source.as_bytes())
     }
@@ -76,7 +78,7 @@ impl Mrb {
             // that class — with the structural check named, which
             // mruby's one flat message does not distinguish.
             let script_error = self.exception_script_error()?;
-            return Err(Error::new(self, script_error, structural_failure(bytes)));
+            return Err(Error::new(self, script_error, format_error(bytes)));
         }
 
         // Build the Proc as mruby's static `load_irep` does — wrap the
@@ -155,7 +157,7 @@ impl Mrb {
 /// bindgen-emitted `RITE_BINARY_IDENT` / `RITE_BINARY_FORMAT_VER`
 /// (each a 5-byte slice with a trailing NUL, so the first 4 bytes are
 /// what the header carries).
-fn structural_failure(bytes: &[u8]) -> &'static str {
+fn format_error(bytes: &[u8]) -> &'static str {
     if bytes.len() < core::mem::size_of::<sys::rite_binary_header>() {
         return "bytecode shorter than RITE binary header";
     }

@@ -98,7 +98,7 @@ fn eval_still_runs_source_the_compiler_warns_about() {
 /// as, rendered. Asserts the class as well as the failure, so a load
 /// that reported the right words under the wrong class still fails
 /// here — the class is what a Ruby-side bare `rescue` reads.
-fn structural_failure(mrb: &Mrb, blob: &[u8]) -> String {
+fn format_error(mrb: &Mrb, blob: &[u8]) -> String {
     // SAFETY: each blob here fails structural validation, which the
     // read rejects before anything runs.
     let err = unsafe { mrb.load_irep::<beni::Value>(blob) }
@@ -122,14 +122,14 @@ fn structural_failure(mrb: &Mrb, blob: &[u8]) -> String {
 fn load_irep_classifies_a_blob_shorter_than_the_header() {
     let mrb = open_mrb();
 
-    assert!(structural_failure(&mrb, b"RITE").contains("shorter than RITE binary header"));
+    assert!(format_error(&mrb, b"RITE").contains("shorter than RITE binary header"));
 }
 
 #[test]
 fn load_irep_classifies_a_non_rite_ident() {
     let mrb = open_mrb();
 
-    assert!(structural_failure(&mrb, &[b'X'; HEADER_LEN]).contains("not RITE format"));
+    assert!(format_error(&mrb, &[b'X'; HEADER_LEN]).contains("not RITE format"));
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn load_irep_classifies_a_rite_version_mismatch() {
     blob[..4].copy_from_slice(&beni::sys::RITE_BINARY_IDENT[..4]);
     blob[4..8].copy_from_slice(b"0000");
 
-    assert!(structural_failure(&mrb, &blob).contains("RITE version mismatch"));
+    assert!(format_error(&mrb, &blob).contains("RITE version mismatch"));
 }
 
 #[test]
@@ -149,14 +149,14 @@ fn load_irep_classifies_a_corrupt_body() {
     blob[..4].copy_from_slice(&beni::sys::RITE_BINARY_IDENT[..4]);
     blob[4..8].copy_from_slice(&beni::sys::RITE_BINARY_FORMAT_VER[..4]);
 
-    assert!(structural_failure(&mrb, &blob).contains("failed structural validation"));
+    assert!(format_error(&mrb, &blob).contains("failed structural validation"));
 }
 
 #[test]
 fn load_irep_leaves_the_vm_usable_after_a_structural_failure() {
     let mrb = open_mrb();
 
-    let _ = structural_failure(&mrb, b"not RITE bytecode");
+    let _ = format_error(&mrb, b"not RITE bytecode");
 
     let alive = mrb
         .eval::<beni::Value>("1 + 1")

@@ -300,7 +300,7 @@ impl Proc {
         // the C compiler.
         let irep = unsafe { sys::mrb_proc_irep_func(self.as_raw()) };
         if irep.is_null() {
-            return Err(Self::undumpable(
+            return Err(Self::dump_error(
                 mrb,
                 "a Proc backed by a C function carries no bytecode",
             ));
@@ -314,7 +314,7 @@ impl Proc {
         let code =
             unsafe { sys::mrb_dump_irep(mrb.as_ptr(), irep, options.flags(), &mut bin, &mut size) };
         if code != sys::MRB_DUMP_OK as core::ffi::c_int || bin.is_null() {
-            return Err(Self::undumpable(mrb, "mruby could not dump the Proc"));
+            return Err(Self::dump_error(mrb, "mruby could not dump the Proc"));
         }
 
         // SAFETY: mruby wrote `size` bytes at `bin`, and the copy is
@@ -328,7 +328,7 @@ impl Proc {
 
     /// A dump that produced nothing, reported as the `Err` carrying an
     /// exception that every other failure is reported in.
-    fn undumpable(mrb: &Mrb, message: &str) -> Error {
+    fn dump_error(mrb: &Mrb, message: &str) -> Error {
         match mrb.exception_runtime_error() {
             Ok(class) => Error::new(mrb, class, message),
             Err(err) => err,

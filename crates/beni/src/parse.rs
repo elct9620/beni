@@ -51,7 +51,7 @@ impl ParseMessage {
 impl ParseMessage {
     /// The message for a failure the compiler recorded no diagnostic
     /// for: zero position, empty text.
-    pub(crate) fn unrecorded() -> Self {
+    pub(crate) fn without_diagnostic() -> Self {
         Self {
             line: 0,
             column: 0,
@@ -65,7 +65,7 @@ impl ParseMessage {
     /// # Safety
     ///
     /// `buffer` must belong to a parser that has not been freed.
-    pub(crate) unsafe fn recorded(buffer: &[sys::mrb_parser_message]) -> Vec<Self> {
+    pub(crate) unsafe fn from_buffer(buffer: &[sys::mrb_parser_message]) -> Vec<Self> {
         buffer
             .iter()
             .filter(|slot| !slot.message.is_null())
@@ -91,14 +91,14 @@ impl ParseMessage {
                 return unsafe { Self::from_slot(slot) };
             }
         }
-        Self::unrecorded()
+        Self::without_diagnostic()
     }
 
     /// Copy one slot of a parser's diagnostic buffer.
     ///
     /// A slot whose text pointer is NULL was never written — the
     /// position beside it is not a position the compiler recorded — so
-    /// it reads back as `unrecorded`.
+    /// it reads back as `without_diagnostic`.
     ///
     /// # Safety
     ///
@@ -109,7 +109,7 @@ impl ParseMessage {
         // the parser copies a diagnostic's text with its terminator into
         // its own pool.
         let Some(message) = (unsafe { crate::sys::owned_str((*slot).message) }) else {
-            return Self::unrecorded();
+            return Self::without_diagnostic();
         };
         Self {
             // SAFETY: as above.
@@ -158,7 +158,7 @@ mod tests {
 
         let got = unsafe { ParseMessage::first_recorded(&buffer) };
 
-        assert_eq!(got, ParseMessage::unrecorded());
+        assert_eq!(got, ParseMessage::without_diagnostic());
         assert_eq!(got.line(), 0);
         assert_eq!(got.column(), 0);
         assert_eq!(got.message(), "");
@@ -172,7 +172,7 @@ mod tests {
             slot(0, 0, None),
         ];
 
-        let got = unsafe { ParseMessage::recorded(&buffer) };
+        let got = unsafe { ParseMessage::from_buffer(&buffer) };
 
         assert_eq!(got.len(), 2);
         assert_eq!(got[0].message(), "first");
