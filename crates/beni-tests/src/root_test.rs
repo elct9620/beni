@@ -360,47 +360,43 @@ fn a_root_past_the_registrys_array_limit_answers_err() {
     );
 }
 
-#[cfg(mruby_lt_4_1)]
-static REFUSED_DROPS: AtomicUsize = AtomicUsize::new(0);
+static CROWDED_DROPS: AtomicUsize = AtomicUsize::new(0);
 
-#[cfg(mruby_lt_4_1)]
-#[beni::wrap(class = "BeniRefusedHolder", name = "BeniRefusedProbe")]
-struct RefusedProbe;
-#[cfg(mruby_lt_4_1)]
-impl Drop for RefusedProbe {
+#[beni::wrap(class = "BeniCrowdedHolder", name = "BeniCrowdedProbe")]
+struct CrowdedProbe;
+impl Drop for CrowdedProbe {
     fn drop(&mut self) {
-        REFUSED_DROPS.fetch_add(1, Ordering::SeqCst);
+        CROWDED_DROPS.fetch_add(1, Ordering::SeqCst);
     }
 }
 
-#[cfg(mruby_lt_4_1)]
 #[test]
-fn a_guard_past_the_record_limit_roots_its_value_for_good() {
-    REFUSED_DROPS.store(0, Ordering::SeqCst);
+fn a_guard_beside_more_than_one_arrays_worth_holds_and_releases_its_value() {
+    CROWDED_DROPS.store(0, Ordering::SeqCst);
     let mrb = open_mrb();
-    let class = carrier::<RefusedProbe>(&mrb, c"BeniRefusedHolder");
-    // As many guards as the Array recording them could ever hold
-    // (`MRB_ARY_LENGTH_MAX`), so the next one is refused.
+    let class = carrier::<CrowdedProbe>(&mrb, c"BeniCrowdedHolder");
+    // As many guards as one Array holds by default
+    // (`MRB_ARY_LENGTH_MAX`), the record they share before mruby 4.1.
     let _held: Vec<_> = (0..131072)
-        .map(|_| BoxValue::new(&mrb, beni::value::qnil()))
+        .map(|_| BoxValue::new(&mrb, class.as_value()))
         .collect();
 
     let root = {
         let _scope = mrb.arena_scope();
-        BoxValue::new(&mrb, mrb.wrap_as(RefusedProbe, class).as_value())
+        BoxValue::new(&mrb, mrb.wrap_as(CrowdedProbe, class).as_value())
     };
     mrb.gc_start();
     assert_eq!(
-        REFUSED_DROPS.load(Ordering::SeqCst),
+        CROWDED_DROPS.load(Ordering::SeqCst),
         0,
-        "a guard mruby refuses to record must still hold its value"
+        "the guard must hold its value however many others are held"
     );
 
     drop(root);
     mrb.gc_start();
     assert_eq!(
-        REFUSED_DROPS.load(Ordering::SeqCst),
-        0,
-        "a root mruby refused to record stays for the interpreter's lifetime"
+        CROWDED_DROPS.load(Ordering::SeqCst),
+        1,
+        "dropping the guard must release its value however many others are held"
     );
 }

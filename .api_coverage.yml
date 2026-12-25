@@ -395,9 +395,7 @@ extensions:
     released when it drops. From mruby 4.1 it takes and undoes one counted
     `mrb_gc_register`. Before 4.1 `mrb_gc_unregister` removes by value, so
     the guard holds a slot of a table the interpreter keeps instead — the
-    per-root identity that registry lacks — and a growth mruby
-    refuses roots the value permanently: over-retention, never a value
-    collected while a guard holds it.
+    per-root identity that registry lacks.
   Immediates: >-
     Cached qnil/qtrue/qfalse/qundef singletons over `mrb_nil_value` /
     `mrb_true_value` / `mrb_false_value` / `mrb_undef_value`.

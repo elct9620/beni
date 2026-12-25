@@ -13,7 +13,7 @@
 //!
 //! `BoxValue` is the releasable shape. From mruby 4.1 the registry counts
 //! registrations, so each guard registers once and removes once. Before
-//! 4.1 the guard takes a slot in an array the interpreter holds instead,
+//! 4.1 the guard takes a slot in a table the interpreter holds instead,
 //! the per-root identity the registry lacks there.
 
 #[cfg(mruby_lt_4_1)]
@@ -79,7 +79,7 @@ pub struct BoxValue<'mrb, T: ReprValue> {
     mrb: &'mrb Mrb,
     value: T,
     #[cfg(mruby_lt_4_1)]
-    slot: usize,
+    root: slots::Root,
 }
 
 impl<'mrb, T: ReprValue> BoxValue<'mrb, T> {
@@ -95,7 +95,7 @@ impl<'mrb, T: ReprValue> BoxValue<'mrb, T> {
             mrb,
             value,
             #[cfg(mruby_lt_4_1)]
-            slot: slots::claim(mrb, value.as_value()),
+            root: slots::claim(mrb, value.as_value()),
         }
     }
 }
@@ -123,10 +123,10 @@ impl<T: ReprValue> Drop for BoxValue<'_, T> {
             sys::mrb_gc_unregister(self.mrb.as_ptr(), self.value.as_value().as_raw())
         };
         #[cfg(mruby_lt_4_1)]
-        // SAFETY: `BoxValue::new` claimed the slot from this interpreter,
+        // SAFETY: `BoxValue::new` claimed the root from this interpreter,
         // and the drop is its only release.
         unsafe {
-            slots::release(self.mrb, self.slot)
+            slots::release(self.mrb, &self.root)
         };
     }
 }
