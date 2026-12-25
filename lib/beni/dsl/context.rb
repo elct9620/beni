@@ -3,7 +3,7 @@
 module Beni
   module DSL
     # Top-level vocabulary of the +Beni::Tasks.new+ block. Collects the
-    # scalar settings, target declarations, and dependency definitions —
+    # scalar settings, target declarations, and toolchain definitions —
     # validating each declaration eagerly — and resolves them into the
     # +Configuration+ the task-definition phase consumes.
     class Context
@@ -26,7 +26,7 @@ module Beni
       end
 
       # A +target <name>+ declaration; the optional block holds the
-      # target's dependency references.
+      # target's toolchain references.
       def target(name, &block)
         key = name.to_s
         raise Error, "duplicate `target` declaration #{key.inspect}" if @targets.key?(key)
@@ -36,17 +36,17 @@ module Beni
         @targets[key] = Target.new(name: key, references: references)
       end
 
-      # A top-level +dependency <name>+ — always a definition, so the
+      # A top-level +toolchain <name>+ — always a definition, so the
       # block is part of the grammar and +mruby+ is never definable.
-      def dependency(name, &block)
+      def toolchain(name, &block)
         key = name.to_s
-        raise Error, "top-level `dependency #{key.inspect}` must carry a definition block" unless block
+        raise Error, "top-level `toolchain #{key.inspect}` must carry a definition block" unless block
         if key == "mruby"
-          raise Error, "a dependency definition never names \"mruby\" — select it with the `version` setting"
+          raise Error, "a toolchain definition never names \"mruby\" — select it with the `version` setting"
         end
 
-        DSL.assert_known_dependency!(key)
-        raise Error, "duplicate dependency definition #{key.inspect}" if @definitions.key?(key)
+        DSL.assert_known_toolchain!(key)
+        raise Error, "duplicate toolchain definition #{key.inspect}" if @definitions.key?(key)
 
         @definitions[key] = DefinitionContext.collect(key, &block)
       end

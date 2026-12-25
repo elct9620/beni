@@ -73,11 +73,11 @@ module Beni
     def overridden_wasi_sdk_tasks
       InspectableTasks.new do
         vendor_dir VENDOR_DIR
-        dependency "wasi-sdk" do
+        toolchain "wasi-sdk" do
           version "34.0"
           sha256 "ab" * 32
         end
-        target(:wasi) { dependency "wasi-sdk" }
+        target(:wasi) { toolchain "wasi-sdk" }
       end
     end
   end

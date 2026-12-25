@@ -22,9 +22,9 @@ module Beni
         assert_equal pair.fetch(:sha256), mruby.sha256
       end
 
-      def test_a_dependency_reference_selects_the_dependency_with_transitive_mruby
+      def test_a_toolchain_reference_selects_the_dependency_with_transitive_mruby
         configuration = configure do
-          target(:wasi) { dependency "wasi-sdk" }
+          target(:wasi) { toolchain "wasi-sdk" }
         end
 
         assert_equal %w[mruby wasi-sdk], configuration.dependencies.map(&:name).sort
@@ -32,7 +32,7 @@ module Beni
 
       def test_wasi_sdk_selection_defaults_to_the_built_in_pair_of_the_build_platform
         configuration = configure do
-          target(:wasi) { dependency "wasi-sdk" }
+          target(:wasi) { toolchain "wasi-sdk" }
         end
         pair = Vendor::BUILT_IN_PAIRS.fetch("wasi-sdk")
         selected = configuration.dependencies.find { |dependency| dependency.name == "wasi-sdk" }
@@ -50,7 +50,7 @@ module Beni
 
       def test_a_definition_nothing_references_is_inert
         configuration = configure do
-          dependency "wasi-sdk" do
+          toolchain "wasi-sdk" do
             version "30.0"
             sha256 "cafe"
           end
@@ -61,7 +61,7 @@ module Beni
 
       def test_referencing_mruby_is_legal_redundancy
         configuration = configure do
-          target(:host) { dependency "mruby" }
+          target(:host) { toolchain "mruby" }
         end
 
         assert_equal %w[mruby], configuration.dependencies.map(&:name)
@@ -70,8 +70,8 @@ module Beni
       def test_a_repeated_reference_is_idempotent
         configuration = configure do
           target :wasi do
-            dependency "wasi-sdk"
-            dependency "wasi-sdk"
+            toolchain "wasi-sdk"
+            toolchain "wasi-sdk"
           end
         end
 
@@ -81,7 +81,7 @@ module Beni
       def test_mruby_version_reads_the_versioned_head_of_the_selection
         configuration = configure do
           version "3.2.0"
-          target(:wasi) { dependency "wasi-sdk" }
+          target(:wasi) { toolchain "wasi-sdk" }
         end
 
         # mruby leads the selection, so the configured version surfaces
@@ -90,13 +90,13 @@ module Beni
         assert_equal "3.2.0", configuration.mruby_version
       end
 
-      def test_a_symbol_dependency_name_normalizes_like_a_string
+      def test_a_symbol_toolchain_name_normalizes_like_a_string
         configuration = configure do
-          target(:wasi) { dependency :"wasi-sdk" }
+          target(:wasi) { toolchain :"wasi-sdk" }
 
           # A symbol definition keys the same as the string reference, so
           # the override still applies — the name normalizes like `target`.
-          dependency :"wasi-sdk" do
+          toolchain :"wasi-sdk" do
             version "30.0"
             sha256 "cafe"
           end
@@ -113,9 +113,9 @@ module Beni
       # its built-in pair — the override path.
       def configuration_with_wasi_override
         configure do
-          target(:wasi) { dependency "wasi-sdk" }
+          target(:wasi) { toolchain "wasi-sdk" }
 
-          dependency "wasi-sdk" do
+          toolchain "wasi-sdk" do
             version "30.0"
             sha256 "cafe"
           end

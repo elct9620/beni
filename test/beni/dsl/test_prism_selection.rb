@@ -28,7 +28,7 @@ module Beni
       def test_a_prism_definition_selects_prism_with_its_own_pair
         configuration = configure do
           version "4.0.0"
-          dependency "prism" do
+          toolchain "prism" do
             version "abc123"
             sha256 "cafe"
           end
@@ -41,7 +41,7 @@ module Beni
       def test_a_prism_definition_replaces_the_built_in_pair
         configuration = configure do
           version "4.1.1"
-          dependency "prism" do
+          toolchain "prism" do
             version "abc123"
             sha256 "cafe"
           end
@@ -50,9 +50,9 @@ module Beni
         assert_equal %w[abc123 cafe], pair_of(configuration)
       end
 
-      def test_a_dependency_reference_naming_prism_fails
+      def test_a_toolchain_reference_naming_prism_fails
         error = assert_raises(Error) do
-          configure { target(:host) { dependency "prism" } }
+          configure { target(:host) { toolchain "prism" } }
         end
 
         assert_match(/prism/, error.message)
@@ -61,7 +61,7 @@ module Beni
 
       def test_a_prism_definition_missing_sha256_fails
         error = assert_raises(Error) do
-          configure { dependency("prism") { version "abc123" } }
+          configure { toolchain("prism") { version "abc123" } }
         end
 
         assert_match(/sha256/, error.message)

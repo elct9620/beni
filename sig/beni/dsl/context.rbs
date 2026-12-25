@@ -3,7 +3,7 @@ module Beni
     class Context
       @settings: Hash[Symbol, String]
       @targets: Hash[String, Target]
-      @definitions: Hash[String, DependencyDefinition]
+      @definitions: Hash[String, ToolchainDefinition]
 
       def initialize: () -> void
 
@@ -15,7 +15,7 @@ module Beni
 
       def target: (Symbol | String name) ?{ () [self: TargetContext] -> void } -> void
 
-      def dependency: (Symbol | String name) ?{ () [self: DefinitionContext] -> void } -> void
+      def toolchain: (Symbol | String name) ?{ () [self: DefinitionContext] -> void } -> void
 
       def configuration: () -> Configuration
 
@@ -33,7 +33,7 @@ module Beni
 
       def selected_dependency: (String name) -> SelectedDependency
 
-      def definition_dependency: (DependencyDefinition definition) -> SelectedDependency
+      def definition_dependency: (ToolchainDefinition definition) -> SelectedDependency
 
       def mruby_version: () -> String
     end

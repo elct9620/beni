@@ -16,7 +16,7 @@ module Beni
     UNVENDORED_PLATFORM = "riscv64-linux"
 
     PER_PLATFORM_DEFINITION = proc do
-      dependency "wasi-sdk" do
+      toolchain "wasi-sdk" do
         version "30.0"
         sha256 "arm64-macos" => "cafe"
       end
@@ -71,7 +71,7 @@ module Beni
     def load_wasi_tasks(dir, declarations)
       Tasks.new do
         vendor_dir dir
-        target(:wasi) { dependency "wasi-sdk" }
+        target(:wasi) { toolchain "wasi-sdk" }
         instance_exec(&declarations) if declarations
       end
     end

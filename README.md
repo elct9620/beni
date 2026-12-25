@@ -109,7 +109,7 @@ cover stays reachable through the unsafe `beni::sys` escape hatch.
 
 ### Cross-compile for WASI
 
-Declare a `wasi` target referencing the `wasi-sdk` dependency:
+Declare a `wasi` target referencing the `wasi-sdk` toolchain:
 
 ```ruby
 Beni::Tasks.new do
@@ -117,7 +117,7 @@ Beni::Tasks.new do
 
   target :host
   target :wasi do
-    dependency "wasi-sdk"
+    toolchain "wasi-sdk"
   end
 end
 ```
@@ -136,12 +136,12 @@ end
 | ships its own wasi toolchain file (4.1 onward) | that file, kept as is |
 | ships none | the one `beni:vendor:setup` stages, taking the same `target:` |
 
-To vendor another wasi-sdk release, define the dependency with one
+To vendor another wasi-sdk release, define the toolchain with one
 checksum per build platform, keyed as wasi-sdk names its tarballs. A
 platform the table leaves out fails setup:
 
 ```ruby
-dependency "wasi-sdk" do
+toolchain "wasi-sdk" do
   version "35.0"
   sha256 "arm64-macos" => "…", "x86_64-linux" => "…"
 end
@@ -164,14 +164,14 @@ An mruby release whose compiler gem parses with Prism keeps Prism in a
 git submodule, which the release tarball leaves out. beni vendors that
 commit for the release series it ships a pair for, such as 4.1, and stages
 it into the mruby tree on `beni:vendor:setup`. For any other release,
-declare the `prism` dependency with that submodule's commit; the
+declare the `prism` toolchain with that submodule's commit; the
 definition selects it and replaces a vendored one:
 
 ```ruby
 Beni::Tasks.new do
   version "<mruby release>"
 
-  dependency "prism" do
+  toolchain "prism" do
     version "<ruby/prism commit>"
     sha256 "…"
   end

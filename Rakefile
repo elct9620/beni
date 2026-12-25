@@ -40,7 +40,7 @@ Beni::Tasks.new do
 
   target :host
   BeniBuildConfig::WASI_BUILDS.each_key do |name|
-    target(name.to_sym) { dependency "wasi-sdk" }
+    target(name.to_sym) { toolchain "wasi-sdk" }
   end
 end
 

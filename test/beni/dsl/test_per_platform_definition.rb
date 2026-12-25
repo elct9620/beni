@@ -6,7 +6,7 @@ require_relative "configuring"
 
 module Beni
   module DSL
-    # A dependency definition carrying one checksum per build platform
+    # A toolchain definition carrying one checksum per build platform
     # resolves to the build platform's, as a per-platform built-in pair
     # does.
     class TestPerPlatformDefinition < Minitest::Test
@@ -35,8 +35,8 @@ module Beni
 
       def wasi_sdk_defined_with(checksum)
         configuration = configure do
-          target(:wasi) { dependency "wasi-sdk" }
-          dependency "wasi-sdk" do
+          target(:wasi) { toolchain "wasi-sdk" }
+          toolchain "wasi-sdk" do
             version "30.0"
             sha256 checksum
           end

@@ -28,24 +28,24 @@ module Beni
       Tasks.new { vendor_dir VENDOR_DIR }
 
       refute Rake::Task.task_defined?("beni:vendor:setup:wasi_sdk"),
-             "expected wasi-sdk setup task to be absent without a dependency reference"
+             "expected wasi-sdk setup task to be absent without a toolchain reference"
     end
 
-    def test_a_dependency_reference_defines_its_setup_task_plus_transitive_mruby
+    def test_a_toolchain_reference_defines_its_setup_task_plus_transitive_mruby
       Tasks.new do
         vendor_dir VENDOR_DIR
-        target(:wasi) { dependency "wasi-sdk" }
+        target(:wasi) { toolchain "wasi-sdk" }
       end
 
       assert Rake::Task.task_defined?("beni:vendor:setup:wasi_sdk")
       assert Rake::Task.task_defined?("beni:vendor:setup:mruby")
     end
 
-    def test_an_unknown_dependency_reference_fails_before_any_task_is_defined
+    def test_an_unknown_toolchain_reference_fails_before_any_task_is_defined
       error = assert_raises(Beni::Error) do
         Tasks.new do
           vendor_dir VENDOR_DIR
-          target(:wasi) { dependency "msvc" }
+          target(:wasi) { toolchain "msvc" }
         end
       end
 
@@ -112,7 +112,7 @@ module Beni
         Tasks.new do
           vendor_dir dir
           target :wasi do
-            dependency "wasi-sdk"
+            toolchain "wasi-sdk"
           end
         end
 

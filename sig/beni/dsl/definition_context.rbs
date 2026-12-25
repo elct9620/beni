@@ -5,7 +5,7 @@ module Beni
       @version: String?
       @sha256: (String | Hash[String, String])?
 
-      def self.collect: (String name) { () [self: DefinitionContext] -> void } -> DependencyDefinition
+      def self.collect: (String name) { () [self: DefinitionContext] -> void } -> ToolchainDefinition
 
       def initialize: (String name) -> void
 
@@ -13,7 +13,7 @@ module Beni
 
       def sha256: (String | Hash[String | Symbol, String] value) -> void
 
-      def to_definition: () -> DependencyDefinition
+      def to_definition: () -> ToolchainDefinition
     end
   end
 end
