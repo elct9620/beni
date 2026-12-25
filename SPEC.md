@@ -1281,7 +1281,7 @@ A holder's named instance variables support these operations:
 | assign | any `TryIntoValue` value, in place | when the holder is frozen, or the value fails to convert |
 | presence test | whether it is set | never raises |
 | remove | the former value through `TryConvert`; `None` when absent, unlike a removed `nil` | when the holder is frozen, or the former value fails to convert |
-| iterate | every set instance variable whose name the holder admits | see below |
+| iterate | every set instance variable whose name the holder allows | see below |
 
 The iteration hands each set variable's name as a typed symbol, and its value, to a closure that signals whether to continue or stop. Stopping ends the iteration before the remaining variables. It visits the variables and the values they held when the iteration began. A closure that assigns, removes, or adds the holder's instance variables changes the holder but never the visited set. The iteration dispatches no Ruby and surfaces no `Err`; for a holder that holds no instance variables, it visits nothing. A closure panic ends the iteration before the remaining variables and resurfaces on the Rust side, never crossing into mruby's frames.
 
@@ -1436,7 +1436,7 @@ mruby keeps state its C code reads back unchecked under names no Ruby program ca
 | constant | constant operations, class and module definition and lookup, `define_global_const` | an ASCII uppercase letter, then identifier characters |
 | global variable | every global-variable operation | every name, `$` prefixed when it lacks one |
 
-An identifier character is an ASCII letter or digit, `_`, or any non-ASCII byte. An instance or class variable needs at least one, and its first is not a digit. A data object admits every name because its hidden instance variables keep what its payload holds. A global key without `$` names the global with one, as CRuby's `rb_gv_get` and `rb_gv_set` do.
+An identifier character is an ASCII letter or digit, `_`, or any non-ASCII byte. An instance or class variable needs at least one, and its first is not a digit. A data object allows every name because its hidden instance variables keep what its payload holds. A global key without `$` names the global with one, as CRuby's `rb_gv_get` and `rb_gv_set` do.
 
 ##### Refused names
 

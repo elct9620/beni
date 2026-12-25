@@ -138,7 +138,7 @@ pub trait Object: ReprValue {
     }
 
     /// `mrb_iv_foreach(mrb, self, …)` — visit each instance variable set
-    /// on `self` whose name `self` admits, in iv-table order, handing its
+    /// on `self` whose name `self` allows, in iv-table order, handing its
     /// name as a typed `Symbol` and its value to `body`. Returning `ForEach::Stop` ends the
     /// iteration before the remaining variables; `ForEach::Continue`
     /// proceeds. The iteration visits the variables and the values they
@@ -201,7 +201,7 @@ pub trait Object: ReprValue {
             );
         }
         if self.as_value().tag() != sys::MRB_TT_CDATA {
-            pairs.retain(|&(name, _)| crate::symbol::Namespace::Ivar.admits(mrb, name.into()));
+            pairs.retain(|&(name, _)| crate::symbol::Namespace::Ivar.allows(mrb, name.into()));
         }
         let mut body = body;
         for (name, val) in pairs {

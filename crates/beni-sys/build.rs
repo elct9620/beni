@@ -340,8 +340,8 @@ fn main() {
 /// `links` metadata.
 fn check_and_publish_bindings(bindings_rs: &Path) {
     let bindings = Bindings::read(bindings_rs);
-    refuse_fixed_arena(&bindings);
-    refuse_unsupported_boxing(&bindings);
+    reject_fixed_arena(&bindings);
+    reject_unsupported_boxing(&bindings);
     println!("{}", integer_width_directive(&bindings));
     println!("{}", float_width_directive(&bindings));
     println!("{}", debug_hook_directive(&bindings));

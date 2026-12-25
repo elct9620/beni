@@ -249,7 +249,7 @@ impl Symbol {
 /// its bytes.
 ///
 /// A variable or constant operation keys only a name its namespace
-/// admits, which magnus's `IntoId` never checks: mruby keeps state its C
+/// allows, which magnus's `IntoId` never checks: mruby keeps state its C
 /// code reads back unchecked under names no Ruby program can write, where
 /// CRuby keeps it out of every name table.
 pub trait IntoId {
@@ -257,7 +257,7 @@ pub trait IntoId {
     /// intern surfaced.
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error>;
 
-    /// Resolve this key in `space`, refusing a name it does not admit.
+    /// Resolve this key in `space`, refusing a name it does not allow.
     /// `Sealed` keeps it from being overridden outside this crate.
     #[doc(hidden)]
     #[inline]
@@ -266,7 +266,7 @@ pub trait IntoId {
         Self: Sized,
     {
         let id = self.into_id(mrb)?;
-        space.admit(mrb, id)
+        space.check(mrb, id)
     }
 }
 

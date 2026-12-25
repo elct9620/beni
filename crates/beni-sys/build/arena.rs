@@ -7,7 +7,7 @@
 /// the crates above do not support. mruby declares the arena's
 /// pre-allocated overflow error on `mrb_state` in that configuration
 /// alone.
-fn refuse_fixed_arena(bindings: &Bindings) {
+fn reject_fixed_arena(bindings: &Bindings) {
     if bindings
         .text
         .lines()
@@ -24,11 +24,11 @@ fn refuse_fixed_arena(bindings: &Bindings) {
 
 #[cfg(test)]
 mod tests {
-    use super::{bindings, refuse_fixed_arena};
+    use super::{bindings, reject_fixed_arena};
 
     #[test]
     fn a_growable_arena_builds() {
-        refuse_fixed_arena(&bindings(
+        reject_fixed_arena(&bindings(
             "growable",
             "pub struct mrb_state {\n    pub nomem_err: *mut RObject,\n    \
              pub stack_err: *mut RObject,\n}\n",
@@ -38,7 +38,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "declares a fixed-size GC arena")]
     fn a_fixed_arena_stops_the_build() {
-        refuse_fixed_arena(&bindings(
+        reject_fixed_arena(&bindings(
             "fixed",
             "pub struct mrb_state {\n    pub nomem_err: *mut RObject,\n    \
              pub stack_err: *mut RObject,\n    pub arena_err: *mut RObject,\n}\n",

@@ -7,7 +7,7 @@
 /// crates above do not support. mruby lays the value out as one word `w`
 /// under word boxing and as a `value` union beside its type tag under no
 /// boxing; any other first field is another boxing.
-fn refuse_unsupported_boxing(bindings: &Bindings) {
+fn reject_unsupported_boxing(bindings: &Bindings) {
     let first_field = bindings
         .text
         .lines()
@@ -27,11 +27,11 @@ fn refuse_unsupported_boxing(bindings: &Bindings) {
 
 #[cfg(test)]
 mod tests {
-    use super::{bindings, refuse_unsupported_boxing};
+    use super::{bindings, reject_unsupported_boxing};
 
     #[test]
     fn word_boxing_builds() {
-        refuse_unsupported_boxing(&bindings(
+        reject_unsupported_boxing(&bindings(
             "word",
             "pub struct mrb_value {\n    pub w: usize,\n}\n",
         ));
@@ -39,7 +39,7 @@ mod tests {
 
     #[test]
     fn no_boxing_builds() {
-        refuse_unsupported_boxing(&bindings(
+        reject_unsupported_boxing(&bindings(
             "no",
             "pub struct mrb_value {\n    pub value: mrb_value_union,\n    \
              pub tt: mrb_vtype,\n}\n",
@@ -49,7 +49,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "declares an `mrb_value` in neither word boxing nor no boxing")]
     fn nan_boxing_stops_the_build() {
-        refuse_unsupported_boxing(&bindings(
+        reject_unsupported_boxing(&bindings(
             "nan",
             "pub struct mrb_value {\n    pub u: u64,\n}\n",
         ));

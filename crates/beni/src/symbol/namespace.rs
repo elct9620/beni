@@ -1,4 +1,4 @@
-//! The namespaces a name key reaches, and the names each admits.
+//! The namespaces a name key reaches, and the names each allows.
 //!
 //! mruby and beni keep state their code reads back unchecked under names
 //! no Ruby program can write: a singleton class's `__attached__`, which class,
@@ -11,7 +11,7 @@
 //! the root table (`_gc_root_`, `vendor/mruby/src/gc.c`).
 //! CRuby keeps such state in struct fields and nameless ids, so magnus's
 //! `IntoId` checks nothing; here a key reaches a variable or constant
-//! only under a name its namespace admits. The rules are those mruby's
+//! only under a name its namespace allows. The rules are those mruby's
 //! reflection applies (`mrb_iv_name_sym_p`, `vendor/mruby/src/variable.c`;
 //! `cv_name_p`, `vendor/mruby/mrbgems/mruby-metaprog/src/metaprog.c`;
 //! `mrb_const_name_p`, `vendor/mruby/src/class.c`), and a global name
@@ -50,15 +50,15 @@ impl Namespace {
             };
         }
         let id = mrb.intern(bytes)?;
-        match self.refusal(bytes) {
+        match self.error_message(bytes) {
             None => Ok(id),
-            Some(message) => Err(refuse(mrb, id, message)),
+            Some(message) => Err(name_error(mrb, id, message)),
         }
     }
 
     /// `id` checked for this namespace; for a global, the id its
     /// `$`-prefixed name interns to when it lacks one.
-    pub(crate) fn admit(self, mrb: &Mrb, id: Id) -> Result<Id, Error> {
+    pub(crate) fn check(self, mrb: &Mrb, id: Id) -> Result<Id, Error> {
         let name = name_of(mrb, id);
         if self == Self::Gvar {
             return match name.first() {
@@ -66,40 +66,40 @@ impl Namespace {
                 _ => mrb.intern(&[&b"$"[..], name].concat()),
             };
         }
-        match self.refusal(name) {
+        match self.error_message(name) {
             None => Ok(id),
-            Some(message) => Err(refuse(mrb, id, message)),
+            Some(message) => Err(name_error(mrb, id, message)),
         }
     }
 
-    /// Whether this namespace admits the name `id` spells.
-    pub(crate) fn admits(self, mrb: &Mrb, id: Id) -> bool {
-        self.refusal(name_of(mrb, id)).is_none()
+    /// Whether this namespace allows the name `id` spells.
+    pub(crate) fn allows(self, mrb: &Mrb, id: Id) -> bool {
+        self.error_message(name_of(mrb, id)).is_none()
     }
 
     /// mruby's `NameError` message for `name` when this namespace does
-    /// not admit it, or nothing when it does.
-    fn refusal(self, name: &[u8]) -> Option<&'static CStr> {
+    /// not allow it, or nothing when it does.
+    fn error_message(self, name: &[u8]) -> Option<&'static CStr> {
         let (tail, message) = match (self, name) {
-            (Self::Ivar, [b'@', tail @ ..]) => (tail, IVAR_REFUSAL),
-            (Self::Cvar, [b'@', b'@', tail @ ..]) => (tail, CVAR_REFUSAL),
+            (Self::Ivar, [b'@', tail @ ..]) => (tail, IVAR_MESSAGE),
+            (Self::Cvar, [b'@', b'@', tail @ ..]) => (tail, CVAR_MESSAGE),
             (Self::Const, [first, tail @ ..]) if first.is_ascii_uppercase() => {
-                return (!tail.iter().all(|&c| identifier(c))).then_some(CONST_REFUSAL);
+                return (!tail.iter().all(|&c| identifier(c))).then_some(CONST_MESSAGE);
             }
-            (Self::Ivar, _) => return Some(IVAR_REFUSAL),
-            (Self::Cvar, _) => return Some(CVAR_REFUSAL),
-            (Self::Const, _) => return Some(CONST_REFUSAL),
+            (Self::Ivar, _) => return Some(IVAR_MESSAGE),
+            (Self::Cvar, _) => return Some(CVAR_MESSAGE),
+            (Self::Const, _) => return Some(CONST_MESSAGE),
             (Self::Gvar, _) => return None,
         };
-        let admitted = tail.first().is_some_and(|c| !c.is_ascii_digit())
+        let allowed = tail.first().is_some_and(|c| !c.is_ascii_digit())
             && tail.iter().all(|&c| identifier(c));
-        (!admitted).then_some(message)
+        (!allowed).then_some(message)
     }
 }
 
-const IVAR_REFUSAL: &CStr = c"'%n' is not allowed as an instance variable name";
-const CVAR_REFUSAL: &CStr = c"'%n' is not allowed as a class variable name";
-const CONST_REFUSAL: &CStr = c"wrong constant name %n";
+const IVAR_MESSAGE: &CStr = c"'%n' is not allowed as an instance variable name";
+const CVAR_MESSAGE: &CStr = c"'%n' is not allowed as a class variable name";
+const CONST_MESSAGE: &CStr = c"wrong constant name %n";
 
 /// The name `id` spells.
 fn name_of(mrb: &Mrb, id: Id) -> &[u8] {
@@ -115,7 +115,7 @@ fn identifier(c: u8) -> bool {
 }
 
 /// The `NameError` mruby raises for `id` under `message`, naming it.
-fn refuse(mrb: &Mrb, id: Id, message: &CStr) -> Error {
+fn name_error(mrb: &Mrb, id: Id, message: &CStr) -> Error {
     let raised = mrb.protect_unit(|mrb| {
         // SAFETY: `mrb` is live inside the protect frame, `message` holds
         // one `%n` and `id` is the symbol it formats; `mrb_name_error`
@@ -155,7 +155,7 @@ macro_rules! checked_key {
                 if space == Namespace::$space {
                     Ok(self.0)
                 } else {
-                    space.admit(mrb, self.0)
+                    space.check(mrb, self.0)
                 }
             }
         }
