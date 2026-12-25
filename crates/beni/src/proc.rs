@@ -88,9 +88,9 @@ impl Mrb {
     where
         R: BlockReturn,
     {
-        self.proc_with_body(Box::new(Shared {
+        self.proc_with_body(Box::new(FnBody {
             block: block as *const (),
-            call: Shared::call_as::<R>,
+            call: FnBody::call_as::<R>,
         }))
     }
 
@@ -105,7 +105,7 @@ impl Mrb {
         F: 'static + Send + FnMut(&Mrb, &[Value], Option<Proc>) -> R,
         R: BlockReturn,
     {
-        self.proc_with_body(Box::new(Exclusive {
+        self.proc_with_body(Box::new(ClosureBody {
             running: Cell::new(false),
             body: UnsafeCell::new(block),
         }))
@@ -154,19 +154,19 @@ trait ProcBody: Send {
 /// A plain function, which re-entry cannot alias. Its return type lives
 /// only in `call`, which reads `block` back at that type, so the carried
 /// body is `'static` whatever the return type.
-struct Shared {
+struct FnBody {
     block: *const (),
     call: ErasedCall,
 }
 
 /// A plain function's call with its type erased to a pointer, run by
-/// the `Shared::call_as` instance that knows the type.
+/// the `FnBody::call_as` instance that knows the type.
 type ErasedCall = unsafe fn(*const (), &Mrb, &[Value], Option<Proc>) -> Result<Value, Error>;
 
 // SAFETY: `block` is a function pointer, which any thread may call.
-unsafe impl Send for Shared {}
+unsafe impl Send for FnBody {}
 
-impl Shared {
+impl FnBody {
     /// Run `block` as the function `proc_new` was handed.
     ///
     /// # Safety
@@ -184,7 +184,7 @@ impl Shared {
     }
 }
 
-impl ProcBody for Shared {
+impl ProcBody for FnBody {
     fn call(&self, mrb: &Mrb, args: &[Value], block: Option<Proc>) -> Result<Value, Error> {
         // SAFETY: `proc_new` pairs `block` with `call_as` at its type.
         unsafe { (self.call)(self.block, mrb, args, block) }
@@ -192,12 +192,12 @@ impl ProcBody for Shared {
 }
 
 /// A closure, run by one call at a time.
-struct Exclusive<F> {
+struct ClosureBody<F> {
     running: Cell<bool>,
     body: UnsafeCell<F>,
 }
 
-impl<F, R> ProcBody for Exclusive<F>
+impl<F, R> ProcBody for ClosureBody<F>
 where
     F: Send + FnMut(&Mrb, &[Value], Option<Proc>) -> R,
     R: BlockReturn,
@@ -210,19 +210,19 @@ where
                 "proc closure called while it is already running",
             ));
         }
-        let running = Running(&self.running);
+        let guard = RunningGuard(&self.running);
         // SAFETY: the flag admits one call at a time, so this is the only
         // borrow of the closure while it lives.
         let result = (unsafe { &mut *self.body.get() })(mrb, args, block);
-        drop(running);
+        drop(guard);
         result.into_block_return(mrb)
     }
 }
 
 /// Clears the running flag however the closure leaves, a panic included.
-struct Running<'a>(&'a Cell<bool>);
+struct RunningGuard<'a>(&'a Cell<bool>);
 
-impl Drop for Running<'_> {
+impl Drop for RunningGuard<'_> {
     fn drop(&mut self) {
         self.0.set(false);
     }
