@@ -84,14 +84,14 @@ impl ParseMessage {
     /// # Safety
     ///
     /// `buffer` must belong to a parser that has not been freed.
-    pub(crate) unsafe fn first_recorded(buffer: &[sys::mrb_parser_message]) -> Self {
-        for slot in buffer {
-            if !slot.message.is_null() {
-                // SAFETY: the slot is live by the caller's guarantee.
-                return unsafe { Self::from_slot(slot) };
-            }
-        }
-        Self::without_diagnostic()
+    pub(crate) unsafe fn first_from_buffer(buffer: &[sys::mrb_parser_message]) -> Self {
+        buffer
+            .iter()
+            .find(|slot| !slot.message.is_null())
+            // SAFETY: the slot is live by the caller's guarantee.
+            .map_or_else(Self::without_diagnostic, |slot| unsafe {
+                Self::from_slot(slot)
+            })
     }
 
     /// Copy one slot of a parser's diagnostic buffer.
@@ -135,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn first_recorded_passes_over_a_slot_the_compiler_never_wrote() {
+    fn first_from_buffer_passes_over_a_slot_the_compiler_never_wrote() {
         // The parser counts a diagnostic before it writes one, so a
         // failure arriving between the two leaves slot 0 empty while
         // the diagnostic lands in slot 1.
@@ -145,7 +145,7 @@ mod tests {
             slot(0, 0, None),
         ];
 
-        let got = unsafe { ParseMessage::first_recorded(&buffer) };
+        let got = unsafe { ParseMessage::first_from_buffer(&buffer) };
 
         assert_eq!(got.line(), 7);
         assert_eq!(got.column(), 3);
@@ -153,10 +153,10 @@ mod tests {
     }
 
     #[test]
-    fn first_recorded_reports_no_position_when_nothing_was_written() {
+    fn first_from_buffer_reports_no_position_when_nothing_was_written() {
         let buffer = [slot(9, 9, None), slot(9, 9, None)];
 
-        let got = unsafe { ParseMessage::first_recorded(&buffer) };
+        let got = unsafe { ParseMessage::first_from_buffer(&buffer) };
 
         assert_eq!(got, ParseMessage::without_diagnostic());
         assert_eq!(got.line(), 0);
@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn recorded_collects_every_written_slot_in_order() {
+    fn from_buffer_collects_every_written_slot_in_order() {
         let buffer = [
             slot(1, 0, Some(c"first")),
             slot(2, 4, Some(c"second")),

@@ -337,21 +337,21 @@ impl RHash {
         mrb.hidden_ary_new_capa(2 * self.len())
     }
 
-    /// Run `visit` over each pair, pushing each pair into `held` first when
+    /// Run `visit` over each pair, pushing each pair into `buffer` first when
     /// one is given. A `visit` `Err` or panic stops the walk and outranks
     /// the error mruby's walk raises.
-    fn walk<F>(self, mrb: &Mrb, held: Option<RArray>, visit: F) -> Result<(), Error>
+    fn walk<F>(self, mrb: &Mrb, buffer: Option<RArray>, visit: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
         #[cfg(mruby_lt_4_1)]
-        let walked = match held {
-            Some(held) => Ok(held),
+        let walked = match buffer {
+            Some(buffer) => Ok(buffer),
             None => self.pair_buffer(mrb),
         }
         .and_then(|snapshot| self.walk_snapshot(mrb, snapshot, visit));
         #[cfg(mruby_gte_4_1)]
-        let walked = self.walk_live(mrb, held, visit);
+        let walked = self.walk_live(mrb, buffer, visit);
         walked
     }
 
@@ -398,17 +398,17 @@ impl RHash {
     }
 
     /// Run `visit` over each pair through mruby's own walk under exception
-    /// protection, pushing each pair into `held` first when one is given.
-    /// A `visit` `Err` or panic is parked and stops the walk, then surfaces
+    /// protection, pushing each pair into `buffer` first when one is given.
+    /// A `visit` `Err` or panic is kept and stops the walk, then surfaces
     /// once the walk returns, ahead of whatever mruby's guard raised.
-    fn walk_live<F>(self, mrb: &Mrb, held: Option<RArray>, visit: F) -> Result<(), Error>
+    fn walk_live<F>(self, mrb: &Mrb, buffer: Option<RArray>, visit: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
         struct Walk<F> {
             visit: F,
-            held: Option<RArray>,
-            parked: Option<Error>,
+            buffer: Option<RArray>,
+            error: Option<Error>,
         }
 
         // A raise long-jumps across this frame only from the pushes, so it
@@ -426,13 +426,13 @@ impl RHash {
             // `mrb_hash_foreach` below, borrowed for the walk on this
             // thread.
             let walk: &mut Walk<F> = unsafe { &mut *(data as *mut Walk<F>) };
-            if let Some(held) = walk.held {
+            if let Some(buffer) = walk.buffer {
                 // SAFETY: `mrb` is the live state driving the walk and
-                // `held` an Array from it; a push that raises long-jumps to
+                // `buffer` an Array from it; a push that raises long-jumps to
                 // the walk's protect frame across no value needing a drop.
                 unsafe {
-                    sys::mrb_ary_push(mrb, held.as_raw(), key);
-                    sys::mrb_ary_push(mrb, held.as_raw(), val);
+                    sys::mrb_ary_push(mrb, buffer.as_raw(), key);
+                    sys::mrb_ary_push(mrb, buffer.as_raw(), val);
                 }
             }
             visit_pair(
@@ -450,7 +450,7 @@ impl RHash {
                 Ok(ForEach::Continue) => 0,
                 Ok(ForEach::Stop) => 1,
                 Err(err) => {
-                    walk.parked = Some(err);
+                    walk.error = Some(err);
                     1
                 }
             }
@@ -458,8 +458,8 @@ impl RHash {
 
         let mut walk = Walk {
             visit,
-            held,
-            parked: None,
+            buffer,
+            error: None,
         };
         let walk_ptr = &mut walk as *mut Walk<F> as *mut core::ffi::c_void;
         // `H_CHECK_MODIFIED` raises "hash modified" when a visit moves this
@@ -476,7 +476,7 @@ impl RHash {
                 sys::mrb_hash_foreach(mrb.as_ptr(), hash, Some(trampoline::<F>), walk_ptr);
             }
         });
-        match walk.parked {
+        match walk.error {
             Some(err) => {
                 // The protect frame released the arena the visit held this
                 // exception in; hold it again as it crosses out.

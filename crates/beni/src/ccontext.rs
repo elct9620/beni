@@ -250,7 +250,7 @@ impl<'mrb> Ccontext<'mrb> {
         if !parsed {
             // SAFETY: as above; the buffer belongs to the live parser
             // and nothing mutates it between the parse and this read.
-            let message = unsafe { ParseMessage::first_recorded(&(*parser).error_buffer) };
+            let message = unsafe { ParseMessage::first_from_buffer(&(*parser).error_buffer) };
             // A raise the parser caught and left pending is the failure.
             let raised = self.mrb.check_error(crate::value::qnil().as_value());
             // The failing parser is beni's to release. Handing it to

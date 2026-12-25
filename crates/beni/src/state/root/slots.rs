@@ -55,7 +55,7 @@ pub(super) unsafe fn unregister(mrb: &Mrb, &RootIndex { table, slot }: &RootInde
     // SAFETY: the head holds a link, and `register` answered a slot the
     // table has.
     unsafe {
-        overwrite(mrb, table, slot, link(table, FREE_HEAD));
+        overwrite(mrb, table, slot, next_free(table, FREE_HEAD));
         overwrite(
             mrb,
             table,
@@ -87,7 +87,7 @@ fn reuse(mrb: &Mrb, table: RArray, v: Value) -> Option<RootIndex> {
     // SAFETY: the head and the free slot it names are within the table
     // and hold links, and `v` belongs to `mrb`.
     unsafe {
-        overwrite(mrb, table, FREE_HEAD, link(table, slot));
+        overwrite(mrb, table, FREE_HEAD, next_free(table, slot));
         overwrite(mrb, table, slot, v);
     }
     Some(RootIndex { table, slot })
@@ -106,7 +106,7 @@ fn grow(mrb: &Mrb, table: RArray, v: Value) -> Option<RootIndex> {
 /// The first free slot of `table`.
 fn first_free(table: RArray) -> Option<usize> {
     // SAFETY: the head holds a link.
-    crate::Fixnum::from_value(unsafe { link(table, FREE_HEAD) })
+    crate::Fixnum::from_value(unsafe { next_free(table, FREE_HEAD) })
         .and_then(|head| usize::try_from(head.to_i64()).ok())
         .filter(|&slot| slot != 0)
 }
@@ -117,7 +117,7 @@ fn first_free(table: RArray) -> Option<usize> {
 ///
 /// `slot` must be `FREE_HEAD` or a free one: any other holds a value,
 /// which this read would answer unprotected.
-unsafe fn link(table: RArray, slot: usize) -> Value {
+unsafe fn next_free(table: RArray, slot: usize) -> Value {
     // SAFETY: the caller names a slot holding a link, an integer and so
     // an immediate the collector never reclaims.
     unsafe { table.entry_unprotected(slot) }
