@@ -144,7 +144,7 @@ pub trait FromValue: Sized {
 
 impl IntoValue for Value {
     // Identity — a value is already in the value domain. Lets
-    // bridge-shaped functions that produce a raw `Value` satisfy the
+    // trampoline-shaped functions that produce a raw `Value` satisfy the
     // same return seam as the scalar conversions.
     #[inline]
     fn into_value(self, _mrb: &Mrb) -> Value {

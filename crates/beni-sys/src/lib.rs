@@ -151,7 +151,7 @@ pub unsafe fn mrb_object_class(mrb: *mut mrb_state) -> *mut RClass {
 // `mrb_func_t` is blocklisted in the bindgen builder so consumers can
 // import the typed shape declared here. The signature uses the raw
 // `mrb_value` directly; the `beni` wrapper crate's `Value` newtype
-// is `#[repr(transparent)]` over `mrb_value`, so a bridge declared
+// is `#[repr(transparent)]` over `mrb_value`, so a trampoline declared
 // with `Value` parameters and return type coerces to this alias
 // without an `Option`-wrapping cast.
 

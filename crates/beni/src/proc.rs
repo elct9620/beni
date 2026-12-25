@@ -133,7 +133,7 @@ impl Mrb {
         // SAFETY: `self` is alive; the environment slot is copied from
         // `env`, which outlives the call; the proc answered is live.
         let proc_ = unsafe {
-            sys::mrb_proc_new_cfunc_with_env(self.as_ptr(), proc_bridge, 1, env.as_ptr())
+            sys::mrb_proc_new_cfunc_with_env(self.as_ptr(), proc_trampoline, 1, env.as_ptr())
         };
         // SAFETY: `proc_` is the live Proc just allocated.
         unsafe {
@@ -231,15 +231,15 @@ impl Drop for Running<'_> {
 /// The C function every Rust-defined proc runs: it reads the body from
 /// the proc's environment and runs it under the panic boundary, raising
 /// any error to the proc's caller.
-unsafe extern "C" fn proc_bridge(
+unsafe extern "C" fn proc_trampoline(
     mrb: *mut sys::mrb_state,
     _self: sys::mrb_value,
 ) -> sys::mrb_value {
-    // SAFETY: mruby invokes the bridge with a live state pointer that
+    // SAFETY: mruby invokes the trampoline with a live state pointer that
     // outlives the call frame, and its `ud` is the typed surface's extra data
     // or empty, as every interpreter the surface runs on leaves it.
     let mrb = unsafe { Mrb::borrow_raw(&mrb) };
-    // SAFETY: this is the bridge frame the raise contract names.
+    // SAFETY: this is the trampoline frame the raise contract names.
     let value = unsafe { crate::method::handle_error(mrb, || run_body(mrb)) };
     value.as_raw()
 }

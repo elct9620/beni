@@ -450,7 +450,7 @@ mrb_args_block_func(void)
 
 /* The `mrb_undef_value()` sentinel, used to seed an optional-argument
  * out-parameter before `mrb_get_args`: an omitted optional leaves its
- * slot untouched, so the bridge reads back the undef tag to tell an
+ * slot untouched, so the trampoline reads back the undef tag to tell an
  * omitted argument from a supplied one. `mrb_undef_value` is a boxing-
  * dependent `MRB_INLINE` in <mruby/value.h>; bindgen does not expand
  * it, so the C compiler emits the sentinel for the layout libmruby.a

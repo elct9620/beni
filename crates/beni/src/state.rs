@@ -71,7 +71,7 @@ use core::ptr::NonNull;
 ///
 /// When mruby is linked the type is `#[repr(transparent)]` over
 /// `NonNull<mrb_state>` so `Mrb::borrow_raw` can fabricate a `&Mrb`
-/// reference from a raw `*mut mrb_state` received at a C-bridge
+/// reference from a raw `*mut mrb_state` received at a C trampoline
 /// frame. The two layouts are byte-identical there.
 ///
 /// An interpreter is carried between threads:
@@ -153,7 +153,7 @@ impl Mrb {
     }
 
     /// Borrow a live `*mut mrb_state` as an `&Mrb` reference. Used
-    /// by C-bridge frames that receive a raw pointer from mruby and
+    /// by C trampoline frames that receive a raw pointer from mruby and
     /// need to call the safe `Mrb` / capability-trait methods
     /// without first acquiring an owning `Mrb`.
     ///

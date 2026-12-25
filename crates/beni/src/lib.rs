@@ -14,7 +14,7 @@
 //! L2  trait seams      convert        (IntoValue / TryIntoValue / FromValue)
 //!                      try_convert    (TryConvert, the argument crossing)
 //!                      scan_args      (magnus-shaped frame reads)
-//!                      method         (method! / function! bridges +
+//!                      method         (method! / function! trampolines +
 //!                                      MethodN / FunctionN crossing;
 //!                                      gv_getter! / gv_setter! from
 //!                                      mruby 4.1)
@@ -384,7 +384,7 @@ pub use value::{Break, ReprValue, Value};
 /// `#[repr(transparent)]` over `mrb_value`, so this alias has the
 /// same C ABI as `sys::mrb_func_t` — but Rust nominal typing keeps
 /// the two distinct, which lets `Module::define_method` accept
-/// bridges declared with the ergonomic typed signature without an
+/// trampolines declared with the ergonomic typed signature without an
 /// `as`-cast at every call site. The `transmute` from this typed
 /// alias to `sys::mrb_func_t` happens once, inside the registration
 /// plumbing the `Module` / `Object` traits share.

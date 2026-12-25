@@ -5,9 +5,9 @@
 //!
 //! mruby's `mrb_define_method` takes a bare C function pointer with
 //! no userdata slot, so a registered Rust function must be reachable
-//! from a monomorphic `extern "C"` bridge. The `method!` and
-//! `function!` macros expand one anonymous bridge per registration
-//! site; the bridge delegates to the matching `MethodN` / `FunctionN`
+//! from a monomorphic `extern "C"` trampoline. The `method!` and
+//! `function!` macros expand one anonymous trampoline per registration
+//! site; the trampoline delegates to the matching `MethodN` / `FunctionN`
 //! trait, which owns the typed crossing:
 //!
 //!   1. read the call-frame arguments — straight from the argument
@@ -28,20 +28,20 @@
 //!      (`TryIntoValue`, or `Result<TryIntoValue, Error>` for
 //!      fallible bodies, whose `Err` or conversion `Err` raises to the
 //!      Ruby caller; a `FiberYield`
-//!      suspends the running fiber as the bridge returns).
+//!      suspends the running fiber as the trampoline returns).
 //!
 //! Unlike CRuby, mruby does not split the argv by arity at the C
-//! signature — every bridge is `(mrb_state*, mrb_value) ->
-//! mrb_value` — so the arity cannot be recovered from the bridge's
+//! signature — every trampoline is `(mrb_state*, mrb_value) ->
+//! mrb_value` — so the arity cannot be recovered from the trampoline's
 //! type. Each macro therefore yields a `MethodDef` carrying the
-//! bridge pointer and the arity, and `Module::define_method` derives
+//! trampoline pointer and the arity, and `Module::define_method` derives
 //! the mruby aspec from it.
 //!
 //! Like magnus's macros, they accept function items and
 //! non-capturing closures; a capturing closure fails to compile
 //! because the expansion nests it inside an `extern "C" fn`.
 //!
-//! From mruby 4.1, `gv_getter!` and `gv_setter!` expand a bridge the same
+//! From mruby 4.1, `gv_getter!` and `gv_setter!` expand a trampoline the same
 //! way for a virtual global's getter and setter, which mruby also calls
 //! without a payload. They return as a Rust-defined proc's body does
 //! (`BlockReturn`), so neither yields a fiber.
@@ -49,7 +49,7 @@
 use crate::{sys::AsRawValue, Error, Mrb, TryConvert, Value};
 use beni_sys as sys;
 
-/// Bridge + arity pair produced by the `method!` and `function!`
+/// Trampoline + arity pair produced by the `method!` and `function!`
 /// macros and consumed by the registration calls, which derive the
 /// mruby aspec from the arity: a negative arity accepts any arguments,
 /// any other requires that many positionals.
@@ -102,13 +102,13 @@ impl GvSetter {
     }
 }
 
-/// The typed crossing of a `gv_getter!` bridge: run `f` under the panic
+/// The typed crossing of a `gv_getter!` trampoline: run `f` under the panic
 /// boundary and answer its value, or raise its `Err` to the Ruby code
 /// reading the global.
 ///
 /// # Safety
 ///
-/// As `raise_error`: the bridge frame only.
+/// As `raise_error`: the trampoline frame only.
 #[cfg(mruby_gte_4_1)]
 #[doc(hidden)]
 pub unsafe fn gv_getter_call<F, R>(f: F, mrb: &Mrb) -> sys::mrb_value
@@ -116,17 +116,17 @@ where
     F: FnOnce(&Mrb) -> R,
     R: BlockReturn,
 {
-    // SAFETY: forwarded from the caller's bridge-frame contract.
+    // SAFETY: forwarded from the caller's trampoline-frame contract.
     unsafe { handle_error(mrb, || f(mrb).into_block_return(mrb)) }.as_raw()
 }
 
-/// The typed crossing of a `gv_setter!` bridge: convert the assigned
+/// The typed crossing of a `gv_setter!` trampoline: convert the assigned
 /// value, run `f` under the panic boundary, and raise a conversion `Err`
 /// or `f`'s `Err` to the Ruby code assigning the global.
 ///
 /// # Safety
 ///
-/// As `raise_error`: the bridge frame only.
+/// As `raise_error`: the trampoline frame only.
 #[cfg(mruby_gte_4_1)]
 #[doc(hidden)]
 pub unsafe fn gv_setter_call<F, T, R>(f: F, mrb: &Mrb, val: sys::mrb_value)
@@ -136,7 +136,7 @@ where
     R: BlockReturn,
 {
     let val = Value::from_raw_unchecked(val);
-    // SAFETY: forwarded from the caller's bridge-frame contract.
+    // SAFETY: forwarded from the caller's trampoline-frame contract.
     unsafe {
         handle_error(mrb, || {
             f(mrb, T::try_convert(val, mrb)?).into_block_return(mrb)
@@ -157,7 +157,7 @@ where
 ///     fn into_return_value(
 ///         self,
 ///         _: &beni::Mrb,
-///         _: beni::method::private::Bridge,
+///         _: beni::method::private::Trampoline,
 ///     ) -> Result<beni::Value, beni::Error> {
 ///         unimplemented!()
 ///     }
@@ -220,17 +220,17 @@ pub(crate) mod private {
         }
     }
 
-    /// Proof that a registration's bridge is projecting its body's
+    /// Proof that a registration's trampoline is projecting its body's
     /// return. Only this crate makes one, so no caller outside a
-    /// bridge can run a projection — a fiber yield's switches fibers,
+    /// trampoline can run a projection — a fiber yield's switches fibers,
     /// which mruby allows only as a method's return.
-    pub struct Bridge(pub(super) ());
+    pub struct Trampoline(pub(super) ());
 
     /// The projection sealing `ReturnValue` to this crate.
     pub trait ReturnValue {
         /// Project the body's return into the value domain, or the
-        /// error the bridge raises to the Ruby caller.
-        fn into_return_value(self, mrb: &Mrb, bridge: Bridge) -> Result<Value, Error>;
+        /// error the trampoline raises to the Ruby caller.
+        fn into_return_value(self, mrb: &Mrb, trampoline: Trampoline) -> Result<Value, Error>;
     }
 
     impl<T, E> ReturnValue for Result<T, E>
@@ -239,7 +239,7 @@ pub(crate) mod private {
         E: IntoError,
     {
         #[inline]
-        fn into_return_value(self, mrb: &Mrb, _: Bridge) -> Result<Value, Error> {
+        fn into_return_value(self, mrb: &Mrb, _: Trampoline) -> Result<Value, Error> {
             self.map_err(|err| err.into_error(mrb))
                 .and_then(|val| val.try_into_value(mrb))
         }
@@ -250,7 +250,7 @@ pub(crate) mod private {
         T: TryIntoValue,
     {
         #[inline]
-        fn into_return_value(self, mrb: &Mrb, _: Bridge) -> Result<Value, Error> {
+        fn into_return_value(self, mrb: &Mrb, _: Trampoline) -> Result<Value, Error> {
             self.try_into_value(mrb)
         }
     }
@@ -295,7 +295,7 @@ pub(crate) mod private {
 ///
 /// # Safety
 ///
-/// Only callable from a bridge frame mruby may unwind out of, with
+/// Only callable from a trampoline frame mruby may unwind out of, with
 /// no live Rust values needing `Drop` on the caller's frame.
 unsafe fn raise_error(mrb: &Mrb, err: Error) -> ! {
     let exc = match err {
@@ -313,7 +313,7 @@ unsafe fn raise_error(mrb: &Mrb, err: Error) -> ! {
             exc
         }
     };
-    // SAFETY: bridge frame — forwarded from the caller.
+    // SAFETY: trampoline frame — forwarded from the caller.
     // `mrb_exc_raise` is declared as never returning and the binding
     // carries that, so it satisfies the diverging signature.
     unsafe { sys::mrb_exc_raise(mrb.as_ptr(), exc.as_raw()) }
@@ -325,12 +325,12 @@ unsafe fn raise_error(mrb: &Mrb, err: Error) -> ! {
 ///
 /// # Safety
 ///
-/// As `raise_error`: bridge frame only.
+/// As `raise_error`: trampoline frame only.
 pub(crate) unsafe fn handle_error<F>(mrb: &Mrb, f: F) -> Value
 where
     F: FnOnce() -> Result<Value, Error>,
 {
-    // SAFETY: forwarded from the caller's bridge-frame contract.
+    // SAFETY: forwarded from the caller's trampoline-frame contract.
     unsafe { handle_error_with(mrb, f, || ()) }
 }
 
@@ -339,7 +339,7 @@ where
 ///
 /// # Safety
 ///
-/// As `raise_error`: bridge frame only, `before_raise` included — it
+/// As `raise_error`: trampoline frame only, `before_raise` included — it
 /// captures nothing that needs `Drop`.
 pub(crate) unsafe fn handle_error_with<F, B>(mrb: &Mrb, f: F, before_raise: B) -> Value
 where
@@ -350,7 +350,7 @@ where
         Ok(value) => value,
         Err(err) => {
             before_raise();
-            // SAFETY: forwarded from the caller's bridge-frame contract.
+            // SAFETY: forwarded from the caller's trampoline-frame contract.
             unsafe { raise_error(mrb, err) }
         }
     }
@@ -385,7 +385,7 @@ macro_rules! define_fixed_arity_trait {
             ///
             /// # Safety
             ///
-            /// Bridge frame only — projecting a fiber yield switches
+            /// Trampoline frame only — projecting a fiber yield switches
             /// fibers, which mruby allows only as the method's return.
             #[doc(hidden)]
             unsafe fn call_convert_value(self, mrb: &Mrb, self_: Value) -> Result<Value, Error> {
@@ -415,15 +415,15 @@ macro_rules! define_fixed_arity_trait {
                 $(let self_ = <$s as TryConvert>::try_convert(self_, mrb)?;)?
                 $(let $arg = <$t as TryConvert>::try_convert($arg, mrb)?;)*
                 (self)(mrb $(, receiver::<$s>(self_))? $(, $arg)*)
-                    .into_return_value(mrb, private::Bridge(()))
+                    .into_return_value(mrb, private::Trampoline(()))
             }
 
-            /// Bridge entry: `call_convert_value` inside the panic
+            /// Trampoline entry: `call_convert_value` inside the panic
             /// boundary, raising any error to the Ruby caller.
             ///
             /// # Safety
             ///
-            /// Bridge frame only — the raise long-jumps out.
+            /// Trampoline frame only — the raise long-jumps out.
             #[doc(hidden)]
             unsafe fn call_handle_error(self, mrb: &Mrb, self_: Value) -> Value {
                 // SAFETY: forwarded from the caller.
@@ -629,7 +629,7 @@ macro_rules! define_any_arity_trait {
             ///
             /// # Safety
             ///
-            /// Bridge frame only — projecting a fiber yield switches
+            /// Trampoline frame only — projecting a fiber yield switches
             /// fibers, which mruby allows only as the method's return.
             #[doc(hidden)]
             unsafe fn call_convert_value(self, mrb: &Mrb, self_: Value) -> Result<Value, Error> {
@@ -639,15 +639,15 @@ macro_rules! define_any_arity_trait {
                 crate::state::args::with_args(mrb, |$copy| -> Result<Res, Error> {
                     Ok((self)(mrb $(, receiver::<$s>(self_))?, $read))
                 })?
-                .into_return_value(mrb, private::Bridge(()))
+                .into_return_value(mrb, private::Trampoline(()))
             }
 
-            /// Bridge entry: `call_convert_value` inside the panic
+            /// Trampoline entry: `call_convert_value` inside the panic
             /// boundary, raising any error to the Ruby caller.
             ///
             /// # Safety
             ///
-            /// Bridge frame only — the raise long-jumps out.
+            /// Trampoline frame only — the raise long-jumps out.
             #[doc(hidden)]
             unsafe fn call_handle_error(self, mrb: &Mrb, self_: Value) -> Value {
                 // SAFETY: forwarded from the caller.
@@ -866,24 +866,24 @@ macro_rules! function {
 #[macro_export]
 macro_rules! __method_arity {
     ($f:expr, $arity:literal, $trait_:ident) => {{
-        unsafe extern "C" fn bridge(
+        unsafe extern "C" fn trampoline(
             mrb: *mut $crate::sys::mrb_state,
             self_: $crate::Value,
         ) -> $crate::Value {
             // Evaluated outside the unsafe block so caller-supplied
             // code is never silently wrapped in it.
             let f = $f;
-            // SAFETY: mruby invokes the bridge with a live state
+            // SAFETY: mruby invokes the trampoline with a live state
             // pointer that outlives the call frame, and its `ud` is the
             // typed surface's extra data or empty, as every interpreter the
             // surface runs on leaves it.
             let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
-            // SAFETY: this is the bridge frame the raise contract
+            // SAFETY: this is the trampoline frame the raise contract
             // names. The explicit trait path disambiguates shapes that
             // share a signature, such as `Method0` and `Function1`.
             unsafe { $crate::method::$trait_::call_handle_error(f, mrb, self_) }
         }
-        $crate::method::MethodDef::new(bridge, $arity)
+        $crate::method::MethodDef::new(trampoline, $arity)
     }};
 }
 
@@ -910,7 +910,9 @@ macro_rules! __method_arity {
 #[macro_export]
 macro_rules! gv_getter {
     ($f:expr) => {{
-        unsafe extern "C" fn bridge(mrb: *mut $crate::sys::mrb_state) -> $crate::sys::mrb_value {
+        unsafe extern "C" fn trampoline(
+            mrb: *mut $crate::sys::mrb_state,
+        ) -> $crate::sys::mrb_value {
             // Evaluated outside the unsafe block so caller-supplied
             // code is never silently wrapped in it.
             let f = $f;
@@ -918,10 +920,10 @@ macro_rules! gv_getter {
             // that outlives the call, its `ud` the typed surface's extra data
             // or empty.
             let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
-            // SAFETY: this is the bridge frame the raise contract names.
+            // SAFETY: this is the trampoline frame the raise contract names.
             unsafe { $crate::method::gv_getter_call(f, mrb) }
         }
-        $crate::method::GvGetter::new(bridge)
+        $crate::method::GvGetter::new(trampoline)
     }};
 }
 
@@ -935,7 +937,10 @@ macro_rules! gv_getter {
 #[macro_export]
 macro_rules! gv_setter {
     ($f:expr) => {{
-        unsafe extern "C" fn bridge(mrb: *mut $crate::sys::mrb_state, val: $crate::sys::mrb_value) {
+        unsafe extern "C" fn trampoline(
+            mrb: *mut $crate::sys::mrb_state,
+            val: $crate::sys::mrb_value,
+        ) {
             // Evaluated outside the unsafe block so caller-supplied
             // code is never silently wrapped in it.
             let f = $f;
@@ -943,9 +948,9 @@ macro_rules! gv_setter {
             // that outlives the call, its `ud` the typed surface's extra data
             // or empty.
             let mrb = unsafe { $crate::Mrb::borrow_raw(&mrb) };
-            // SAFETY: this is the bridge frame the raise contract names.
+            // SAFETY: this is the trampoline frame the raise contract names.
             unsafe { $crate::method::gv_setter_call(f, mrb, val) }
         }
-        $crate::method::GvSetter::new(bridge)
+        $crate::method::GvSetter::new(trampoline)
     }};
 }

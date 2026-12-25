@@ -1,6 +1,6 @@
 //! A method's `Err` raised to its Ruby caller in a build whose panic
 //! strategy is abort, the profile tests cannot take. The raise crosses
-//! the method bridge, so a process that reaches its end is one whose
+//! the method trampoline, so a process that reaches its end is one whose
 //! long-jump met nothing that aborts it.
 
 use beni::{Ccontext, Mrb};

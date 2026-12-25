@@ -452,7 +452,7 @@ fn full_api_surface_is_reachable_from_outside() {
 }
 
 #[test]
-fn typed_mrb_func_t_coerces_from_value_bridge() {
+fn typed_mrb_func_t_coerces_from_value_trampoline() {
     // Companion to beni-sys's `mrb_func_t_is_a_valid_extern_c_fn_
     // pointer`: a function declared with the typed `Value`-based
     // signature must coerce to `beni::mrb_func_t` without a cast.

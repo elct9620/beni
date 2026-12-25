@@ -15,7 +15,7 @@ fn rest_count(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> 
 // (`GET_ARG(mrb_int*)` in vendor/mruby/src/class.c). Typing it
 // narrower compiles under MRB_INT32 but corrupts the stack under
 // 64-bit mrb_int — a width coincidence build_config/mruby.rb
-// cannot see. Exercising the full bridge → scan_args →
+// cannot see. Exercising the full trampoline → scan_args →
 // count path under whatever ABI the linked archive uses keeps
 // that coincidence from coming back (`rake rust:test:default`
 // runs this against an upstream-default 64-bit-mrb_int archive).
@@ -27,7 +27,7 @@ fn a_splat_reads_the_argc_mruby_writes() {
     let class = mrb.class_object();
     class
         .define_method(&mrb, c"rest_count", beni::method!(rest_count, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     let receiver = class
         .new_instance(&mrb, ())
@@ -39,9 +39,12 @@ fn a_splat_reads_the_argc_mruby_writes() {
     ];
     let count = receiver
         .funcall::<_, _, beni::Value>(&mrb, c"rest_count", args)
-        .expect("the bridge must not raise");
+        .expect("the trampoline must not raise");
 
-    assert!(count.is::<beni::Integer>(), "bridge must return an Integer");
+    assert!(
+        count.is::<beni::Integer>(),
+        "trampoline must return an Integer"
+    );
     assert_eq!(i64::try_convert(count, &mrb).expect("an Integer"), 3);
 }
 
@@ -86,7 +89,7 @@ fn arg1_reads_the_single_argument() {
     let class = mrb.class_object();
     class
         .define_method(&mrb, c"arg1_echo", beni::method!(arg1_echo, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     let receiver = class
         .new_instance(&mrb, ())
@@ -105,7 +108,7 @@ fn arg1_raises_argument_error_on_wrong_count() {
     let class = mrb.class_object();
     class
         .define_method(&mrb, c"arg1_echo", beni::method!(arg1_echo, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     let receiver = class
         .new_instance(&mrb, ())
@@ -130,7 +133,7 @@ fn an_any_arity_method_receives_every_argument() {
     let class = mrb.class_object();
     class
         .define_method(&mrb, c"args_sum", beni::method!(args_sum, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     let receiver = class
         .new_instance(&mrb, ())
@@ -164,7 +167,7 @@ fn block_given_reports_whether_a_block_was_passed() {
     let class = mrb.class_object();
     class
         .define_method(&mrb, c"block_report", beni::method!(block_report, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     let recv = class
         .new_instance(&mrb, ())
@@ -266,7 +269,7 @@ fn the_argument_slice_survives_vm_reentry() {
             c"args_survive_reentry",
             beni::method!(args_survive_reentry, -1),
         )
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
     let args = [
         mrb.str_new(b"al").unwrap().as_value(),
         mrb.str_new(b"pha").unwrap().as_value(),
@@ -292,7 +295,7 @@ fn the_slice_holds_a_non_empty_keyword_hash_as_one_trailing_value() {
     let mrb = open_mrb();
     mrb.class_object()
         .define_method(&mrb, c"args_len", beni::method!(args_len, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
     let len = |source: &str| i32::try_convert(eval(&mrb, source), &mrb).ok();
 
     assert_eq!(len("args_len(1, a: 2)"), Some(2));
@@ -320,7 +323,7 @@ fn the_argument_slice_ends_with_the_keyword_hash() {
     let mrb = open_mrb();
     mrb.class_object()
         .define_method(&mrb, c"args_inspect", beni::method!(args_inspect, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     assert_eq!(
         eval(&mrb, "args_inspect(1, a: 2)").inspect(&mrb),
@@ -339,7 +342,7 @@ fn the_argument_slice_holds_every_positional_mruby_packs_into_one_array() {
     let mrb = open_mrb();
     mrb.class_object()
         .define_method(&mrb, c"args_inspect", beni::method!(args_inspect, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     assert_eq!(
         eval(&mrb, "[args_inspect(*(1..16)), args_inspect(1, 2)]").inspect(&mrb),
@@ -364,7 +367,7 @@ fn the_slice_carries_the_calls_own_keyword_hash() {
     let mrb = open_mrb();
     mrb.class_object()
         .define_method(&mrb, c"clear_then_scan", beni::method!(clear_then_scan, -1))
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     let found = eval(&mrb, "clear_then_scan(a: 1, b: 2)");
 
@@ -395,7 +398,7 @@ fn a_scan_read_still_finds_the_keywords_after_the_slice() {
             c"keywords_after",
             beni::method!(keywords_after_the_slice, -1),
         )
-        .expect("registering the bridge must succeed");
+        .expect("registering the trampoline must succeed");
 
     assert_eq!(
         eval(&mrb, "keywords_after(1, a: 2)").inspect(&mrb),

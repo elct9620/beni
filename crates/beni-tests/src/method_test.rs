@@ -160,7 +160,7 @@ fn conversion_failure_raises_before_body_runs() {
         .define_method(&mrb, c"add", beni::method!(observed_add, 2))
         .expect("registering the typed method must succeed");
 
-    // A String argument fails the i32 conversion: the bridge must
+    // A String argument fails the i32 conversion: the trampoline must
     // raise mruby's TypeError to the Ruby caller and the wrapped
     // function must never run.
     let receiver = class
@@ -206,7 +206,7 @@ fn panicking_method_surfaces_as_ruby_exception() {
         .define_method(&mrb, c"detonate", beni::method!(boom, 0))
         .expect("registering the panicking method must succeed");
 
-    // The panic must be caught at the bridge and re-raised as a
+    // The panic must be caught at the trampoline and re-raised as a
     // RuntimeError the Ruby-side caller (here: the protect frame)
     // observes — never an unwind through mruby's C frames.
     let receiver = class

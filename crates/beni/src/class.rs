@@ -134,7 +134,7 @@ pub(crate) fn method_aspec(arity: i8) -> sys::mrb_aspec {
 }
 
 /// Run a registration call inside `Mrb::protect` with the aspec
-/// derived from `method.arity` and the typed bridge transmuted to
+/// derived from `method.arity` and the typed trampoline transmuted to
 /// the raw `sys::mrb_func_t` — the single seam where that transmute
 /// happens for every `Module` / `Object` registration.
 pub(crate) fn protect_register<F>(mrb: &Mrb, method: MethodDef, register: F) -> Result<(), Error>

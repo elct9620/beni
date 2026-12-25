@@ -198,7 +198,7 @@ typed:
   mrb_exc_get_id: "`Mrb::exc_get` (the symbol-or-name key) — fetch a built-in exception class, guaranteed an `Exception` subclass"
   mrb_exc_new: "`Error::new` — builds the exception from a class and Rust bytes, as magnus's `Error::new` does"
   mrb_exc_new_str: "`ExceptionClass::new_str` — an `Exception` carrying an existing mruby `RString` as-is; the static String tag means the underlying type guard never fires"
-  mrb_exc_raise: raised from `Err` by the dispatch bridge (see Error extension)
+  mrb_exc_raise: raised from `Err` by the dispatch trampoline (see Error extension)
   mrb_false_p: "`Qfalse::from_value` — false apart from nil, which shares its tag"
   mrb_bool_value: "`IntoValue for bool` — a Rust bool boxes to the true/false immediate (see convert extension)"
   mrb_false_value: value::qfalse
@@ -368,7 +368,7 @@ admitted:
 extensions:
   Error: >-
     Result-based error model: a handler's `Err(Error)` is raised into the
-    VM by the dispatch bridge (`mrb_exc_raise`), and a VM raise is caught
+    VM by the dispatch trampoline (`mrb_exc_raise`), and a VM raise is caught
     back into `Err` by exception protection (`mrb_protect_error`), which
     `sys::protect` offers a raw call. `Error::is_kind_of` asks the carried
     exception Ruby's `is_a?` (`mrb_obj_is_kind_of`). `Error::new`
@@ -456,7 +456,7 @@ extensions:
     Panic boundary for a Rust closure handed to mruby as a C callback,
     magnus's `rb_sys::catch_unwind`: runs the closure under
     `std::panic::catch_unwind` and answers `Error::Panic` carrying the
-    payload's message. The registered-method bridge and `Mrb::init_gem`
+    payload's message. The registered-method trampoline and `Mrb::init_gem`
     go through it. Binds no C symbol.
   Tagged handles: >-
     `RStruct`, `RSet`, `RRational` and `RComplex` downcast on the struct,
@@ -539,7 +539,7 @@ subsumed:
   mrb_protect: "`sys::protect` — the older `mrb_func_t` + `mrb_value data` form, whose body is `mrb_protect_error(mrb, protect_body, &protect_data, state)` and nothing else (`mrb_protect`, `vendor/mruby/mrbgems/mruby-error/src/exception.c`); a Rust closure carries the body-and-data pair the C form spells out as two arguments"
   mrb_rescue_exceptions: "`sys::protect`, `Error::is_kind_of` — `mrb_protect_error` followed by an `mrb_obj_is_kind_of` walk of the class array (`mrb_rescue_exceptions`, `vendor/mruby/mrbgems/mruby-error/src/exception.c`). In Rust that walk and the handler are Rust control flow: a `match` on the `Err` a call answers, guarded by `Error::is_kind_of`, carries the class array and both `mrb_func_t` + `mrb_value` data pairs the C form spells out, and a typed operation answers that `Err` with no protection of the caller's own. The arena restore and exception clear that bracket the C form are `mrb_protect_error`'s own (`mrb_protect_error`, `vendor/mruby/src/vm.c`), so every protected call already performs them"
   mrb_rescue: "`sys::protect`, `Error::is_kind_of` — the StandardError form of `mrb_rescue_exceptions`, whose body passes `1, &mrb->eStandardError_class` (`mrb_rescue`, `vendor/mruby/mrbgems/mruby-error/src/exception.c`); a `match` guard naming `StandardError` reaches it"
-  mrb_raise: "`Error::new` — the body is `mrb_exc_raise(mrb, mrb_exc_new_str(mrb, c, mrb_str_new_cstr(mrb, msg)))` (`mrb_raise`, `vendor/mruby/src/error.c`); a method body returns the `Err` it builds and the dispatch bridge raises it, so a Rust string slice carries the message the C form measures"
+  mrb_raise: "`Error::new` — the body is `mrb_exc_raise(mrb, mrb_exc_new_str(mrb, c, mrb_str_new_cstr(mrb, msg)))` (`mrb_raise`, `vendor/mruby/src/error.c`); a method body returns the `Err` it builds and the dispatch trampoline raises it, so a Rust string slice carries the message the C form measures"
   mrb_raisef: "`Error::new` — the formatting variant of `mrb_raise`, whose body builds the message through mruby's own format engine and ends in the same `mrb_exc_raise` (`mrb_raisef`, `vendor/mruby/src/error.c`); a Rust caller formats the message in Rust before handing it over, the magnus-aligned shape SPEC's error contract names, so the engine is a means the Rust shape already carries rather than a capability of its own"
   mrb_name_error: "`Class::new_instance` — `NameError` built through its own `initialize(message, name)`, which sets the `@name` the C form writes directly (`mrb_name_error`, `vendor/mruby/src/error.c`; `NameError#initialize`, `vendor/mruby/mrblib/10error.rb`); the message is the caller's own string on both sides, so `@name` is the whole of what this adds over `mrb_raisef`"
   mrb_no_method_error: "`Class::new_instance` — `NoMethodError#initialize(message, name, args)` sets the same `@name` and `@args` the C form writes directly (`mrb_no_method_error`, `vendor/mruby/src/error.c`; `NoMethodError#initialize`, `vendor/mruby/mrblib/10error.rb`); see `mrb_name_error`"

@@ -8,7 +8,7 @@
 //! never runs on a fiber of its own (`mruby-fiber/src/fiber.c`
 //! raises `FiberError` for a block backed by a C function).
 
-use crate::method::private::{Bridge, ReturnValue};
+use crate::method::private::{ReturnValue, Trampoline};
 use crate::state::args::ArgsCopy;
 use crate::value::private::ReprValue as _;
 use crate::{sys::AsRawValue, Error, Fiber, Mrb, Proc, ReprValue, TryConvert, Value};
@@ -95,12 +95,12 @@ pub struct FiberYield {
 }
 
 impl ReturnValue for FiberYield {
-    fn into_return_value(self, mrb: &Mrb, _: Bridge) -> Result<Value, Error> {
+    fn into_return_value(self, mrb: &Mrb, _: Trampoline) -> Result<Value, Error> {
         let (argc, argv) = crate::state::args::argv_from_slice(self.args.as_slice());
         mrb.protect(|inner| {
             // SAFETY: `inner` is the live VM inside the protected frame;
             // every `args` entry comes from the same VM; this projection
-            // runs only as the bridge returns, the one place mruby lets
+            // runs only as the trampoline returns, the one place mruby lets
             // a fiber suspend.
             let raw = unsafe { sys::mrb_fiber_yield(inner.as_ptr(), argc, argv) };
             Value::from_raw_unchecked(raw)
@@ -109,8 +109,8 @@ impl ReturnValue for FiberYield {
 }
 
 impl ReturnValue for Result<FiberYield, Error> {
-    fn into_return_value(self, mrb: &Mrb, bridge: Bridge) -> Result<Value, Error> {
-        self.and_then(|suspension| suspension.into_return_value(mrb, bridge))
+    fn into_return_value(self, mrb: &Mrb, trampoline: Trampoline) -> Result<Value, Error> {
+        self.and_then(|suspension| suspension.into_return_value(mrb, trampoline))
     }
 }
 

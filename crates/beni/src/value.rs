@@ -2,7 +2,7 @@
 //! trait every typed handle (`RString`, `RArray`, `Integer`, …) stands
 //! for a `Value` through.
 //!
-//! `Value` is `#[repr(transparent)]` over `mrb_value`, so a method bridge
+//! `Value` is `#[repr(transparent)]` over `mrb_value`, so a method trampoline
 //! declared with `Value` slots has the same C signature as one declared
 //! with `mrb_value`.
 
@@ -76,7 +76,7 @@ impl Immediates {
 /// ## ABI invariant
 ///
 /// `value::tests::value_shares_abi_with_mrb_value` here and
-/// `surface_test::typed_mrb_func_t_coerces_from_value_bridge` in
+/// `surface_test::typed_mrb_func_t_coerces_from_value_trampoline` in
 /// `beni-tests` pin the `#[repr(transparent)]` contract that
 /// the method-registration `mem::transmute` in `class::protect_register`
 /// depends on.

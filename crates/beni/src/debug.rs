@@ -148,7 +148,7 @@ unsafe extern "C" fn code_fetch_hook(
     // SAFETY: the running frame is the one `pc` stands in, and the hook
     // runs no Ruby, so it stays in place.
     let frame = unsafe { (*(*mrb.as_ptr()).c).ci };
-    // SAFETY: this is a bridge frame mruby may unwind out of, holding
+    // SAFETY: this is a trampoline frame mruby may unwind out of, holding
     // nothing that needs `Drop`; an instruction is at least one byte
     // long.
     unsafe {
