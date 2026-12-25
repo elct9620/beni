@@ -202,7 +202,7 @@ fn each_interpreter_resolves_its_own_class() {
 }
 
 #[test]
-fn naming_a_class_whose_name_is_unregistered_panics() {
+fn naming_an_unregistered_class_panics() {
     let mrb = open_mrb();
     define(&mrb, "class BeniWrapUnregistered; end");
 

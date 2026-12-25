@@ -72,7 +72,7 @@ fn an_escaped_survivor_counts_as_created_in_the_opening_context() {
     assert_eq!(
         arena_index(&mrb),
         before,
-        "dropping the outer scope must release the kept survivor's slot"
+        "dropping the outer scope must release the escaped survivor's slot"
     );
 }
 

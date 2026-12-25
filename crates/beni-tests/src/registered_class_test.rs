@@ -54,7 +54,7 @@ unsafe impl TypedData for HandWritten {
 }
 
 #[test]
-fn a_marked_path_answers_its_class_and_carries_data() {
+fn a_registered_path_answers_its_class_as_a_data_class() {
     let mrb = open_mrb();
     define(&mrb, "class BeniRegisteredPoint; end");
 
@@ -198,7 +198,7 @@ fn each_interpreter_holds_its_own_record() {
 }
 
 #[test]
-fn a_hand_written_implementation_marks_the_class_it_names() {
+fn a_hand_written_implementation_registers_the_class_it_names() {
     let mrb = open_mrb();
     define(&mrb, "class BeniRegisteredHandWritten; end");
 

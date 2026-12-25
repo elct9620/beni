@@ -1429,7 +1429,7 @@ A key too long to intern names no symbol, and is refused as too long before its 
 
 mruby keeps state its C code reads back unchecked under names no Ruby program can write, such as a class's `__attached__`. So a variable or constant operation keys only a name Ruby could write in its namespace. Such state is reachable only through `beni::sys`.
 
-| Namespace | Operations | Admits |
+| Namespace | Operations | Allows |
 |---|---|---|
 | instance variable | every instance-variable operation | `@`, then identifier characters; on a data object, any name |
 | class variable | every class-variable operation | `@@`, then identifier characters |
@@ -1440,7 +1440,7 @@ An identifier character is an ASCII letter or digit, `_`, or any non-ASCII byte.
 
 ##### Refused names
 
-An instance-variable, class-variable, or constant name its namespace does not admit is refused before the operation acts. The refusal surfaces as a Rust `Err` carrying a `NameError` whose `name` is that name. A total predicate answers `false` instead.
+An instance-variable, class-variable, or constant name its namespace does not allow is refused before the operation acts. The refusal surfaces as a Rust `Err` carrying a `NameError` whose `name` is that name. A total predicate answers `false` instead.
 
 | Namespace | Refusal message |
 |---|---|
@@ -2598,7 +2598,7 @@ as `>= 4.1` or `< 4.1`.
 | A numeric conversion of a non-numeric value, or of an infinite / NaN float to integer, or a String-tag coercion of a value carrying no String tag | surfaced as a Rust `Err`, never unwinds across FFI |
 | A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as a symbol-or-name key | surfaced as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure answers instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
 | From mruby 4.1, a new name given to a creating intern other than the static one, or carried by a program being compiled, while a sweep leaves the interpreter at its limit of dynamic symbols | surfaced as a Rust `Err` carrying the `RuntimeError` "symbol table overflow", never unwinds across FFI |
-| A name the instance-variable, class-variable, or constant namespace does not admit, given to an operation in it | surfaced as a Rust `Err` carrying the namespace's `NameError`, without acting; a total predicate answers `false` |
+| A name the instance-variable, class-variable, or constant namespace does not allow, given to an operation in it | surfaced as a Rust `Err` carrying the namespace's `NameError`, without acting; a total predicate answers `false` |
 | A class whose instances are neither plain objects nor data objects — a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number — made a data class | surfaced as a Rust `Err` carrying a `TypeError`; the class stays as it was |
 | A `TypedData` value wrapped as an instance of a class that is no data class, breaking the `TypedData` contract | the payload not yet handed to a data object is reclaimed, never leaked, and the wrap panics; nothing unwinds across FFI |
 | A `TypedData` type's classes registered with an interpreter where a path resolves to no class, resolves to a value that is not a class, or names a class that cannot be a data class | surfaced as a Rust `Err`; whichever classes it registered before the failure stay registered |

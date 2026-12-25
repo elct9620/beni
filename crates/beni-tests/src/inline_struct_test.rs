@@ -350,7 +350,7 @@ fn naming_an_unregistered_class_panics_naming_register_classes() {
 }
 
 #[test]
-fn a_path_bound_to_another_class_after_marking_reaches_no_wrap() {
+fn a_path_bound_to_another_class_after_registration_reaches_no_wrap() {
     let mrb = open_mrb();
     define_point(&mrb);
     mrb.eval::<beni::Value>("Object.send(:remove_const, :BeniPoint2D); class BeniPoint2D; end")
@@ -438,7 +438,7 @@ fn wrapping_into_another_types_class_converts_as_that_type() {
 
 #[test]
 #[should_panic(expected = "cannot carry inline structs")]
-fn wrapping_into_a_class_never_marked_for_the_type_panics() {
+fn wrapping_into_a_class_never_registered_for_the_type_panics() {
     let mrb = open_mrb();
     define(&mrb, c"BeniVector2D");
 
