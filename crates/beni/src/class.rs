@@ -355,9 +355,9 @@ impl ExceptionClass {
 /// `mrb_obj_alloc` meets only a class it allocates for and raises nothing
 /// but the out-of-memory error every allocation can.
 fn alloc_instance(mrb: &Mrb, class: RClass) -> Result<Value, Error> {
-    let refuse = |message: String| Err(crate::try_convert::type_error(mrb, &message));
+    let reject = |message: String| Err(crate::try_convert::type_error(mrb, &message));
     if class.is_singleton() {
-        return refuse("can't create instance of singleton class".to_owned());
+        return reject("can't create instance of singleton class".to_owned());
     }
     let state = mrb.as_ptr();
     let raw = class.0;
@@ -370,10 +370,10 @@ fn alloc_instance(mrb: &Mrb, class: RClass) -> Result<Value, Error> {
     }
     // SAFETY: `raw` names a live class; the shim only reads a flag bit.
     if unsafe { sys::mrb_undef_allocator_p_func(raw) } {
-        return refuse(format!("allocator undefined for {}", class.name(mrb)));
+        return reject(format!("allocator undefined for {}", class.name(mrb)));
     }
     if tt <= sys::MRB_TT_CPTR {
-        return refuse(format!("can't create instance of {}", class.name(mrb)));
+        return reject(format!("can't create instance of {}", class.name(mrb)));
     }
     // SAFETY: `state` is alive; `raw` is a plain class whose instances are
     // heap objects of type `tt`, the one type `mrb_obj_alloc` accepts for

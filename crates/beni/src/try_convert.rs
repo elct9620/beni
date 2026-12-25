@@ -78,7 +78,7 @@ pub(crate) fn argument_error(mrb: &Mrb, msg: &str) -> Error {
 
 /// mruby's `%Y`: `nil`, `true`, or `false` itself, any other value its
 /// class.
-fn described(val: Value, mrb: &Mrb) -> String {
+fn describe(val: Value, mrb: &Mrb) -> String {
     // `nil` and `false` share the false tag.
     if matches!(val.tag(), beni_sys::MRB_TT_FALSE | beni_sys::MRB_TT_TRUE) {
         val.inspect(mrb)
@@ -114,7 +114,7 @@ pub(crate) fn wrong_argument_type(val: Value, mrb: &Mrb, expected: &str) -> Erro
 pub(crate) fn not_convertible(val: Value, mrb: &Mrb, target: &str) -> Error {
     type_error(
         mrb,
-        &format!("{} cannot be converted to {target}", described(val, mrb)),
+        &format!("{} cannot be converted to {target}", describe(val, mrb)),
     )
 }
 

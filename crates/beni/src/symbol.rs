@@ -77,7 +77,7 @@ impl Id {
         // other name read.
         unsafe { crate::sys::sym_name_bytes(mrb.as_ptr(), self.to_raw()) }
             .map(<[u8]>::to_vec)
-            .ok_or_else(|| unnamed(mrb))
+            .ok_or_else(|| symbol_out_of_range(mrb))
     }
 
     /// `mrb_sym_dump(mrb, id)` — the dump form of the id's name as an
@@ -108,7 +108,7 @@ impl Id {
         ptr: *const core::ffi::c_char,
     ) -> Result<&'a core::ffi::CStr, Error> {
         if ptr.is_null() {
-            return Err(unnamed(mrb));
+            return Err(symbol_out_of_range(mrb));
         }
         // SAFETY: the caller's guarantee for a non-NULL `ptr`.
         Ok(unsafe { core::ffi::CStr::from_ptr(ptr) })
@@ -118,7 +118,7 @@ impl Id {
 /// The `RangeError` a name read surfaces for an id the interpreter holds no
 /// name for — one past its symbol table, which only an id breaking the
 /// interpreter pairing is (`sym2name_len`, `vendor/mruby/src/symbol.c`).
-fn unnamed(mrb: &Mrb) -> Error {
+fn symbol_out_of_range(mrb: &Mrb) -> Error {
     crate::error::core_error(mrb, c"RangeError", "symbol id out of range")
 }
 

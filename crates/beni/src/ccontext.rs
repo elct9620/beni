@@ -121,7 +121,7 @@ impl<'mrb> Ccontext<'mrb> {
         // Inside a running VM the program's raise long-jumps to the
         // nearest jump target rather than returning, so the run needs a
         // target of its own; at the top level it returns with the
-        // exception pending, which `outcome` reads back.
+        // exception pending, which `check_error` reads back.
         self.mrb
             .protect(|mrb| {
                 // SAFETY: `parser` parsed cleanly; `mrb_load_exec`
@@ -129,7 +129,7 @@ impl<'mrb> Ccontext<'mrb> {
                 // generated Proc.
                 Value::from_raw_unchecked(unsafe { sys::mrb_load_exec(mrb.as_ptr(), parser, raw) })
             })
-            .and_then(|value| self.mrb.outcome(value))
+            .and_then(|value| self.mrb.check_error(value))
             .and_then(|value| T::try_convert(value, self.mrb))
     }
 
@@ -157,7 +157,7 @@ impl<'mrb> Ccontext<'mrb> {
         // `mrb_obj_value(proc)` for the Proc it generated
         // (`mrb_load_exec`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`), and
         // the codegen failure that would answer otherwise left the
-        // exception `outcome` has already returned.
+        // exception `check_error` has already returned.
         let program = unsafe { Proc::from_value_unchecked(value) };
         // SAFETY: `program` is a Proc, whose object header
         // `mrb_obj_ptr_func` reads.
@@ -195,7 +195,7 @@ impl<'mrb> Ccontext<'mrb> {
         ));
         // SAFETY: as above.
         unsafe { sys::mrb_ccontext::set_no_exec_raw(raw, false) };
-        generated.and_then(|value| self.mrb.outcome(value))
+        generated.and_then(|value| self.mrb.check_error(value))
     }
 
     /// Parse `source` under this context, recording the warnings it
@@ -251,7 +251,7 @@ impl<'mrb> Ccontext<'mrb> {
             // and nothing mutates it between the parse and this read.
             let message = unsafe { ParseMessage::first_recorded(&(*parser).error_buffer) };
             // A raise the parser caught and left pending is the failure.
-            let raised = self.mrb.outcome(crate::value::qnil().as_value());
+            let raised = self.mrb.check_error(crate::value::qnil().as_value());
             // The failing parser is beni's to release. Handing it to
             // `mrb_load_exec` instead would have it format slot 0
             // unconditionally, which is not always a slot the compiler

@@ -197,11 +197,11 @@ impl Mrb {
         unsafe { &*(mrb_ref as *const *mut sys::mrb_state as *const Mrb) }
     }
 
-    /// What an operation that reached mruby answers: its value, or the
+    /// The result of an operation that reached mruby: `value`, or the
     /// exception it raised, arena-protected and cleared from the handle
-    /// as it crosses out. Every load answers through here, so a raise
+    /// as it is returned. Every load returns through here, so a raise
     /// reaches a Rust caller in one shape whatever compiled the program.
-    pub(crate) fn outcome(&self, value: Value) -> Result<Value, Error> {
+    pub(crate) fn check_error(&self, value: Value) -> Result<Value, Error> {
         // SAFETY: `self.state` is alive by the `&self` borrow. The `exc`
         // field is exposed by bindgen as `*mut RObject`; when non-null it
         // is the boxed exception's object pointer.

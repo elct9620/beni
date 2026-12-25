@@ -126,10 +126,10 @@ impl Mrb {
         self.protect(|mrb| {
             // SAFETY: top-level Proc execution; a raise inside a running
             // VM long-jumps to this protect frame, and one at the top
-            // level returns with mrb->exc set, which `outcome` reads.
+            // level returns with mrb->exc set, which `check_error` reads.
             Value::from_raw_unchecked(unsafe { sys::mrb_top_run(mrb.as_ptr(), proc_, top_self, 0) })
         })
-        .and_then(|value| self.outcome(value))
+        .and_then(|value| self.check_error(value))
         .and_then(|value| T::try_convert(value, self))
     }
 
