@@ -19,7 +19,7 @@ const PREVIOUS: usize = 1;
 static TABLE: Lazy<RArray> = Lazy::new(|mrb| table_after(mrb, qnil().as_value()));
 
 /// Where one root is recorded.
-pub(super) struct Root {
+pub(super) struct RootIndex {
     table: RArray,
     slot: usize,
 }
@@ -27,7 +27,7 @@ pub(super) struct Root {
 /// Record `v` as a root: in a free slot of the newest table, else by
 /// growing it, else in a slot an older table has free, else in a new
 /// table.
-pub(super) fn claim(mrb: &Mrb, v: Value) -> Root {
+pub(super) fn register(mrb: &Mrb, v: Value) -> RootIndex {
     let newest = mrb.get_inner(&TABLE);
     if let Some(root) = reuse(mrb, newest, v) {
         return root;
@@ -49,10 +49,10 @@ pub(super) fn claim(mrb: &Mrb, v: Value) -> Root {
 ///
 /// # Safety
 ///
-/// `root` must come from a `claim` on `mrb` that no release has undone:
-/// a second release would hand the slot to two roots.
-pub(super) unsafe fn release(mrb: &Mrb, &Root { table, slot }: &Root) {
-    // SAFETY: the head holds a link, and `claim` answered a slot the
+/// `root` must come from a `register` on `mrb` that no `unregister` has undone:
+/// a second one would hand the slot to two roots.
+pub(super) unsafe fn unregister(mrb: &Mrb, &RootIndex { table, slot }: &RootIndex) {
+    // SAFETY: the head holds a link, and `register` answered a slot the
     // table has.
     unsafe {
         overwrite(mrb, table, slot, link(table, FREE_HEAD));
@@ -82,7 +82,7 @@ fn previous(table: RArray) -> Option<RArray> {
 }
 
 /// Record `v` in the first free slot of `table`, when it has one.
-fn reuse(mrb: &Mrb, table: RArray, v: Value) -> Option<Root> {
+fn reuse(mrb: &Mrb, table: RArray, v: Value) -> Option<RootIndex> {
     let slot = first_free(table)?;
     // SAFETY: the head and the free slot it names are within the table
     // and hold links, and `v` belongs to `mrb`.
@@ -90,14 +90,14 @@ fn reuse(mrb: &Mrb, table: RArray, v: Value) -> Option<Root> {
         overwrite(mrb, table, FREE_HEAD, link(table, slot));
         overwrite(mrb, table, slot, v);
     }
-    Some(Root { table, slot })
+    Some(RootIndex { table, slot })
 }
 
 /// Record `v` in a slot added to `table`, unless mruby's length limit
 /// refuses it.
-fn grow(mrb: &Mrb, table: RArray, v: Value) -> Option<Root> {
+fn grow(mrb: &Mrb, table: RArray, v: Value) -> Option<RootIndex> {
     table.push(mrb, v).ok()?;
-    Some(Root {
+    Some(RootIndex {
         table,
         slot: table.len() - 1,
     })
@@ -152,12 +152,12 @@ mod tests {
     #[test]
     fn released_slots_are_reused_before_the_table_grows() {
         let mrb = Mrb::open().expect("Mrb::open needs a staged mruby archive");
-        let root = |text: &[u8]| claim(&mrb, mrb.str_new(text).unwrap().as_value());
-        let claimed = [root(b"a"), root(b"b"), root(b"c")];
-        let released = claimed.each_ref().map(|root| root.slot);
-        for root in &claimed {
-            // SAFETY: `claim` answered each root, released once here.
-            unsafe { release(&mrb, root) };
+        let root = |text: &[u8]| register(&mrb, mrb.str_new(text).unwrap().as_value());
+        let registered = [root(b"a"), root(b"b"), root(b"c")];
+        let released = registered.each_ref().map(|root| root.slot);
+        for root in &registered {
+            // SAFETY: `register` answered each root, unregistered once here.
+            unsafe { unregister(&mrb, root) };
         }
 
         let texts: [&[u8]; 3] = [b"d", b"e", b"f"];
@@ -183,17 +183,20 @@ mod tests {
     fn a_full_table_leaves_the_next_root_to_an_older_tables_free_slot() {
         let mrb = Mrb::open().expect("Mrb::open needs a staged mruby archive");
         let v = qnil().as_value();
-        let depth = |root: &Root| {
+        let depth = |root: &RootIndex| {
             core::iter::successors(Some(root.table), |table| previous(*table)).count()
         };
-        let first = claim(&mrb, v);
-        // One table's worth of claims, mruby's default length limit.
-        let mut claims = core::iter::repeat_with(|| claim(&mrb, v)).take(131072);
-        assert!(claims.any(|root| depth(&root) == 2), "the table fills");
-        // SAFETY: `claim` answered the root, released once here.
-        unsafe { release(&mrb, &first) };
+        let first = register(&mrb, v);
+        // One table's worth of roots, mruby's default length limit.
+        let mut registrations = core::iter::repeat_with(|| register(&mrb, v)).take(131072);
+        assert!(
+            registrations.any(|root| depth(&root) == 2),
+            "the table fills"
+        );
+        // SAFETY: `register` answered the root, unregistered once here.
+        unsafe { unregister(&mrb, &first) };
 
-        let reused = core::iter::repeat_with(|| claim(&mrb, v))
+        let reused = core::iter::repeat_with(|| register(&mrb, v))
             .take(131072)
             .find(|root| depth(root) != 2)
             .expect("the newest table fills");

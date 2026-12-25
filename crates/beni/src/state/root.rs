@@ -79,7 +79,7 @@ pub struct BoxValue<'mrb, T: ReprValue> {
     mrb: &'mrb Mrb,
     value: T,
     #[cfg(mruby_lt_4_1)]
-    root: slots::Root,
+    root: slots::RootIndex,
 }
 
 impl<'mrb, T: ReprValue> BoxValue<'mrb, T> {
@@ -95,7 +95,7 @@ impl<'mrb, T: ReprValue> BoxValue<'mrb, T> {
             mrb,
             value,
             #[cfg(mruby_lt_4_1)]
-            root: slots::claim(mrb, value.as_value()),
+            root: slots::register(mrb, value.as_value()),
         }
     }
 }
@@ -123,10 +123,10 @@ impl<T: ReprValue> Drop for BoxValue<'_, T> {
             sys::mrb_gc_unregister(self.mrb.as_ptr(), self.value.as_value().as_raw())
         };
         #[cfg(mruby_lt_4_1)]
-        // SAFETY: `BoxValue::new` claimed the root from this interpreter,
-        // and the drop is its only release.
+        // SAFETY: `BoxValue::new` registered the root with this
+        // interpreter, and only the drop unregisters it.
         unsafe {
-            slots::release(self.mrb, &self.root)
+            slots::unregister(self.mrb, &self.root)
         };
     }
 }
