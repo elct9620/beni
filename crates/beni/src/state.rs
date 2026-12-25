@@ -99,7 +99,7 @@ pub struct Mrb {
 // it, so an owner may hand one over. Every entry point that installs a
 // jump target takes `&self`, so no move outruns a live one. `Sync` is
 // withheld above: concurrent reach is the one thing an interpreter
-// cannot survive, and refusing it is also what keeps `borrow_raw`'s
+// cannot survive, and rejecting it is also what keeps `borrow_raw`'s
 // `&Mrb` and the scope guards on the thread that made them.
 unsafe impl Send for Mrb {}
 
@@ -246,7 +246,7 @@ impl Mrb {
     }
 
     /// Advance the collector by a single step whoever drives collection,
-    /// answering the work the step did, `0` when a disabled or
+    /// returning the work the step did, `0` when a disabled or
     /// mid-collection collector ignores the request. Total: it never
     /// raises and is safe whenever the VM is alive (`mrb_gc_step`,
     /// `vendor/mruby/src/gc.c`).
@@ -262,13 +262,13 @@ impl Mrb {
     /// (`true`), or back to the allocation path (`false`). Handing it over turns generational mode
     /// off; handing it back leaves generational mode off. Handing it over
     /// while the collector is disabled or an `ObjectSpace` walk is running
-    /// answers `Err` carrying mruby's `RuntimeError`, the mode unchanged
+    /// returns `Err` carrying mruby's `RuntimeError`, the mode unchanged
     /// (`mrb_gc_scheduler_driven`, `vendor/mruby/src/gc.c`).
     #[cfg(mruby_gte_4_1)]
     pub fn gc_scheduler_driven(&self, enable: bool) -> Result<(), Error> {
         self.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame, which
-            // catches the refusal; the call only changes collector flags.
+            // catches the raise; the call only changes collector flags.
             unsafe { sys::mrb_gc_scheduler_driven(mrb.as_ptr(), enable) };
         })
     }
@@ -286,7 +286,7 @@ impl Mrb {
 
     /// Hand the collector `buf` to carve into heap pages, so objects can
     /// live in memory the caller placed rather than only in pages the
-    /// allocator hands out. Answers how many pages the buffer yielded,
+    /// allocator hands out. Returns how many pages the buffer yielded,
     /// which is zero when it is too small to hold one.
     ///
     /// The buffer is taken by move for the process's whole lifetime: the

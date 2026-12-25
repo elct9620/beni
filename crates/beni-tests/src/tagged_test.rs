@@ -120,7 +120,7 @@ fn a_gem_defined_object_converts_into_the_handle_of_its_own_tag() {
 }
 
 #[test]
-fn a_tagged_handle_answers_the_value_it_was_converted_from() {
+fn a_tagged_handle_returns_the_value_it_was_converted_from() {
     let mrb = open_mrb();
     let object = eval(&mrb, "Object.new");
     let handle = RObject::from_value(object).expect("an Object converts");
@@ -290,7 +290,7 @@ fn a_tagged_handle_names_a_float_or_boolean_as_mruby_type_check_does() {
 fn an_exception_argument_dispatches_no_exception_method() {
     let mrb = open_mrb();
 
-    // An object answering `exception` is what `raise` accepts, but the
+    // An object responding to `exception` is what `raise` accepts, but the
     // argument conversion runs no Ruby and takes the tag alone.
     let (class, _) = rejection::<Exception>(
         &mrb,

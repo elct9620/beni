@@ -60,7 +60,7 @@ fn caller_twice(mrb: &Mrb, _self: Value) -> Result<RArray, Error> {
         }
         Ok::<_, Error>(ary)
     })?;
-    Ok(RArray::from_value(read).expect("the closure answers an Array"))
+    Ok(RArray::from_value(read).expect("the closure returns an Array"))
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn an_inspector_opened_from_rust_reads_its_callers_across_a_moved_frame_stack() 
 
     assert_eq!(
         RString::from_value(read)
-            .expect("inspect answers a String")
+            .expect("inspect returns a String")
             .to_string(&mrb)
             .expect("renders"),
         "[2, :outer, 2, :outer]"
@@ -83,7 +83,7 @@ fn an_inspector_opened_from_rust_reads_its_callers_across_a_moved_frame_stack() 
 }
 
 /// Read the caller's local `x`, let the block drop the caller's
-/// reference to it, collect, and answer whether the read value is
+/// reference to it, collect, and return whether the read value is
 /// still a String. A collected object reads back with the free tag.
 fn local_survives_its_reassignment(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
     let block = mrb.block_proc()?;
@@ -133,7 +133,7 @@ fn caller_paths(mrb: &Mrb, _self: Value) -> Result<RArray, Error> {
         }
         Ok::<_, Error>(ary)
     })?;
-    Ok(RArray::from_value(read).expect("the closure answers an Array"))
+    Ok(RArray::from_value(read).expect("the closure returns an Array"))
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn a_file_name_read_stays_as_read_after_the_next() {
         .load_nstring(b"first_file\n")
         .expect("the call runs");
 
-    let paths = RArray::from_value(read).expect("the method answers an Array");
+    let paths = RArray::from_value(read).expect("the method returns an Array");
     let paths: Vec<String> = paths.to_vec(&mrb).expect("both paths are Strings");
     assert_eq!(paths, ["ab", "cd"]);
 }
@@ -172,7 +172,7 @@ fn caller_path_across_a_sweep(mrb: &Mrb, _self: Value) -> Result<RArray, Error> 
         ary.push(mrb, read.as_deref().unwrap_or(""))?;
         Ok::<_, Error>(ary)
     })?;
-    Ok(RArray::from_value(read).expect("the closure answers an Array"))
+    Ok(RArray::from_value(read).expect("the closure returns an Array"))
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn a_file_name_read_outlasts_a_symbol_sweep() {
         .load_nstring(b"caller_path_across_a_sweep\n")
         .expect("the source runs");
 
-    let read = RArray::from_value(read).expect("the method answers an Array");
+    let read = RArray::from_value(read).expect("the method returns an Array");
     assert_eq!(
         read.entry::<String>(&mrb, 0).ok().as_deref(),
         Some("swept_file.rb")
@@ -223,7 +223,7 @@ fn define_record_code_keys(mrb: &Mrb) {
 }
 
 #[test]
-fn frames_running_the_same_code_answer_the_same_code_identity() {
+fn frames_running_the_same_code_return_the_same_code_identity() {
     let mrb = open_mrb();
     define_record_code_keys(&mrb);
 
@@ -244,7 +244,7 @@ fn frames_running_the_same_code_answer_the_same_code_identity() {
 }
 
 #[test]
-fn blocks_compiled_from_different_files_answer_different_code_identities() {
+fn blocks_compiled_from_different_files_return_different_code_identities() {
     let mrb = open_mrb();
     define_record_code_keys(&mrb);
     for (file, global) in [(c"first.rb", "$first"), (c"second.rb", "$second")] {
@@ -285,6 +285,6 @@ fn no_frames_are_found_with_no_ruby_call_running() {
                         && frames.frame_local_variables(index).is_none()
                 })
         })
-        .expect("the closure answers");
+        .expect("the closure returns");
     assert_eq!(bool::try_convert(read, &mrb).ok(), Some(true));
 }

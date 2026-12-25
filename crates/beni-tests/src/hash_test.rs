@@ -444,20 +444,20 @@ fn assert_hash_modified(mrb: &beni::Mrb, err: &beni::Error) {
 
 /// Hold a walk whose visit changed the pair count to the running
 /// release's `mrb_hash_foreach`: mruby 4.1 ends it with "hash modified",
-/// while 4.0 lets it go on over the pairs it held. Answers whether the
+/// while 4.0 lets it go on over the pairs it held. Returns whether the
 /// walk ended.
-fn assert_count_change_answer(mrb: &beni::Mrb, walked: Result<(), beni::Error>) -> bool {
+fn assert_count_change_result(mrb: &beni::Mrb, walked: Result<(), beni::Error>) -> bool {
     if cfg!(mruby_lt_4_1) {
         walked.expect("mruby 4.0's walk lets a visit change the pair count");
         false
     } else {
-        assert_hash_modified(mrb, &walked.expect_err("mruby 4.1's walk refuses it"));
+        assert_hash_modified(mrb, &walked.expect_err("mruby 4.1's walk rejects it"));
         true
     }
 }
 
 #[test]
-fn foreach_answers_a_visit_deleting_a_pair_ahead_as_the_release_does() {
+fn foreach_handles_a_visit_deleting_a_pair_ahead_as_the_release_does() {
     use beni::ForEach;
 
     let mrb = open_mrb();
@@ -471,12 +471,12 @@ fn foreach_answers_a_visit_deleting_a_pair_ahead_as_the_release_does() {
         Ok(ForEach::Continue)
     });
 
-    let ended = assert_count_change_answer(&mrb, walked);
+    let ended = assert_count_change_result(&mrb, walked);
     assert_eq!(visited, if ended { 1 } else { 3 });
 }
 
 #[test]
-fn foreach_answers_a_visit_adding_a_pair_as_the_release_does() {
+fn foreach_handles_a_visit_adding_a_pair_as_the_release_does() {
     use beni::ForEach;
 
     let mrb = open_mrb();
@@ -494,7 +494,7 @@ fn foreach_answers_a_visit_adding_a_pair_as_the_release_does() {
         Ok(ForEach::Continue)
     });
 
-    let ended = assert_count_change_answer(&mrb, walked);
+    let ended = assert_count_change_result(&mrb, walked);
     assert_eq!(visited, if ended { 1 } else { 3 });
 }
 
@@ -518,7 +518,7 @@ impl beni::TryConvert for DeletingOnConvert {
 unsafe impl beni::TryConvertOwned for DeletingOnConvert {}
 
 #[test]
-fn a_map_conversion_changing_the_pair_count_answers_as_the_release_does() {
+fn a_map_conversion_changing_the_pair_count_behaves_as_the_release_does() {
     let mrb = open_mrb();
     let hash = abc_hash(&mrb);
     mrb.gv_set(c"$beni_walked", hash.as_value())
@@ -530,11 +530,11 @@ fn a_map_conversion_changing_the_pair_count_answers_as_the_release_does() {
             assert_eq!(map.len(), 3, "the walk converts every pair it held");
         });
 
-    assert_count_change_answer(&mrb, walked);
+    assert_count_change_result(&mrb, walked);
 }
 
 #[test]
-fn foreach_answers_a_visit_clearing_the_hash_as_the_release_does() {
+fn foreach_handles_a_visit_clearing_the_hash_as_the_release_does() {
     use beni::ForEach;
 
     let mrb = open_mrb();
@@ -546,7 +546,7 @@ fn foreach_answers_a_visit_clearing_the_hash_as_the_release_does() {
         Ok(ForEach::Continue)
     });
 
-    assert_count_change_answer(&mrb, walked);
+    assert_count_change_result(&mrb, walked);
     let other = mrb.hash_new();
     other
         .aset(
@@ -559,7 +559,7 @@ fn foreach_answers_a_visit_clearing_the_hash_as_the_release_does() {
 }
 
 #[test]
-fn a_pair_count_change_on_a_stopping_visit_answers_as_the_release_does() {
+fn a_pair_count_change_on_a_stopping_visit_behaves_as_the_release_does() {
     use beni::ForEach;
 
     let mrb = open_mrb();
@@ -571,7 +571,7 @@ fn a_pair_count_change_on_a_stopping_visit_answers_as_the_release_does() {
         Ok(ForEach::Stop)
     });
 
-    assert_count_change_answer(&mrb, walked);
+    assert_count_change_result(&mrb, walked);
 }
 
 #[test]
@@ -685,7 +685,7 @@ fn an_exception_a_visit_surfaces_stays_held_past_the_walk() {
 }
 
 #[test]
-fn foreach_answers_a_closure_panic_as_err() {
+fn foreach_returns_a_closure_panic_as_err() {
     use beni::Error;
 
     let mrb = open_mrb();
@@ -705,7 +705,7 @@ fn foreach_answers_a_closure_panic_as_err() {
 }
 
 #[test]
-fn aref_runs_the_default_where_lookup2_answers_the_one_given() {
+fn aref_runs_the_default_where_lookup2_returns_the_one_given() {
     let mrb = open_mrb();
     let hash = beni::RHash::from_value(
         mrb.eval::<beni::Value>("Hash.new('fallback')")
@@ -728,7 +728,7 @@ fn aref_runs_the_default_where_lookup2_answers_the_one_given() {
 }
 
 #[test]
-fn delete_and_key_test_take_rust_keys_and_answer_the_type_named() {
+fn delete_and_key_test_take_rust_keys_and_return_the_type_named() {
     let mrb = open_mrb();
     let hash = mrb.hash_new();
     hash.aset(&mrb, "k", 42i32).expect("assign succeeds");

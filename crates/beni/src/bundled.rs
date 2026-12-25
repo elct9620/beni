@@ -12,7 +12,7 @@ use beni_sys as sys;
 fn top_level_class(mrb: &Mrb, name: &[u8]) -> Option<RClass> {
     let id = mrb.check_id(name)?;
     // SAFETY: `mrb` is alive and `Object` is its live class; the read
-    // dispatches nothing and answers `nil` for an unbound name.
+    // dispatches nothing and returns `nil` for an unbound name.
     let bound = Value::from_raw_unchecked(unsafe {
         sys::mrb_obj_iv_get(
             mrb.as_ptr(),

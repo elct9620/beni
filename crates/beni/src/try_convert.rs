@@ -1,5 +1,5 @@
-//! `TryConvert`, the conversion a method's receiver and arguments cross —
-//! magnus's `TryConvert` in mruby's terms.
+//! `TryConvert`, the conversion a method's receiver and arguments go
+//! through — magnus's `TryConvert` in mruby's terms.
 //!
 //! A mismatch surfaces the exception mruby raises for the same mismatch,
 //! worded as mruby words it. Where CRuby dispatches an implicit
@@ -12,7 +12,7 @@ use core::num::{
     NonZeroU16, NonZeroU32, NonZeroU64, NonZeroU8, NonZeroUsize,
 };
 
-/// Convert an mruby `Value` into a Rust value or typed handle, or answer
+/// Convert an mruby `Value` into a Rust value or typed handle, or return
 /// the `Err` carrying the exception mruby raises for the mismatch. Mirrors
 /// magnus's `TryConvert`, taking the interpreter the exception is built
 /// in; the conversion a registered method's receiver and arguments,

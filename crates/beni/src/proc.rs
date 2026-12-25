@@ -131,7 +131,7 @@ impl Mrb {
         // SAFETY: `object` is the live object just allocated.
         let env = [unsafe { sys::mrb_obj_value(object.cast()) }];
         // SAFETY: `self` is alive; the environment slot is copied from
-        // `env`, which outlives the call; the proc answered is live.
+        // `env`, which outlives the call; the proc returned is live.
         let proc_ = unsafe {
             sys::mrb_proc_new_cfunc_with_env(self.as_ptr(), proc_trampoline, 1, env.as_ptr())
         };
@@ -262,7 +262,7 @@ fn run_body(mrb: &Mrb) -> Result<Value, Error> {
 ///
 /// The default carries neither — the smallest bytecode that still
 /// loads. Ask for `debug_info` where the loaded program's exceptions
-/// should answer a source backtrace.
+/// should have a source backtrace.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DumpOptions {
     /// Carry the line numbers a loaded program's exceptions are

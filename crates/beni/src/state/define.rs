@@ -16,7 +16,7 @@
 //!   * `mrb_gv_set` / `mrb_gv_get` — assign or read a Ruby `$global`.
 //!
 //! A constant key is a name Ruby could write as one, or the operation
-//! surfaces mruby's `NameError` for it and a predicate answers `false`;
+//! surfaces mruby's `NameError` for it and a predicate returns `false`;
 //! a global key without `$` names the global with one.
 //!
 //! Class and module definitions and lookups run inside
@@ -179,7 +179,7 @@ impl Mrb {
     /// by a symbol-or-name key (`IntoId`), `$` prefixed when it lacks
     /// one, as CRuby's `rb_gv_set`. Its `Err` is the key's, the value's
     /// conversion's, or, from mruby 4.1, the raise of a virtual global's
-    /// setter, such as mruby-regexp's `$~` refusing anything but a
+    /// setter, such as mruby-regexp's `$~` rejecting anything but a
     /// `MatchData` (`mrb_gv_define_virtual`, `vendor/mruby/src/variable.c`).
     #[inline]
     pub fn gv_set<K: IntoId, T: TryIntoValue>(&self, name: K, val: T) -> Result<(), Error> {
@@ -208,7 +208,7 @@ impl Mrb {
     /// does a key too long to name a symbol. The read happens at call
     /// time, so a reassigned global yields its current value. The value
     /// converts to `T`, a value `T` rejects surfacing as `Err`. From
-    /// mruby 4.1 a virtual global answers through its getter, whose
+    /// mruby 4.1 a virtual global is read through its getter, whose
     /// raise surfaces as `Err` too.
     #[inline]
     pub fn gv_get<K: IntoId, T: TryConvert>(&self, name: K) -> Result<T, Error> {
@@ -241,11 +241,11 @@ impl Mrb {
     /// `mrb_gv_define_virtual(mrb, sym, get, set)` — back the global
     /// variable named by a symbol-or-name key (`IntoId`), `$` prefixed
     /// when it lacks one, with a getter and a setter, from mruby 4.1:
-    /// every read, Ruby's and `gv_get`'s, answers through the getter, and
+    /// every read, Ruby's and `gv_get`'s, goes through the getter, and
     /// every assignment goes to the setter instead of being stored. It
     /// replaces any global or virtual global of the name, and `gv_remove`
     /// removes it. Both are required, mruby calling the setter on every
-    /// assignment, so a read-only global's setter answers `Err`. Its
+    /// assignment, so a read-only global's setter returns `Err`. Its
     /// `Err` is the key's. magnus offers no counterpart to CRuby's
     /// `rb_define_virtual_variable`.
     #[cfg(mruby_gte_4_1)]

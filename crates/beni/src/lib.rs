@@ -3,7 +3,7 @@
 //! This crate owns every Rust-level abstraction above the mruby C
 //! API: the `Mrb` / `Ccontext` RAII types, the `Value` / `RClass` /
 //! `RModule` / `RArray` / `RHash` handles, the `IntoValue` /
-//! `TryIntoValue` / `FromValue` / `TryConvert` conversion seam, and the
+//! `TryIntoValue` / `FromValue` / `TryConvert` conversion traits, and the
 //! `scan_args` reads of a call's arguments. The sibling `beni-sys` crate keeps only the
 //! bindgen-generated `extern "C"` declarations and the layout-safe C
 //! shims — the same split magnus + rb-sys apply at the CRuby boundary.
@@ -11,11 +11,11 @@
 //! ## Layering
 //!
 //! ```text
-//! L2  trait seams      convert        (IntoValue / TryIntoValue / FromValue)
-//!                      try_convert    (TryConvert, the argument crossing)
+//! L2  traits           convert        (IntoValue / TryIntoValue / FromValue)
+//!                      try_convert    (TryConvert, the argument conversion)
 //!                      scan_args      (magnus-shaped frame reads)
 //!                      method         (method! / function! trampolines +
-//!                                      MethodN / FunctionN crossing;
+//!                                      MethodN / FunctionN calls;
 //!                                      gv_getter! / gv_setter! from
 //!                                      mruby 4.1)
 //!                      gem            (Gem trait + Mrb::init_gem)
@@ -176,7 +176,7 @@ pub use typed_data::{RTypedData, TypedData};
 ///
 /// `TypedData::register_classes` resolves the path, makes the class a data
 /// class with its default allocator undefined, and registers it with the
-/// interpreter; it answers an `Err` for a path naming no class or a class
+/// interpreter; it returns an `Err` for a path naming no class or a class
 /// that cannot be a data class. Every later naming reads the registered
 /// class, so what a Ruby program binds over the path reaches no wrap.
 /// Call it from the gem's `init`, for each interpreter, before any Ruby

@@ -58,7 +58,7 @@ use core::marker::PhantomData;
 /// struct Wide([usize; 4]);
 /// ```
 ///
-/// Nor does one holding a value, which `Pod` refuses:
+/// Nor does one holding a value, which `Pod` rejects:
 ///
 /// ```compile_fail
 /// # use beni::{InlineStruct, InlineType, Mrb, RClass, Value};
@@ -176,7 +176,7 @@ impl<T: InlineStruct> Inline<T> {
         unsafe { core::ptr::read(sys::mrb_istruct_ptr(self.value.as_raw()) as *const T) }
     }
 
-    /// Replace the payload with `data`, or answer the `FrozenError`
+    /// Replace the payload with `data`, or return the `FrozenError`
     /// mruby raises for a frozen receiver, leaving the payload as it was.
     pub fn set(self, mrb: &Mrb, data: T) -> Result<(), Error> {
         self.value.check_frozen(mrb)?;
@@ -195,8 +195,8 @@ impl<T: InlineStruct> Inline<T> {
 impl RClass {
     /// Make the instances of this class, and of any class later defined
     /// from it, inline structs of `T`. Only a class whose instances
-    /// are plain objects, or a class already belonging to `T`, accepts;
-    /// any other refuses with a `TypeError` and stays as it was.
+    /// are plain objects, or a class already belonging to `T`, is accepted;
+    /// any other returns a `TypeError` and stays as it was.
     pub fn set_instance_inline_tt<T: InlineStruct>(self, mrb: &Mrb) -> Result<(), Error> {
         let tt = crate::class::instance_tt(self.as_internal());
         let plain = tt == sys::MRB_TT_OBJECT;

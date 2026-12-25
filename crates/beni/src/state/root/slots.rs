@@ -52,7 +52,7 @@ pub(super) fn register(mrb: &Mrb, v: Value) -> RootIndex {
 /// `root` must come from a `register` on `mrb` that no `unregister` has undone:
 /// a second one would hand the slot to two roots.
 pub(super) unsafe fn unregister(mrb: &Mrb, &RootIndex { table, slot }: &RootIndex) {
-    // SAFETY: the head holds a link, and `register` answered a slot the
+    // SAFETY: the head holds a link, and `register` returned a slot the
     // table has.
     unsafe {
         overwrite(mrb, table, slot, next_free(table, FREE_HEAD));
@@ -94,7 +94,7 @@ fn reuse(mrb: &Mrb, table: RArray, v: Value) -> Option<RootIndex> {
 }
 
 /// Record `v` in a slot added to `table`, unless mruby's length limit
-/// refuses it.
+/// rejects it.
 fn grow(mrb: &Mrb, table: RArray, v: Value) -> Option<RootIndex> {
     table.push(mrb, v).ok()?;
     Some(RootIndex {
@@ -116,7 +116,7 @@ fn first_free(table: RArray) -> Option<usize> {
 /// # Safety
 ///
 /// `slot` must be `FREE_HEAD` or a free one: any other holds a value,
-/// which this read would answer unprotected.
+/// which this read would return unprotected.
 unsafe fn next_free(table: RArray, slot: usize) -> Value {
     // SAFETY: the caller names a slot holding a link, an integer and so
     // an immediate the collector never reclaims.
@@ -156,7 +156,7 @@ mod tests {
         let registered = [root(b"a"), root(b"b"), root(b"c")];
         let released = registered.each_ref().map(|root| root.slot);
         for root in &registered {
-            // SAFETY: `register` answered each root, unregistered once here.
+            // SAFETY: `register` returned each root, unregistered once here.
             unsafe { unregister(&mrb, root) };
         }
 
@@ -193,7 +193,7 @@ mod tests {
             registrations.any(|root| depth(&root) == 2),
             "the table fills"
         );
-        // SAFETY: `register` answered the root, unregistered once here.
+        // SAFETY: `register` returned the root, unregistered once here.
         unsafe { unregister(&mrb, &first) };
 
         let reused = core::iter::repeat_with(|| register(&mrb, v))

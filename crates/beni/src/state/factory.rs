@@ -15,7 +15,7 @@
 //! `MRB_ARY_LENGTH_MAX`, 131072 elements by default everywhere
 //! (`str_check_length`, `vendor/mruby/src/string.c`;
 //! `ary_check_too_big`, `vendor/mruby/src/array.c`). Every factory whose
-//! length or capacity the caller sets therefore answers a `Result`
+//! length or capacity the caller sets therefore returns a `Result`
 //! where magnus's cannot fail, its `Err` carrying the `ArgumentError`
 //! mruby raises past the limit.
 
@@ -167,7 +167,7 @@ impl Mrb {
     }
 
     /// As `hidden_ary_new`, with room for `capa` elements, or the `Err`
-    /// `ary_new_capa` answers past the length limit.
+    /// `ary_new_capa` returns past the length limit.
     pub(crate) fn hidden_ary_new_capa(&self, capa: usize) -> Result<RArray, Error> {
         self.ary_new_capa(capa).map(Self::hide)
     }
@@ -180,7 +180,7 @@ impl Mrb {
     }
 
     /// Construct an mruby `Array` holding `values`, in order, or the `Err`
-    /// `ary_new_capa` answers past the length limit. Mirrors magnus's
+    /// `ary_new_capa` returns past the length limit. Mirrors magnus's
     /// `Ruby::ary_new_from_values`.
     #[inline]
     pub fn ary_new_from_values<T: ReprValue>(&self, values: &[T]) -> Result<RArray, Error> {
@@ -219,7 +219,7 @@ impl Mrb {
         // `size_t` (`ea_resize`, `vendor/mruby/src/hash.c`): on a 32-bit
         // target a capacity it accepts can wrap that product, leaving a
         // table smaller than the capacity it records. Such a capacity gets
-        // the refusal mruby gives one its table cannot hold.
+        // the error mruby raises for one its table cannot hold.
         if capa
             .checked_mul(core::mem::size_of::<[sys::mrb_value; 2]>())
             .is_none()

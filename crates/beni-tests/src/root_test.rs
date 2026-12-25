@@ -336,7 +336,7 @@ fn register(mrb: &beni::Mrb, value: beni::Value) {
 
 #[cfg(mruby_lt_4_1)]
 #[test]
-fn a_root_past_the_registrys_array_limit_answers_err() {
+fn a_root_past_the_registrys_array_limit_returns_err() {
     // mruby 4.0 records never-released roots in one Array, which holds
     // at most 131072 entries (`MRB_ARY_LENGTH_MAX`).
     let mrb = open_mrb();

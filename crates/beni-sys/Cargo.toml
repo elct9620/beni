@@ -33,7 +33,7 @@
 #   * Not a magnus-style typed value wrapper. The safe `Mrb` /
 #     `Ccontext` / `Value` / `RClass` / `RModule` / `RArray` / `RHash`
 #     ergonomics, the `IntoValue` / `FromValue` / `TryConvert`
-#     conversion seam, the `scan_args` frame reads, and the typed
+#     conversion traits, the `scan_args` frame reads, and the typed
 #     `mrb_func_t` alias all live in the sibling `beni` crate. This
 #     crate stays a pure FFI surface (bindings + ABI constants); the
 #     typed wrappers consume it as a path dependency.
@@ -49,7 +49,7 @@ description = "bindgen-driven mruby C API FFI bindings and layout-safe C shims; 
 readme = "README.md"
 keywords = ["mruby", "ruby", "ffi", "bindings"]
 categories = ["external-ffi-bindings"]
-# Names the native library this crate links, so cargo refuses a graph
+# Names the native library this crate links, so cargo rejects a graph
 # where two packages would link libmruby; it also names the metadata
 # this crate publishes, which dependents read as `DEP_MRUBY_*`.
 links = "mruby"
@@ -67,7 +67,7 @@ include = [
 ]
 
 # docs.rs cross-compiles anything but its default target, and this
-# crate refuses a cross target it has no archive for. Building the
+# crate rejects a cross target it has no archive for. Building the
 # default alone keeps the rendered page to the platform the
 # documentation bindings describe.
 [package.metadata.docs.rs]

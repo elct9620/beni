@@ -6,7 +6,7 @@ use crate::Doubler;
 use beni::{Ccontext, Mrb};
 
 #[test]
-fn a_gem_answers_from_the_slice_this_host_runs() {
+fn a_gem_runs_from_the_slice_this_host_runs() {
     let mrb = Mrb::open().expect("Mrb::open needs the archive beni:build staged here");
     mrb.init_gem::<Doubler>()
         .expect("installing the gem must succeed");

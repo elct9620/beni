@@ -20,7 +20,7 @@ fn scalars_roundtrip_through_a_live_vm() {
     let float_val = 1.5f32.into_value(&mrb);
     assert_eq!(f64::try_convert(float_val, &mrb).ok(), Some(1.5));
 
-    // Each crosses to the other's type by mruby's numeric conversion,
+    // Each converts to the other's type by mruby's numeric conversion,
     // which reads the payload by its own tag.
     assert_eq!(i32::try_convert(float_val, &mrb).ok(), Some(1));
     assert_eq!(f64::try_convert(int_val, &mrb).ok(), Some(42.0));
@@ -176,7 +176,7 @@ fn every_class_family_handle_round_trips_through_its_value() {
         .new_instance(&mrb, ())
         .expect("Object.new constructs without raising");
     let singleton = RObject::from_value(object)
-        .expect("Object.new answers a plain object")
+        .expect("Object.new returns a plain object")
         .singleton_class(&mrb)
         .expect("an ordinary object has a singleton class");
     let module = mrb.module_get(c"Kernel").expect("Kernel is a core module");
@@ -403,12 +403,12 @@ fn an_f32_converts_under_every_configured_float_width() {
 }
 
 #[test]
-fn a_class_handle_reads_out_as_its_value_and_crosses_back_through_the_downcast() {
+fn a_class_handle_reads_out_as_its_value_and_converts_back_through_the_downcast() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
     // The raw form of a class handle is its class value, and that value
-    // is the way back in: crossed as a value, downcast to the handle.
+    // is the way back in: read out as a value, downcast to the handle.
     let raw = beni::sys::AsRawValue::as_raw(object);
     // SAFETY: `raw` came from a class `mrb` holds.
     let value = unsafe { <Value as beni::sys::FromRawValue>::from_raw(raw) };

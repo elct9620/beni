@@ -8,7 +8,7 @@
 //! from a monomorphic `extern "C"` trampoline. The `method!` and
 //! `function!` macros expand one anonymous trampoline per registration
 //! site; the trampoline delegates to the matching `MethodN` / `FunctionN`
-//! trait, which owns the typed crossing:
+//! trait, which owns the typed call:
 //!
 //!   1. read the call-frame arguments — straight from the argument
 //!      vector when the call passed no keywords and the count the arity
@@ -102,8 +102,8 @@ impl GvSetter {
     }
 }
 
-/// The typed crossing of a `gv_getter!` trampoline: run `f` under the panic
-/// boundary and answer its value, or raise its `Err` to the Ruby code
+/// The typed call of a `gv_getter!` trampoline: run `f` under the panic
+/// boundary and return its value, or raise its `Err` to the Ruby code
 /// reading the global.
 ///
 /// # Safety
@@ -120,7 +120,7 @@ where
     unsafe { handle_error(mrb, || f(mrb).into_block_return(mrb)) }.as_raw()
 }
 
-/// The typed crossing of a `gv_setter!` trampoline: convert the assigned
+/// The typed call of a `gv_setter!` trampoline: convert the assigned
 /// value, run `f` under the panic boundary, and raise a conversion `Err`
 /// or `f`'s `Err` to the Ruby code assigning the global.
 ///
@@ -144,7 +144,7 @@ where
     }
 }
 
-/// Return seam for registered methods — magnus's `ReturnValue`.
+/// The return types of a registered method — magnus's `ReturnValue`.
 /// Implemented for every `TryIntoValue` type and for
 /// `Result<TryIntoValue, E>` with `E: IntoError` (fallible bodies), the
 /// `Err` or a failed conversion raised to the Ruby caller, and with the
@@ -167,7 +167,7 @@ pub trait ReturnValue: private::ReturnValue {}
 
 impl<T> ReturnValue for T where T: private::ReturnValue {}
 
-/// Return seam for a Rust-defined proc's body — magnus's `BlockReturn`:
+/// The return types of a Rust-defined proc's body — magnus's `BlockReturn`:
 /// a `TryIntoValue` value, or a `Result` of one, its `Err` or a failed
 /// conversion raised to the proc's caller. Sealed. A fiber yield is not among them: mruby
 /// switches fibers only from a C method's return, and its proc calls pop
@@ -183,7 +183,7 @@ pub trait BlockReturn: private::BlockReturn {}
 
 impl<T> BlockReturn for T where T: private::BlockReturn {}
 
-/// Return seam for a code fetch hook — magnus's `InitReturn`: nothing,
+/// The return types of a code fetch hook — magnus's `InitReturn`: nothing,
 /// or a `Result` whose `Err` is raised in place of the instruction about
 /// to run. Sealed. The `Err` is an `Error` where magnus's is any
 /// `IntoError`: the hook runs without the interpreter handle an
@@ -363,7 +363,7 @@ fn receiver<S>(self_: S) -> S {
     self_
 }
 
-/// Generate one fixed-arity trait: the typed crossing for a registered
+/// Generate one fixed-arity trait: the typed call of a registered
 /// function of that many positionals, with its receiver converted
 /// (`[S]`) or ignored (`[]`). `call_convert_value` owns steps 1–2 and 4
 /// of the module-doc pipeline; `call_handle_error` adds the panic
@@ -450,171 +450,171 @@ macro_rules! arg_format {
 }
 
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 0 arguments after its receiver (`method!(f, 0)`).
+    /// Typed call of a method taking 0 arguments after its receiver (`method!(f, 0)`).
     Method0,
     [S]
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 1 argument after its receiver (`method!(f, 1)`).
+    /// Typed call of a method taking 1 argument after its receiver (`method!(f, 1)`).
     Method1,
     [S], (a, T0)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 2 arguments after its receiver (`method!(f, 2)`).
+    /// Typed call of a method taking 2 arguments after its receiver (`method!(f, 2)`).
     Method2,
     [S], (a, T0), (b, T1)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 3 arguments after its receiver (`method!(f, 3)`).
+    /// Typed call of a method taking 3 arguments after its receiver (`method!(f, 3)`).
     Method3,
     [S], (a, T0), (b, T1), (c, T2)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 4 arguments after its receiver (`method!(f, 4)`).
+    /// Typed call of a method taking 4 arguments after its receiver (`method!(f, 4)`).
     Method4,
     [S], (a, T0), (b, T1), (c, T2), (d, T3)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 5 arguments after its receiver (`method!(f, 5)`).
+    /// Typed call of a method taking 5 arguments after its receiver (`method!(f, 5)`).
     Method5,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 6 arguments after its receiver (`method!(f, 6)`).
+    /// Typed call of a method taking 6 arguments after its receiver (`method!(f, 6)`).
     Method6,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 7 arguments after its receiver (`method!(f, 7)`).
+    /// Typed call of a method taking 7 arguments after its receiver (`method!(f, 7)`).
     Method7,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 8 arguments after its receiver (`method!(f, 8)`).
+    /// Typed call of a method taking 8 arguments after its receiver (`method!(f, 8)`).
     Method8,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 9 arguments after its receiver (`method!(f, 9)`).
+    /// Typed call of a method taking 9 arguments after its receiver (`method!(f, 9)`).
     Method9,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 10 arguments after its receiver (`method!(f, 10)`).
+    /// Typed call of a method taking 10 arguments after its receiver (`method!(f, 10)`).
     Method10,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 11 arguments after its receiver (`method!(f, 11)`).
+    /// Typed call of a method taking 11 arguments after its receiver (`method!(f, 11)`).
     Method11,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 12 arguments after its receiver (`method!(f, 12)`).
+    /// Typed call of a method taking 12 arguments after its receiver (`method!(f, 12)`).
     Method12,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 13 arguments after its receiver (`method!(f, 13)`).
+    /// Typed call of a method taking 13 arguments after its receiver (`method!(f, 13)`).
     Method13,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 14 arguments after its receiver (`method!(f, 14)`).
+    /// Typed call of a method taking 14 arguments after its receiver (`method!(f, 14)`).
     Method14,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12), (n, T13)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a method taking 15 arguments after its receiver (`method!(f, 15)`).
+    /// Typed call of a method taking 15 arguments after its receiver (`method!(f, 15)`).
     Method15,
     [S], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12), (n, T13), (o, T14)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 0 arguments, its receiver ignored (`function!(f, 0)`).
+    /// Typed call of a function taking 0 arguments, its receiver ignored (`function!(f, 0)`).
     Function0,
     []
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 1 argument, its receiver ignored (`function!(f, 1)`).
+    /// Typed call of a function taking 1 argument, its receiver ignored (`function!(f, 1)`).
     Function1,
     [], (a, T0)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 2 arguments, its receiver ignored (`function!(f, 2)`).
+    /// Typed call of a function taking 2 arguments, its receiver ignored (`function!(f, 2)`).
     Function2,
     [], (a, T0), (b, T1)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 3 arguments, its receiver ignored (`function!(f, 3)`).
+    /// Typed call of a function taking 3 arguments, its receiver ignored (`function!(f, 3)`).
     Function3,
     [], (a, T0), (b, T1), (c, T2)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 4 arguments, its receiver ignored (`function!(f, 4)`).
+    /// Typed call of a function taking 4 arguments, its receiver ignored (`function!(f, 4)`).
     Function4,
     [], (a, T0), (b, T1), (c, T2), (d, T3)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 5 arguments, its receiver ignored (`function!(f, 5)`).
+    /// Typed call of a function taking 5 arguments, its receiver ignored (`function!(f, 5)`).
     Function5,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 6 arguments, its receiver ignored (`function!(f, 6)`).
+    /// Typed call of a function taking 6 arguments, its receiver ignored (`function!(f, 6)`).
     Function6,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 7 arguments, its receiver ignored (`function!(f, 7)`).
+    /// Typed call of a function taking 7 arguments, its receiver ignored (`function!(f, 7)`).
     Function7,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 8 arguments, its receiver ignored (`function!(f, 8)`).
+    /// Typed call of a function taking 8 arguments, its receiver ignored (`function!(f, 8)`).
     Function8,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 9 arguments, its receiver ignored (`function!(f, 9)`).
+    /// Typed call of a function taking 9 arguments, its receiver ignored (`function!(f, 9)`).
     Function9,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 10 arguments, its receiver ignored (`function!(f, 10)`).
+    /// Typed call of a function taking 10 arguments, its receiver ignored (`function!(f, 10)`).
     Function10,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 11 arguments, its receiver ignored (`function!(f, 11)`).
+    /// Typed call of a function taking 11 arguments, its receiver ignored (`function!(f, 11)`).
     Function11,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 12 arguments, its receiver ignored (`function!(f, 12)`).
+    /// Typed call of a function taking 12 arguments, its receiver ignored (`function!(f, 12)`).
     Function12,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 13 arguments, its receiver ignored (`function!(f, 13)`).
+    /// Typed call of a function taking 13 arguments, its receiver ignored (`function!(f, 13)`).
     Function13,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 14 arguments, its receiver ignored (`function!(f, 14)`).
+    /// Typed call of a function taking 14 arguments, its receiver ignored (`function!(f, 14)`).
     Function14,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12), (n, T13)
 );
 define_fixed_arity_trait!(
-    /// Typed crossing for a function taking 15 arguments, its receiver ignored (`function!(f, 15)`).
+    /// Typed call of a function taking 15 arguments, its receiver ignored (`function!(f, 15)`).
     Function15,
     [], (a, T0), (b, T1), (c, T2), (d, T3), (e, T4), (f, T5), (g, T6), (h, T7), (i, T8), (j, T9), (k, T10), (l, T11), (m, T12), (n, T13), (o, T14)
 );
 
-/// Generate one any-arity trait: the typed crossing for a registered
+/// Generate one any-arity trait: the typed call of a registered
 /// function taking the call's arguments whole — as a slice (`CAry`,
 /// arity `-1`) or a new array (`RbAry`, arity `-2`) — with its receiver
-/// converted (`[S]`) or ignored (`[]`). The panic boundary and return
-/// seam still apply.
+/// converted (`[S]`) or ignored (`[]`). The panic boundary and the
+/// return conversion still apply.
 macro_rules! define_any_arity_trait {
     ($(#[$attr:meta])* $name:ident, [$($s:ident)?], $args:ty, |$mrb:ident, $copy:ident| $read:expr) => {
         $(#[$attr])*
@@ -666,7 +666,7 @@ macro_rules! define_any_arity_trait {
 }
 
 define_any_arity_trait!(
-    /// Typed crossing for a method taking the call's arguments as a
+    /// Typed call of a method taking the call's arguments as a
     /// slice after its receiver (`method!(f, -1)`): the positionals,
     /// then a non-empty keyword hash.
     MethodCAry,
@@ -675,7 +675,7 @@ define_any_arity_trait!(
     |_mrb, args| args
 );
 define_any_arity_trait!(
-    /// Typed crossing for a method taking the call's arguments as a new
+    /// Typed call of a method taking the call's arguments as a new
     /// array after its receiver (`method!(f, -2)`), holding what
     /// `MethodCAry`'s slice holds.
     MethodRbAry,
@@ -684,7 +684,7 @@ define_any_arity_trait!(
     |mrb, args| mrb.ary_new_from_values(args)?
 );
 define_any_arity_trait!(
-    /// Typed crossing for a function taking the call's arguments as a
+    /// Typed call of a function taking the call's arguments as a
     /// slice, its receiver ignored (`function!(f, -1)`).
     FunctionCAry,
     [],
@@ -692,7 +692,7 @@ define_any_arity_trait!(
     |_mrb, args| args
 );
 define_any_arity_trait!(
-    /// Typed crossing for a function taking the call's arguments as a
+    /// Typed call of a function taking the call's arguments as a
     /// new array, its receiver ignored (`function!(f, -2)`).
     FunctionRbAry,
     [],

@@ -12,7 +12,7 @@
 //!
 //! Each part is `()` when the shape has none of it. Where magnus scans an
 //! argument slice, `scan_args` reads the frame, because mruby parses
-//! arguments only from the frame; the `Args` it answers has magnus's shape.
+//! arguments only from the frame; the `Args` it returns has magnus's shape.
 //! `get_kwargs` takes a keyword hash apart by name, as magnus's does.
 
 use crate::state::args::{capture_all_kwargs, slice_from_argv, ArgsCopy};
@@ -218,7 +218,7 @@ pub trait ScanArgsBlock: private::ScanArgsBlock {}
 impl<T: private::ScanArgsBlock> ScanArgsBlock for T {}
 
 /// Read the current call's arguments into the shape the type parameters
-/// declare, or answer the `Err` carrying the `ArgumentError` or
+/// declare, or return the `Err` carrying the `ArgumentError` or
 /// `TypeError` for a call that does not fit it. Without a keyword part a
 /// non-empty keyword hash reads as the last positional, and every later
 /// read in the call sees it there. Mirrors magnus's `scan_args`.
@@ -273,7 +273,7 @@ where
 /// Take the keywords `required` and `optional` name out of `kw` into the
 /// shape the type parameters declare, leaving `kw` unchanged. A required
 /// keyword `kw` lacks, or a keyword neither list names when `Splat` is `()`,
-/// answers the `Err` carrying an `ArgumentError`, and a value of the wrong
+/// returns the `Err` carrying an `ArgumentError`, and a value of the wrong
 /// type one carrying a `TypeError`. Mirrors magnus's `get_kwargs`.
 ///
 /// # Panics

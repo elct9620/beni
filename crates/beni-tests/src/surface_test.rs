@@ -503,7 +503,7 @@ fn fiber_surface_is_reachable_from_outside() {
 }
 
 /// The never-released root where mruby's registry is an Array, whose
-/// refusal it answers as a `Result`.
+/// rejection it returns as a `Result`.
 #[cfg(mruby_lt_4_1)]
 #[test]
 fn array_root_registry_surface_is_reachable_from_outside() {
@@ -511,7 +511,7 @@ fn array_root_registry_surface_is_reachable_from_outside() {
 }
 
 /// The never-released root where mruby's registry is a counted table,
-/// which refuses none.
+/// which rejects none.
 #[cfg(mruby_gte_4_1)]
 #[test]
 fn counted_root_registry_surface_is_reachable_from_outside() {

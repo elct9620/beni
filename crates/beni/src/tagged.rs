@@ -1,6 +1,6 @@
 //! Handles a value converts into by its type tag alone.
 //!
-//! Each handle exists so the `FromValue` downcast answers "what type is
+//! Each handle exists so the `FromValue` downcast tells "what type is
 //! this?" for every tag a typed caller can hold, and so a method can take
 //! an argument of that type through `TryConvert`, as magnus's `Qnil`,
 //! `Integer`, `RObject`, … do.
@@ -242,7 +242,7 @@ impl TryConvert for Float {
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; the coercion
             // raises the mismatch's `TypeError`, caught by `protect`, and
-            // otherwise answers a Float.
+            // otherwise returns a Float.
             Float(Value::from_raw_unchecked(unsafe {
                 sys::mrb_ensure_float_type(mrb.as_ptr(), val.as_raw())
             }))
@@ -300,7 +300,7 @@ impl Exception {
     /// `MRB_EXC_EXIT_P(self)` — whether `exit` raised this exception, the
     /// flag mruby-exit's `exit` sets and no other raise does
     /// (`f_exit`, `vendor/mruby/mrbgems/mruby-exit/src/mruby_exit.c`), so a
-    /// `raise SystemExit` answers `false`. CRuby keeps no such flag, so
+    /// `raise SystemExit` returns `false`. CRuby keeps no such flag, so
     /// magnus has no counterpart. A flag read on the object
     /// header: it reaches no interpreter and never raises.
     ///

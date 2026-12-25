@@ -40,7 +40,7 @@ pub struct Sealed(pub(super) ());
 
 impl Namespace {
     /// The id the name `bytes` spells keys in this namespace, interned.
-    /// A refused name is interned too, so the `NameError` can name it,
+    /// A rejected name is interned too, so the `NameError` can name it,
     /// and a name too long to intern surfaces that `Err` first.
     pub(crate) fn intern(self, mrb: &Mrb, bytes: &[u8]) -> Result<Id, Error> {
         if self == Self::Gvar {

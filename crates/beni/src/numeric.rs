@@ -1,5 +1,5 @@
 //! The handle on any Numeric and the arithmetic every numeric handle
-//! answers, mirroring magnus's `numeric` module.
+//! supports, mirroring magnus's `numeric` module.
 
 use crate::sys::AsRawValue;
 use crate::{
@@ -48,12 +48,12 @@ impl TryConvert for NumericValue {
     }
 }
 
-/// The arithmetic a numeric handle answers — magnus's `Numeric`, carried
+/// The arithmetic a numeric handle supports — magnus's `Numeric`, carried
 /// by the handles it is implemented on. magnus's operators route through
 /// CRuby's coercion protocol (`rb_num_coerce_bin`), which mruby has no
 /// counterpart to, so these anchor on mruby's own `mrb_num_add`,
-/// `mrb_num_sub`, and `mrb_num_mul`, which answer only numeric operands.
-/// They take the operand and answer the result as `coerce_bin` does: a
+/// `mrb_num_sub`, and `mrb_num_mul`, which accept only numeric operands.
+/// They take the operand and return the result as `coerce_bin` does: a
 /// `Numeric` in, a `TryConvert` out.
 ///
 /// ```compile_fail

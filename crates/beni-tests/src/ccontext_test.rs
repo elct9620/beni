@@ -34,7 +34,7 @@ fn load_nstring_surfaces_a_raise_as_an_exception_error() {
     }
     assert!(
         pending_exception(&mrb).is_nil(),
-        "the exception crosses out as Err with the handle left clean"
+        "the exception is returned as Err with the handle left clean"
     );
 }
 
@@ -142,7 +142,7 @@ fn warnings_carry_the_compiler_diagnostics_a_load_produced() {
 }
 
 #[test]
-fn warnings_answer_empty_before_a_load_and_after_a_clean_one() {
+fn warnings_return_empty_before_a_load_and_after_a_clean_one() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"ccontext_test.rb");
@@ -157,7 +157,7 @@ fn warnings_answer_empty_before_a_load_and_after_a_clean_one() {
         .expect("clean source must run");
     assert!(
         cxt.warnings().is_empty(),
-        "warnings answer the most recent load, not every load"
+        "warnings return the most recent load, not every load"
     );
 }
 
@@ -307,7 +307,7 @@ fn a_compiled_program_starts_without_the_contexts_top_level_locals() {
 }
 
 // Runs a load under a context of its own from inside a registered
-// method, answering the exception it came back with, or nil when none.
+// method, returning the exception it came back with, or nil when none.
 fn load_nstring_inside(mrb: &Mrb, _self: Value) -> Value {
     let mut cxt = Ccontext::new(mrb).expect("allocating the context must succeed");
     cxt.filename(c"nested.rb");
@@ -369,7 +369,7 @@ fn a_filename_too_long_to_be_a_symbol_fails_each_load_with_argument_error() {
 }
 
 #[test]
-fn a_load_failing_on_a_raise_answers_no_warnings_of_the_load_before() {
+fn a_load_failing_on_a_raise_returns_no_warnings_of_the_load_before() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.load_nstring::<beni::Value>(AMBIGUOUS_ARGUMENT)
@@ -382,7 +382,7 @@ fn a_load_failing_on_a_raise_answers_no_warnings_of_the_load_before() {
 
     assert!(
         cxt.warnings().is_empty(),
-        "warnings answer the most recent load, got {:?}",
+        "warnings return the most recent load, got {:?}",
         cxt.warnings()
     );
 }
@@ -419,7 +419,7 @@ fn a_context_with_no_filename_stamps_the_releases_default_and_keeps_its_warnings
 
     cxt.load_nstring::<beni::Value>(AMBIGUOUS_ARGUMENT)
         .expect("a warning must not change the load's outcome");
-    assert_eq!(cxt.warnings().len(), 1, "the context answers the warning");
+    assert_eq!(cxt.warnings().len(), 1, "the context returns the warning");
 
     // Before mruby 4.1 code compiled with no filename carries no lines;
     // from 4.1 the compiler names it `-e`.

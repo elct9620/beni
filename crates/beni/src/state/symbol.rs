@@ -98,7 +98,7 @@ impl Mrb {
         (sym != 0).then(|| Id::from_raw_unchecked(sym))
     }
 
-    /// `Mrb::check_id` answered as the `Symbol` value boxing the id, as
+    /// `Mrb::check_id` returned as the `Symbol` value boxing the id, as
     /// mruby's `mrb_check_intern` boxes `mrb_intern_check`'s: `Some` when
     /// `name`'s bytes are already interned, `None` otherwise. Like
     /// `check_id`, it never creates a symbol, dispatches nothing, and

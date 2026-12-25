@@ -4,7 +4,7 @@
 //! warning — as a line, a column, and message text. `ParseMessage` is
 //! the shape those cross into Rust in: `Ccontext::load_nstring`
 //! returns one as `Error::Syntax` for source that does not parse, and
-//! `Ccontext::warnings` answers the load's warnings as more of them.
+//! `Ccontext::warnings` returns the load's warnings as more of them.
 
 #[cfg(feature = "compiler")]
 use beni_sys as sys;

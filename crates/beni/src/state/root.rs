@@ -45,15 +45,15 @@ impl Mrb {
     /// holds as long as the VM itself, such as a cached class handle.
     /// Rooting an immediate value is a no-op, immediates being values
     /// the collector never reclaims. Mirrors magnus's
-    /// `Ruby::gc_register_mark_object`, but answers a `Result`: before
-    /// mruby 4.1 the registry is an Array, which refuses a root past its
+    /// `Ruby::gc_register_mark_object`, but returns a `Result`: before
+    /// mruby 4.1 the registry is an Array, which rejects a root past its
     /// length limit with an `ArgumentError`, surfaced as `Err`
     /// (`mrb_gc_register`, `vendor/mruby/src/gc.c`).
     #[cfg(mruby_lt_4_1)]
     pub fn gc_register_mark_object<T: ReprValue>(&self, value: T) -> Result<(), Error> {
         self.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame, which
-            // catches the refusal, and `value` originates from the same VM;
+            // catches the raise, and `value` originates from the same VM;
             // this shape never removes the root again.
             unsafe { sys::mrb_gc_register(mrb.as_ptr(), value.as_value().as_raw()) };
         })

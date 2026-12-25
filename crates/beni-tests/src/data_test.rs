@@ -135,22 +135,22 @@ fn release_hook_contains_a_panicking_drop_on_close() {
     );
 }
 
-/// `err` is the data-class refusal: a `TypeError` naming the layouts that
+/// `err` is the data-class rejection: a `TypeError` naming the layouts that
 /// can become a data class.
-fn assert_data_class_refused(mrb: &beni::Mrb, err: beni::Error) {
+fn assert_data_class_rejected(mrb: &beni::Mrb, err: beni::Error) {
     let message = err.message(mrb);
     match err {
         beni::Error::Exception(exc) => assert_eq!(exc.class(mrb).name(mrb), "TypeError"),
-        other => panic!("the refusal must carry an exception, got {other:?}"),
+        other => panic!("the rejection must carry an exception, got {other:?}"),
     }
     assert!(
         message.contains("plain objects or data objects"),
-        "the refusal must name the layouts a data class can come from: {message}"
+        "the rejection must name the layouts a data class can come from: {message}"
     );
 }
 
 #[test]
-fn a_data_class_refuses_a_singleton_class_so_no_data_object_shares_it() {
+fn a_data_class_rejects_a_singleton_class_so_no_data_object_shares_it() {
     let mrb = open_mrb();
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"data_singleton_test.rb");
@@ -158,7 +158,7 @@ fn a_data_class_refuses_a_singleton_class_so_no_data_object_shares_it() {
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
     let singleton = RObject::from_value(owner)
-        .expect("Object.new answers a plain object")
+        .expect("Object.new returns a plain object")
         .singleton_class(&mrb)
         .expect("an ordinary object has a singleton class");
 
@@ -168,8 +168,8 @@ fn a_data_class_refuses_a_singleton_class_so_no_data_object_shares_it() {
 
     let err = singleton
         .set_instance_data_tt(&mrb)
-        .expect_err("a singleton class must refuse to become a data class");
-    assert_data_class_refused(&mrb, err);
+        .expect_err("a singleton class cannot become a data class");
+    assert_data_class_rejected(&mrb, err);
 
     // Left as it was, the singleton class allocates no data object that would
     // share it with the object it belongs to.
@@ -180,7 +180,7 @@ fn a_data_class_refuses_a_singleton_class_so_no_data_object_shares_it() {
 }
 
 #[test]
-fn a_data_class_refuses_an_exception_class_so_its_instances_stay_exceptions() {
+fn a_data_class_rejects_an_exception_class_so_its_instances_stay_exceptions() {
     let mrb = open_mrb();
     let exception = mrb
         .class_get(c"Exception")
@@ -189,16 +189,16 @@ fn a_data_class_refuses_an_exception_class_so_its_instances_stay_exceptions() {
         .class_get(c"RuntimeError")
         .expect("RuntimeError is a core class");
     let own = mrb
-        .define_class(c"BeniDataRefusedError", runtime_error)
+        .define_class(c"BeniDataRejectedError", runtime_error)
         .expect("defining the exception subclass must succeed");
 
     for class in [exception, runtime_error, own] {
         let err = class
             .set_instance_data_tt(&mrb)
-            .expect_err("an exception class must refuse to become a data class");
-        assert_data_class_refused(&mrb, err);
+            .expect_err("an exception class cannot become a data class");
+        assert_data_class_rejected(&mrb, err);
         let still = <beni::ExceptionClass as beni::FromValue>::from_value(class.as_value())
-            .expect("the refused class is still an exception class");
+            .expect("the rejected class is still an exception class");
         assert!(still
             .new_str(&mrb, mrb.str_new("still an exception".as_bytes()).unwrap())
             .as_value()
@@ -207,9 +207,9 @@ fn a_data_class_refuses_an_exception_class_so_its_instances_stay_exceptions() {
 }
 
 #[test]
-fn a_data_class_refuses_every_built_in_layout_so_its_instances_keep_it() {
+fn a_data_class_rejects_every_built_in_layout_so_its_instances_keep_it() {
     let mrb = open_mrb();
-    mrb.eval::<beni::Value>("class BeniDataRefusedString < String; end")
+    mrb.eval::<beni::Value>("class BeniDataRejectedString < String; end")
         .expect("defining the String subclass must succeed");
 
     for name in [
@@ -223,13 +223,13 @@ fn a_data_class_refuses_every_built_in_layout_so_its_instances_keep_it() {
         c"Symbol",
         c"Module",
         c"Class",
-        c"BeniDataRefusedString",
+        c"BeniDataRejectedString",
     ] {
         let class = mrb.class_get(name).expect("the class is defined");
         let err = class
             .set_instance_data_tt(&mrb)
-            .expect_err("a built-in layout must refuse to become a data class");
-        assert_data_class_refused(&mrb, err);
+            .expect_err("a built-in layout cannot become a data class");
+        assert_data_class_rejected(&mrb, err);
     }
 
     // Left as it was, each class still allocates in its own layout: strings
@@ -241,7 +241,7 @@ fn a_data_class_refuses_every_built_in_layout_so_its_instances_keep_it() {
     );
     assert!(1.5f32.into_value(&mrb).is::<beni::Float>());
     let joined = mrb
-        .eval::<beni::Value>("BeniDataRefusedString.new('abc') + 'def'")
+        .eval::<beni::Value>("BeniDataRejectedString.new('abc') + 'def'")
         .expect("the subclass still builds strings");
     assert_eq!(
         String::try_convert(joined, &mrb).ok(),
@@ -268,18 +268,18 @@ fn a_class_defined_from_a_data_class_is_one_and_accepts_again() {
         .expect("a class whose instances are data objects accepts again");
 }
 
-/// `err` is mruby's allocator refusal for `class`.
+/// `err` is mruby's allocator rejection for `class`.
 fn assert_allocator_undefined(mrb: &beni::Mrb, err: beni::Error, class: &str) {
     let message = err.message(mrb);
     match err {
         beni::Error::Exception(exc) => assert_eq!(exc.class(mrb).name(mrb), "TypeError"),
-        other => panic!("the refusal must carry an exception, got {other:?}"),
+        other => panic!("the rejection must carry an exception, got {other:?}"),
     }
     assert_eq!(message, format!("allocator undefined for {class}"));
 }
 
 #[test]
-fn an_undefined_allocator_refuses_new_and_allocate_but_not_a_wrap_or_copy() {
+fn an_undefined_allocator_rejects_new_and_allocate_but_not_a_wrap_or_copy() {
     let mrb = open_mrb();
     let class = mrb
         .define_class(c"BeniDataClassBase", mrb.class_object())

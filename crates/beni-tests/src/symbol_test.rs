@@ -72,8 +72,8 @@ fn an_id_the_interpreter_holds_no_name_for_reads_as_a_range_error() {
     // `vendor/mruby/src/symbol.c`).
     let past_the_table: beni::sys::mrb_sym = (1 << 20) - 1;
     // SAFETY: deliberately breaks the interpreter pairing with an id past
-    // the symbol table; the name reads must answer an `Err` rather than
-    // read through the NULL mruby answers.
+    // the symbol table; the name reads must return an `Err` rather than
+    // read through the NULL mruby returns.
     let unnamed = unsafe { <Id as beni::sys::FromRawId>::from_raw(past_the_table) };
 
     for err in [
@@ -177,10 +177,10 @@ fn a_name_too_long_to_be_a_symbol_surfaces_as_argument_error() {
     let name = "a".repeat(bytes.len());
 
     let Err(via_new) = Symbol::new(&mrb, &name) else {
-        panic!("interning the name must refuse it");
+        panic!("interning the name must reject it");
     };
     let Err(via_coercion) = mrb.str_new(&bytes).unwrap().as_value().to_sym(&mrb) else {
-        panic!("coercing the string must refuse it");
+        panic!("coercing the string must reject it");
     };
 
     for err in [via_new, via_coercion] {
@@ -263,7 +263,7 @@ fn a_static_name_outlives_a_symbol_sweep() {
     assert_eq!(
         mrb.intern(b"kept_through_the_sweep").ok(),
         Some(kept),
-        "interning the kept name again answers the same id"
+        "interning the kept name again returns the same id"
     );
 }
 

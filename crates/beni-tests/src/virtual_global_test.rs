@@ -15,7 +15,7 @@ fn other_answer(_mrb: &Mrb) -> i32 {
 
 fn ignore(_mrb: &Mrb, _val: Value) {}
 
-fn refuse(mrb: &Mrb, _val: Value) -> Result<(), Error> {
+fn reject(mrb: &Mrb, _val: Value) -> Result<(), Error> {
     Err(Error::new(mrb, mrb.exception_name_error()?, "read-only"))
 }
 
@@ -68,7 +68,7 @@ fn an_assignment_goes_to_the_setter_and_is_not_stored() {
 }
 
 #[test]
-fn a_getter_err_is_raised_to_ruby_and_answered_to_the_handle() {
+fn a_getter_err_is_raised_to_ruby_and_returned_to_the_handle() {
     let mrb = open_mrb();
     mrb.gv_define_virtual(c"$failing", gv_getter!(fail), gv_setter!(ignore))
         .expect("the definition succeeds");
@@ -80,7 +80,7 @@ fn a_getter_err_is_raised_to_ruby_and_answered_to_the_handle() {
 #[test]
 fn a_setter_err_makes_the_global_read_only() {
     let mrb = open_mrb();
-    mrb.gv_define_virtual(c"$fixed", gv_getter!(answer), gv_setter!(refuse))
+    mrb.gv_define_virtual(c"$fixed", gv_getter!(answer), gv_setter!(reject))
         .expect("the definition succeeds");
 
     assert_eq!(rescued(&mrb, "$fixed = 1"), "NameError: read-only");
@@ -122,7 +122,7 @@ fn a_definition_replaces_a_stored_or_virtual_global_of_the_name() {
 #[test]
 fn removal_drops_the_getter_and_setter() {
     let mrb = open_mrb();
-    mrb.gv_define_virtual(c"$removed", gv_getter!(answer), gv_setter!(refuse))
+    mrb.gv_define_virtual(c"$removed", gv_getter!(answer), gv_setter!(reject))
         .expect("the definition succeeds");
     mrb.gv_remove(c"$removed");
 

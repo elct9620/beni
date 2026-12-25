@@ -111,7 +111,7 @@ const DECLARATION_FLAG_SPELLINGS: [(&str, &str); 3] =
 /// One compile flag as binding generation reads it, or `None` when the
 /// flag decides how code is generated rather than what the headers
 /// declare. A flag already in clang's spelling passes through; the
-/// archive's toolchain spelling of the same flag crosses as clang's.
+/// archive's toolchain spelling of the same flag is passed as clang's.
 fn declaration_flag(token: &str) -> Option<String> {
     for (msvc, clang) in DECLARATION_FLAG_SPELLINGS {
         if let Some(value) = token.strip_prefix(msvc) {
@@ -186,7 +186,7 @@ fn parse_archive_file_name(sidecar: &Sidecar) -> String {
     name.to_owned()
 }
 
-/// Whether `name` is the library the archive's own file answers to,
+/// Whether `name` is the library the archive's own file is named after,
 /// under either convention a static library is named by: a GNU-style
 /// `lib<name>.a`, or MSVC's `<name>.lib`.
 fn names_the_archive(name: &str, archive_file_name: &str) -> bool {
@@ -372,7 +372,7 @@ mod tests {
     #[test]
     fn an_msvc_archives_declaration_flags_reach_binding_generation_as_clangs() {
         // libclang never reads MSVC's spelling, so each flag deciding
-        // what the headers declare crosses in the spelling it does read.
+        // what the headers declare is passed in the spelling it does read.
         let sidecar = sidecar(
             "msvc-declares",
             "MRUBY_CFLAGS = /nologo /std:c11 /O2 /DMRB_INT32 /UMRB_USE_FLOAT32\n",
@@ -457,7 +457,7 @@ mod tests {
         // Everything else the link set names is a library beside it.
         assert!(!names_the_archive("m", "libmruby.a"));
         assert!(!names_the_archive("kernel32", "libmruby.lib"));
-        // One toolchain's naming never answers for the other's file.
+        // One toolchain's naming never matches the other's file.
         assert!(!names_the_archive("mruby", "libmruby.lib"));
     }
 

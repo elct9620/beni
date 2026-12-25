@@ -11,7 +11,7 @@ use beni_sys as sys;
 impl Mrb {
     /// Read the single required argument from the call frame: the one
     /// positional, or the keyword hash when the call passed keywords
-    /// and no positional. Any other count answers the `Err` carrying
+    /// and no positional. Any other count returns the `Err` carrying
     /// mruby's `ArgumentError`.
     #[inline]
     pub fn arg1(&self) -> Result<Value, Error> {
@@ -126,7 +126,7 @@ pub(crate) fn with_args<R>(mrb: &Mrb, body: impl FnOnce(&[Value]) -> R) -> R {
 
 /// The call's `N` positionals, read without a format parse when the
 /// call passed no keywords and exactly `N` positionals. Any other call
-/// answers `None`, leaving the frame to `mrb_get_args`, which folds
+/// returns `None`, leaving the frame to `mrb_get_args`, which folds
 /// keywords into a positional or raises mruby's own count error.
 #[inline]
 pub(crate) fn frame_args<const N: usize>(mrb: &Mrb) -> Option<[Value; N]> {

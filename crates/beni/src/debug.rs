@@ -83,7 +83,7 @@ impl Mrb {
 impl Mrb {
     /// Run `func` with a `DebugInspector` over the running fiber's frames,
     /// index `0` being the frame running the Rust code that calls this,
-    /// and answer what it returns; with no Ruby call running, the
+    /// and return its result; with no Ruby call running, the
     /// inspector finds no frames. Mirrors magnus's
     /// `Ruby::debug_inspector_open`, except that a panic in `func`
     /// unwinds to the caller where magnus's surfaces as an `Err`: magnus
@@ -110,7 +110,7 @@ impl Mrb {
 }
 
 /// What mruby calls before each instruction: runs the installed closure
-/// under the panic boundary, raising what it answers in place of the
+/// under the panic boundary, raising the `Err` it returns in place of the
 /// instruction.
 #[cfg(mrb_debug_hook)]
 unsafe extern "C" fn code_fetch_hook(
@@ -185,7 +185,7 @@ impl<'a> TraceArg<'a> {
     }
 
     /// The file name of the instruction's code, or nothing for code that
-    /// carries no line numbers. A Rust string where magnus answers an
+    /// carries no line numbers. A Rust string where magnus returns an
     /// `RString`: mruby's debug info keeps the name as a C string
     /// (`mrb_debug_get_filename`), and the hook holds no interpreter to
     /// make a String with.
@@ -195,7 +195,7 @@ impl<'a> TraceArg<'a> {
     }
 
     /// The name of the method running the instruction, or nothing at the
-    /// top level. An `Id` where magnus answers a `StaticSymbol`: mruby
+    /// top level. An `Id` where magnus returns a `StaticSymbol`: mruby
     /// has no symbol object to pin, and a running method's frame keeps
     /// its name alive (`mrb_symbol_gc`, `vendor/mruby/src/symbol.c`).
     pub fn method_id(self) -> Option<Id> {
@@ -211,7 +211,7 @@ impl<'a> TraceArg<'a> {
     }
 
     /// The class or module defining the method running the instruction,
-    /// or nothing at the top level. A `ClassOrModule` where magnus answers
+    /// or nothing at the top level. A `ClassOrModule` where magnus returns
     /// an `RClass`: the method may be a module's, and an `RClass` holds a
     /// class alone.
     pub fn defined_class(self) -> Option<ClassOrModule> {
@@ -235,16 +235,16 @@ impl<'a> TraceArg<'a> {
 /// The frames of the running fiber — magnus's `DebugInspector`. Index
 /// `0` is the frame the inspector opened at and each next index the
 /// frame that called it; an index past the fiber's outermost frame
-/// answers nothing. Reads only.
+/// returns nothing. Reads only.
 ///
-/// magnus answers each read as a `Result`, for CRuby's inspector raises
+/// magnus returns each read as a `Result`, for CRuby's inspector raises
 /// on an index it has no frame for. mruby has no inspector API; the reads
 /// walk the fiber's frame stack (`mrb_context`, `vendor/mruby/include/mruby.h`) and
-/// raise nothing, so an index past it answers `None`.
+/// raise nothing, so an index past it returns `None`.
 #[derive(Clone, Copy)]
 pub struct DebugInspector<'a> {
     mrb: *mut sys::mrb_state,
-    /// Whether a read protects what it answers in the arena: opened from
+    /// Whether a read protects the value it returns in the arena: opened from
     /// Rust code, the closure may call Ruby before it uses a value, and
     /// a hook runs none.
     protects: bool,
@@ -301,7 +301,7 @@ impl<'a> DebugInspector<'a> {
     }
 
     /// The class or module defining the indexed frame's method, or nothing
-    /// at the top level. A `ClassOrModule` where magnus answers an
+    /// at the top level. A `ClassOrModule` where magnus returns an
     /// `RClass`, as `TraceArg::defined_class` does.
     pub fn frame_class_get(self, index: usize) -> Option<ClassOrModule> {
         let frame = self.frame(index)?;
@@ -326,7 +326,7 @@ impl<'a> DebugInspector<'a> {
     }
 
     /// The identity of the indexed frame's code, or nothing for a frame
-    /// running Rust or C code. An `Irep` key where magnus answers the
+    /// running Rust or C code. An `Irep` key where magnus returns the
     /// `RubyVM::InstructionSequence` value: mruby's compiled code is an
     /// `mrb_irep`, which no Ruby object wraps.
     pub fn frame_iseq_get(self, index: usize) -> Option<Irep> {

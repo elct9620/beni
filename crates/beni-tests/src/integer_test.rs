@@ -202,7 +202,7 @@ mod bigint {
     }
 
     #[test]
-    fn a_tag_construction_answers_the_other_tag_where_the_value_needs_it() {
+    fn a_tag_construction_returns_the_other_tag_where_the_value_needs_it() {
         let mrb = open_mrb();
 
         let Ok(fix) = mrb.fixnum_from_u64(42) else {
@@ -221,7 +221,7 @@ mod bigint {
     }
 
     #[test]
-    fn an_rbignum_answers_its_sign() {
+    fn an_rbignum_returns_its_sign() {
         let mrb = open_mrb();
         let positive = RBignum::from_value(eval(&mrb, "2 ** 100")).expect("an RBignum");
         let negative = RBignum::from_value(eval(&mrb, "-(2 ** 100)")).expect("an RBignum");

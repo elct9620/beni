@@ -21,9 +21,9 @@ impl Gem for WidgetGem {
 
 /// A gem whose `init` reports failure — stands in for any
 /// definition mruby rejects.
-struct RefusingGem;
+struct RejectingGem;
 
-impl Gem for RefusingGem {
+impl Gem for RejectingGem {
     fn init(mrb: &Mrb) -> Result<(), Error> {
         // A real rejection: redefining Object's superclass
         // cannot succeed, so surface the resulting Err.
@@ -69,7 +69,7 @@ fn init_gem_surfaces_init_err_to_the_embedder() {
     let mrb = open_mrb();
 
     let err = mrb
-        .init_gem::<RefusingGem>()
+        .init_gem::<RejectingGem>()
         .expect_err("the init failure must surface");
     assert!(
         err.message(&mrb).contains("superclass mismatch"),

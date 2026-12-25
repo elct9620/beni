@@ -97,9 +97,9 @@ fn variant_classes(data: &Data) -> Result<Vec<(&syn::Ident, RegisteredClass)>, E
     Ok(classes)
 }
 
-/// `class_for` answering each variant's own class, for an enum whose
+/// `class_for` returning each variant's own class, for an enum whose
 /// variants carry `#[beni(class = "...")]`; nothing otherwise. A variant
-/// without a class of its own answers the type's class.
+/// without a class of its own returns the type's class.
 fn class_for(variants: &[(&syn::Ident, RegisteredClass)], count: usize) -> TokenStream {
     if variants.is_empty() {
         return TokenStream::new();

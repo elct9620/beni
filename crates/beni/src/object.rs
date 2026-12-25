@@ -102,7 +102,7 @@ pub trait Object: ReprValue {
     }
 
     /// `mrb_iv_defined(mrb, self, sym)` — TRUE when instance variable
-    /// `name` is set on `self`. A name too long to be a symbol answers
+    /// `name` is set on `self`. A name too long to be a symbol returns
     /// false; `mrb_obj_iv_defined`, the raw-`RObject*` form, stays in
     /// `sys`.
     #[inline]

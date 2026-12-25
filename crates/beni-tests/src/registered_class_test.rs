@@ -40,7 +40,7 @@ fn class(mrb: &Mrb, path: &str) -> RClass {
 struct HandWritten;
 static HAND_WRITTEN: DataType<HandWritten> = DataType::new(c"BeniRegisteredHandWritten");
 
-// SAFETY: `register_classes` makes the class `class` answers a data class,
+// SAFETY: `register_classes` makes the class `class` returns a data class,
 // and no value wraps before the test calls it.
 unsafe impl TypedData for HandWritten {
     fn class(mrb: &Mrb) -> RClass {
@@ -54,7 +54,7 @@ unsafe impl TypedData for HandWritten {
 }
 
 #[test]
-fn a_registered_path_answers_its_class_as_a_data_class() {
+fn a_registered_path_returns_its_class_as_a_data_class() {
     let mrb = open_mrb();
     define(&mrb, "class BeniRegisteredPoint; end");
 
@@ -122,11 +122,11 @@ fn a_path_naming_no_class_holds_nothing() {
         register(&mrb, c"BeniRegisteredMissing").expect_err("no constant is bound under the path");
     let not_a_class =
         register(&mrb, c"BeniRegisteredNotAClass").expect_err("the constant is not a class");
-    let refused = register(&mrb, c"String").expect_err("a string's layout cannot be a data class");
+    let rejected = register(&mrb, c"String").expect_err("a string's layout cannot be a data class");
 
     assert!(missing.message(&mrb).contains("BeniRegisteredMissing"));
     assert_eq!(not_a_class.message(&mrb), "1 is not a class");
-    assert!(refused
+    assert!(rejected
         .message(&mrb)
         .contains("can't make a class a data class"));
     assert!(held(&mrb, c"BeniRegisteredMissing").is_none());
@@ -134,13 +134,13 @@ fn a_path_naming_no_class_holds_nothing() {
 }
 
 #[test]
-fn a_path_segment_no_constant_can_be_named_is_refused() {
+fn a_path_segment_no_constant_can_be_named_is_rejected() {
     let mrb = open_mrb();
     let attached = beni::RObject::from_value(
         mrb.eval::<beni::Value>("o = Object.new; o.singleton_class; o")
             .expect("an object with a singleton class"),
     )
-    .expect("Object.new answers an object");
+    .expect("Object.new returns an object");
     mrb.gv_set(c"$beni_registered_holder", attached.as_value())
         .expect("assigning a global succeeds");
     define(
@@ -148,10 +148,10 @@ fn a_path_segment_no_constant_can_be_named_is_refused() {
         "BeniRegisteredHolder = $beni_registered_holder.singleton_class",
     );
 
-    let refused = register(&mrb, c"BeniRegisteredHolder::__attached__")
-        .expect_err("a segment Ruby could not write as a constant is refused");
+    let rejected = register(&mrb, c"BeniRegisteredHolder::__attached__")
+        .expect_err("a segment Ruby could not write as a constant is rejected");
 
-    assert_eq!(refused.message(&mrb), "wrong constant name __attached__");
+    assert_eq!(rejected.message(&mrb), "wrong constant name __attached__");
 }
 
 #[test]
@@ -232,6 +232,6 @@ fn the_record_keeps_its_class_through_a_collection() {
     assert_eq!(
         held.name(&mrb),
         "BeniRegisteredHeld",
-        "the class is alive enough to answer its own name"
+        "the class is alive enough to return its own name"
     );
 }

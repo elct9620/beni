@@ -15,7 +15,7 @@ use beni_sys as sys;
 pub enum Error {
     /// An mruby exception captured while the VM is live. The carried
     /// `Value` is the exception object, meaningful only while the
-    /// originating VM is open; it crosses out arena-protected, so its
+    /// originating VM is open; it is returned arena-protected, so its
     /// message and backtrace read without rooting it first, while
     /// holding it past that arena scope needs a `BoxValue`.
     Exception(Value),
@@ -44,20 +44,20 @@ impl Error {
         Error::Exception(class.exc_new(mrb, message))
     }
 
-    /// The frames the carried exception's `backtrace` answers, each
+    /// The frames the carried exception's `backtrace` returns, each
     /// rendered as mruby writes it (`file:line:in method`).
     ///
-    /// A `Syntax` or `Panic` error answers an empty list, and so does
+    /// A `Syntax` or `Panic` error returns an empty list, and so does
     /// an exception holding no backtrace — one raised under no compile
     /// context never got the `debug_info` a backtrace is packed from.
     /// Reading the backtrace runs Ruby, so an exception whose
-    /// `backtrace` is overridden and raises answers an empty list too.
+    /// `backtrace` is overridden and raises returns an empty list too.
     pub fn backtrace(&self, mrb: &Mrb) -> Vec<String> {
         let Error::Exception(exc) = self else {
             return Vec::new();
         };
         // The conversion rejects the `nil` an exception with no backtrace
-        // answers, so the absent case needs no test of its own.
+        // returns, so the absent case needs no test of its own.
         let Ok(frames) = exc.funcall::<_, _, crate::RArray>(mrb, c"backtrace", ()) else {
             return Vec::new();
         };
@@ -84,7 +84,7 @@ impl Error {
     /// inherits or includes it, Ruby's `is_a?`; magnus's
     /// `Error::is_kind_of`, taking the interpreter because mruby resolves
     /// a value's class through it. A syntax error and a panic carry no
-    /// exception and answer false, and so does a break object, which has
+    /// exception and return false, and so does a break object, which has
     /// no class to walk.
     pub fn is_kind_of<T: Module>(&self, mrb: &Mrb, class: T) -> bool {
         match self {
@@ -135,9 +135,9 @@ impl Mrb {
     /// standard error, mirroring mruby's `mrb_warn`. magnus's
     /// `Ruby::warning` writes only when Ruby runs verbose; mruby keeps no
     /// verbose switch, so this writes on every call. A message longer than
-    /// the longest string mruby holds writes nothing and answers the `Err`
+    /// the longest string mruby holds writes nothing and returns the `Err`
     /// carrying its `ArgumentError`; an archive built without standard I/O
-    /// writes nothing and answers `Ok`.
+    /// writes nothing and returns `Ok`.
     pub fn warn(&self, msg: &str) -> Result<(), Error> {
         self.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `%l` reads a

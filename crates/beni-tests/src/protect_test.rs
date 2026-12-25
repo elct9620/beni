@@ -39,7 +39,7 @@ fn protect_surfaces_a_raw_binding_raise_as_err_on_a_clean_handle() {
 }
 
 #[test]
-fn catch_unwind_answers_the_closure_value() {
+fn catch_unwind_returns_the_closure_value() {
     let got = beni::sys::catch_unwind(|| 7).expect("a closure that returns must come back Ok");
 
     assert_eq!(got, 7);

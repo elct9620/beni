@@ -330,7 +330,7 @@ fn a_panic_in_the_hook_is_raised_in_place_of_the_instruction() {
     let rescued = run(&mrb, "r = begin\n  1\nrescue => e\n  e.message\nend\nr\n")
         .expect("the running code rescues the raise");
 
-    let message = String::try_convert(rescued, &mrb).expect("the rescue answers the message");
+    let message = String::try_convert(rescued, &mrb).expect("the rescue returns the message");
     assert!(message.contains("the hook panicked"), "{message}");
 }
 
@@ -395,7 +395,7 @@ fn the_hook_views_copy_as_magnuss_do() {
     copied::<beni::debug::DebugInspector<'static>>();
 }
 
-/// Run `source` with a hook that answers `read` once, at the first
+/// Run `source` with a hook that returns `read` once, at the first
 /// instruction of `line`.
 fn read_at<T: Send + 'static>(
     mrb: &mut Mrb,
@@ -453,7 +453,7 @@ fn the_hook_reads_self_and_the_class_defining_the_method() {
 }
 
 #[test]
-fn a_module_method_answers_its_module_and_a_prepended_class_itself() {
+fn a_module_method_returns_its_module_and_a_prepended_class_itself() {
     let source = "module Helper\n  def help\n    2\n  end\nend\nmodule Loud\nend\n\
                   class Shout\n  prepend Loud\n  include Helper\n  def say\n    3\n  end\nend\n\
                   s = Shout.new\ns.help\ns.say\n";
@@ -467,7 +467,7 @@ fn a_module_method_answers_its_module_and_a_prepended_class_itself() {
 }
 
 #[test]
-fn a_rust_frame_answers_the_module_its_method_was_found_in() {
+fn a_rust_frame_returns_the_module_its_method_was_found_in() {
     let mut mrb = open_mrb();
     let helper = mrb
         .define_module(c"BeniDebugHelper")

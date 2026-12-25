@@ -32,7 +32,7 @@
 //!
 //! The typed `Value` / `RClass` / `RArray` / `RHash` newtypes, the
 //! `Mrb` / `Ccontext` RAII wrappers, the `IntoValue` / `FromValue`
-//! trait seams, and the `scan_args` reads all live in the sibling
+//! traits, and the `scan_args` reads all live in the sibling
 //! `beni` crate. This crate stays a pure FFI surface: bindgen
 //! output, the `mrb_func_t` typed-fn alias, the
 //! `mrb_value::zeroed()` constant, the `mrb_args_*` aspec encoders,

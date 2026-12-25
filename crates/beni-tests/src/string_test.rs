@@ -204,7 +204,7 @@ fn intern_surfaces_bytes_too_long_to_be_a_symbol_as_argument_error() {
         .unwrap()
         .intern(&mrb)
     else {
-        panic!("interning the string must refuse it");
+        panic!("interning the string must reject it");
     };
 
     assert!(err.is_kind_of(&mrb, argument_error));
@@ -267,7 +267,7 @@ fn concat_surfaces_frozen_receiver_as_err() {
     .expect("a frozen String literal is String-tagged");
     let frozen_error = mrb.exc_get(c"FrozenError").unwrap();
     let Err(err) = frozen.concat(&mrb, mrb.str_new(b"more").unwrap().as_value()) else {
-        panic!("a frozen receiver refuses an append");
+        panic!("a frozen receiver rejects an append");
     };
     assert!(err.is_kind_of(&mrb, frozen_error));
     assert_eq!(frozen.owned_bytes(&mrb), b"fixed".to_vec());
@@ -360,7 +360,7 @@ fn to_c_string_surfaces_an_embedded_nul_as_err() {
     };
     assert!(err.is_kind_of(&mrb, mrb.exception_arg_error().unwrap()));
     assert_eq!(err.message(&mrb), "string contains null byte");
-    // The refused string keeps its bytes.
+    // The rejected string keeps its bytes.
     assert_eq!(s.owned_bytes(&mrb), b"a\0b".to_vec());
 }
 
@@ -383,7 +383,7 @@ fn substr_reads_a_range_and_clamps_out_of_range() {
     assert_eq!(tail.owned_bytes(&mrb), b"world!".to_vec());
 
     // A len beyond every configured width clamps the same way instead
-    // of wrapping to a negative length mruby answers with nil.
+    // of wrapping to a negative length mruby reports as nil.
     let rest = s
         .substr(&mrb, 7, usize::MAX)
         .expect("an out-of-width len clamps");
@@ -395,7 +395,7 @@ fn substr_reads_a_range_and_clamps_out_of_range() {
 
 #[test]
 #[cfg(all(target_pointer_width = "64", not(mrb_int64)))]
-fn cat_refuses_a_length_past_mrubys_integer() {
+fn cat_rejects_a_length_past_mrubys_integer() {
     // Only a 32-bit `mrb_int` on a 64-bit target leaves room for a slice
     // its integer cannot hold. The zeroed pages stay untouched, so the
     // allocation costs address space rather than memory.
@@ -416,10 +416,10 @@ fn cat_refuses_a_length_past_mrubys_integer() {
     assert_eq!(err.message(&mrb), "string size too big");
     assert_eq!(s.owned_bytes(&mrb), b"x".to_vec());
 
-    // mruby 4.0 refuses a frozen receiver before it reads the length;
-    // 4.1 refuses the length first.
+    // mruby 4.0 rejects a frozen receiver before it reads the length;
+    // 4.1 rejects the length first.
     s.freeze(&mrb);
-    let err = s.cat(&mrb, &huge).expect_err("the append is refused");
+    let err = s.cat(&mrb, &huge).expect_err("the append is rejected");
     let expected = if cfg!(mruby_lt_4_1) {
         frozen_error
     } else {
@@ -430,9 +430,9 @@ fn cat_refuses_a_length_past_mrubys_integer() {
 
 #[test]
 #[cfg(all(target_pointer_width = "64", not(mrb_int64)))]
-fn plus_refuses_a_sum_past_mrubys_integer() {
+fn plus_rejects_a_sum_past_mrubys_integer() {
     // Two strings just over half a 32-bit `mrb_int` sum past it. An
-    // archive whose string length limit refuses the operands never
+    // archive whose string length limit rejects the operands never
     // reaches the sum.
     let mrb = open_mrb();
     let half = vec![0u8; (i32::MAX as usize).div_ceil(2) + 1];
@@ -609,7 +609,7 @@ fn an_integer_parse_past_the_configured_width_surfaces_a_range_error() {
 
 #[cfg(mrb_bigint)]
 #[test]
-fn a_lenient_parse_past_the_configured_width_answers_an_arbitrary_width_integer() {
+fn a_lenient_parse_past_the_configured_width_returns_an_arbitrary_width_integer() {
     let mrb = open_mrb();
 
     let parsed = mrb
@@ -853,7 +853,7 @@ fn a_string_allocated_without_content_reads_as_no_bytes() {
 }
 
 #[test]
-fn appending_nothing_to_a_frozen_string_answers_as_the_release_does() {
+fn appending_nothing_to_a_frozen_string_behaves_as_the_release_does() {
     let mrb = open_mrb();
     let frozen = mrb.str_new(b"fixed").expect("a short string builds");
     frozen.freeze(&mrb);
@@ -871,7 +871,7 @@ fn appending_nothing_to_a_frozen_string_answers_as_the_release_does() {
         if cfg!(mruby_lt_4_1) {
             appended.expect("mruby 4.0 lets an empty append through");
         } else {
-            let err = appended.expect_err("mruby 4.1 refuses a frozen receiver");
+            let err = appended.expect_err("mruby 4.1 rejects a frozen receiver");
             assert!(
                 err.is_kind_of(&mrb, frozen_error),
                 "got {}",

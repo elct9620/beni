@@ -234,14 +234,14 @@ fn a_handed_over_collector_reports_pending_work_until_stepped() {
 
 #[cfg(mruby_gte_4_1)]
 #[test]
-fn handing_over_a_disabled_collector_answers_err() {
+fn handing_over_a_disabled_collector_returns_err() {
     let mrb = open_mrb();
     mrb.eval::<beni::Value>("GC.disable")
         .expect("GC.disable runs");
 
     let err = mrb
         .gc_scheduler_driven(true)
-        .expect_err("a disabled collector refuses the handover");
+        .expect_err("a disabled collector rejects the handover");
     let runtime_error = mrb
         .exc_get(c"RuntimeError")
         .expect("a core exception class");

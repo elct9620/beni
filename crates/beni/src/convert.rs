@@ -4,9 +4,9 @@
 //! This is beni's small slice of the magnus conversion contract:
 //! `IntoValue` mirrors magnus's `IntoValue` (Rust → value, infallible
 //! boxing), `TryIntoValue` carries the conversions mruby's length limits
-//! can refuse, `FromValue` mirrors a magnus handle's `from_value` (value
+//! can reject, `FromValue` mirrors a magnus handle's `from_value` (value
 //! → handle, exact-tag downcast); the conversion into a Rust type,
-//! magnus's `TryConvert`, lives in `try_convert`. Both are the safe seam
+//! magnus's `TryConvert`, lives in `try_convert`. Both are the safe boundary
 //! over the tag checks and unchecked unboxing a conversion runs behind.
 //!
 //! The traits and the conversions out of Rust: `Value` itself, the Rust
@@ -144,8 +144,8 @@ pub trait FromValue: Sized {
 
 impl IntoValue for Value {
     // Identity — a value is already in the value domain. Lets
-    // trampoline-shaped functions that produce a raw `Value` satisfy the
-    // same return seam as the scalar conversions.
+    // trampoline-shaped functions that produce a raw `Value` convert
+    // as the scalars do.
     #[inline]
     fn into_value(self, _mrb: &Mrb) -> Value {
         self
@@ -255,7 +255,7 @@ impl IntoValue for bool {
 }
 
 impl IntoValue for () {
-    // A body with nothing to answer returns `()`, which Ruby reads as
+    // A body returning nothing returns `()`, which Ruby reads as
     // `nil` — magnus's `IntoValue for ()`.
     #[inline]
     fn into_value(self, _mrb: &Mrb) -> Value {
@@ -416,7 +416,7 @@ unsafe impl<T: IntoValueFromNative> IntoValueFromNative for Vec<T> {}
 
 /// A new Hash of each pair, a pair whose key raises while the Hash stores
 /// it left out as magnus's conversion leaves it, or the first `Err` a
-/// key's or value's own conversion answers.
+/// key's or value's own conversion returns.
 fn hash_from_pairs<K, V>(
     mrb: &Mrb,
     len: usize,
@@ -515,7 +515,7 @@ into_value_tuple!(T0 0, T1 1, T2 2, T3 3, T4 4, T5 5, T6 6, T7 7, T8 8, T9 9, T1
 /// The positional arguments a Ruby call is handed. Mirrors magnus's
 /// `ArgList`: a slice or fixed-length array of value handles, or a tuple
 /// of up to twelve Rust values each through `TryIntoValue`, whose `Err`
-/// the conversion answers where magnus's cannot fail.
+/// is returned where magnus's conversion cannot fail.
 ///
 /// It carries no keywords, where magnus's tuples may end in `KwArgs`:
 /// mruby's C call passes none, setting no keyword count

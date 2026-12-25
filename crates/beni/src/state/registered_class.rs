@@ -110,7 +110,7 @@ impl Mrb {
     }
 
     /// The class `path` names, each segment fetched as a constant of
-    /// the one before it, starting from `Object`, and refused as any
+    /// the one before it, starting from `Object`, and rejected as any
     /// constant key Ruby could not write is.
     fn resolve_class(&self, path: &'static CStr) -> Result<RClass, Error> {
         let mut named = self.class_object().as_value();

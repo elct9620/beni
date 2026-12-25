@@ -5,7 +5,7 @@ use beni::{
     Error, ExceptionClass, FromValue, IntoId, IntoValue, Module, Mrb, Object, RClass, Value,
 };
 
-/// Registration target answering a fixed Integer for the trait
+/// Registration target returning a fixed Integer for the trait
 /// tests below.
 fn answer_seven(_mrb: &Mrb, _self: Value) -> i32 {
     7
@@ -273,7 +273,7 @@ fn module_get_surfaces_err_for_missing_and_non_module() {
 }
 
 #[test]
-fn const_defined_at_answers_a_total_bool_within_a_namespace() {
+fn const_defined_at_returns_a_total_bool_within_a_namespace() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -628,7 +628,7 @@ fn include_module_mixes_in_and_rejects_a_cyclic_include() {
         .include_module(&mrb, helper)
         .expect("including the module must succeed");
 
-    // An instance of the host now answers the mixed-in method.
+    // An instance of the host now responds to the mixed-in method.
     let receiver = class
         .new_instance(&mrb, ())
         .expect("the receiver constructs without raising");
@@ -649,7 +649,7 @@ fn prepend_module_overrides_the_receiver_and_rejects_a_cyclic_prepend() {
     let helper = mrb
         .define_module(c"BeniPrependMixin")
         .expect("defining the module must succeed");
-    // The module answers a method the host also defines, plus one only
+    // The module responds to a method the host also defines, plus one only
     // it provides — to prove insert-ahead ancestry and reachability.
     helper
         .define_method(&mrb, c"answer", beni::method!(answer_nine, 0))
@@ -919,13 +919,13 @@ fn real_resolves_a_singleton_class_to_its_attached_object_class() {
     // descends from `Class`, so resolving it lands on a named real
     // class rather than the `#<Class:...>` singleton form — the
     // normalization a consumer needs after reaching a singleton
-    // handle through the raw seam.
+    // handle through the raw conversion.
     let target = mrb
         .define_class(c"BeniRealTarget", object)
         .expect("defining the class must succeed");
 
     // `target.singleton_class` reached through Ruby, downcast to its
-    // class pointer through the raw seam, is a singleton handle.
+    // class pointer through the raw conversion, is a singleton handle.
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"real_sclass.rb");
     let sclass_val = cxt
@@ -1048,7 +1048,7 @@ fn a_constant_name_that_is_not_utf8_reads_lossily_as_magnus_reads_it() {
 }
 
 #[test]
-fn a_refused_redefinition_names_a_non_utf8_class_lossily() {
+fn a_rejected_redefinition_names_a_non_utf8_class_lossily() {
     let mrb = open_mrb();
     let object = mrb.class_object();
     let name = mrb.intern(b"C\xff").expect("the name interns");
@@ -1080,14 +1080,14 @@ fn exception_class_registers_methods_through_the_module_trait() {
     assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 }
 
-/// `result` is a refused bare allocation carrying `message`.
-fn assert_alloc_refused(mrb: &Mrb, result: Result<Value, Error>, message: &str) {
+/// `result` is a rejected bare allocation carrying `message`.
+fn assert_alloc_rejected(mrb: &Mrb, result: Result<Value, Error>, message: &str) {
     let Err(err) = result else {
-        panic!("the allocation must be refused");
+        panic!("the allocation must be rejected");
     };
     assert_eq!(err.message(mrb), message);
     let Error::Exception(exc) = err else {
-        panic!("the refusal must carry an exception, got {err:?}");
+        panic!("the rejection must carry an exception, got {err:?}");
     };
     assert_eq!(exc.class(mrb).name(mrb), "TypeError");
 }
@@ -1165,14 +1165,14 @@ fn new_instance_runs_initialize_without_dispatching_the_class_new() {
 }
 
 #[test]
-fn obj_alloc_refuses_a_singleton_class() {
+fn obj_alloc_rejects_a_singleton_class() {
     let mrb = open_mrb();
     let singleton = mrb
         .class_object()
         .singleton_class(&mrb)
         .expect("Object has a singleton class");
 
-    assert_alloc_refused(
+    assert_alloc_rejected(
         &mrb,
         singleton.obj_alloc(&mrb),
         "can't create instance of singleton class",
@@ -1180,7 +1180,7 @@ fn obj_alloc_refuses_a_singleton_class() {
 }
 
 #[test]
-fn obj_alloc_refuses_a_class_whose_allocator_is_undefined() {
+fn obj_alloc_rejects_a_class_whose_allocator_is_undefined() {
     let mrb = open_mrb();
     let parent = ruby_class(&mrb, "class BeniAllocUndef; end; BeniAllocUndef");
     parent.undef_default_alloc_func(&mrb);
@@ -1188,12 +1188,12 @@ fn obj_alloc_refuses_a_class_whose_allocator_is_undefined() {
         .define_class(c"BeniAllocUndefChild", parent)
         .expect("defining the subclass must succeed");
 
-    assert_alloc_refused(
+    assert_alloc_rejected(
         &mrb,
         parent.obj_alloc(&mrb),
         "allocator undefined for BeniAllocUndef",
     );
-    assert_alloc_refused(
+    assert_alloc_rejected(
         &mrb,
         child.obj_alloc(&mrb),
         "allocator undefined for BeniAllocUndefChild",
@@ -1201,7 +1201,7 @@ fn obj_alloc_refuses_a_class_whose_allocator_is_undefined() {
 }
 
 #[test]
-fn obj_alloc_refuses_a_class_whose_instances_are_immediates() {
+fn obj_alloc_rejects_a_class_whose_instances_are_immediates() {
     let mrb = open_mrb();
     for name in [c"NilClass", c"TrueClass", c"FalseClass", c"Symbol"] {
         let class = mrb.class_get(name).expect("the class is built in");
@@ -1210,12 +1210,12 @@ fn obj_alloc_refuses_a_class_whose_instances_are_immediates() {
             name.to_str().expect("the name is UTF-8")
         );
 
-        assert_alloc_refused(&mrb, class.obj_alloc(&mrb), &message);
+        assert_alloc_rejected(&mrb, class.obj_alloc(&mrb), &message);
     }
 }
 
 #[test]
-fn exception_class_obj_alloc_answers_an_exception() {
+fn exception_class_obj_alloc_returns_an_exception() {
     let mrb = open_mrb();
     let runtime_error = mrb
         .exc_get(c"RuntimeError")
@@ -1249,7 +1249,7 @@ fn exception_class_reaches_the_class_trait() {
     assert!(exception.is_instance_of(&mrb, anonymous));
     let message = exception
         .funcall(&mrb, c"message", ())
-        .expect("an exception answers its message");
+        .expect("an exception returns its message");
     assert_eq!(
         String::try_convert(message, &mrb).ok().as_deref(),
         Some("boom")
@@ -1268,7 +1268,7 @@ fn exception_class_undefines_its_default_allocator_through_the_class_trait() {
     anonymous.undef_default_alloc_func(&mrb);
 
     let Err(err) = anonymous.new_instance(&mrb, ()) else {
-        panic!("construction must refuse a class without an allocator");
+        panic!("construction must reject a class without an allocator");
     };
     assert!(err.message(&mrb).contains("allocator undefined"));
     assert!(
@@ -1292,14 +1292,14 @@ fn a_name_key_too_long_to_intern_surfaces_as_the_operations_own_argument_error()
 
     let errs = [
         mrb.define_module(name.as_c_str())
-            .expect_err("a top-level definition must refuse the name"),
+            .expect_err("a top-level definition must reject the name"),
         object
             .const_set(&mrb, name.as_c_str(), beni::value::qnil().as_value())
-            .expect_err("a namespaced definition must refuse the name"),
+            .expect_err("a namespaced definition must reject the name"),
         beni::value::qnil()
             .as_value()
             .funcall::<_, _, beni::Value>(&mrb, name.as_c_str(), ())
-            .expect_err("a dispatch must refuse the name before looking up a method"),
+            .expect_err("a dispatch must reject the name before looking up a method"),
     ];
 
     for err in errs {
@@ -1308,7 +1308,7 @@ fn a_name_key_too_long_to_intern_surfaces_as_the_operations_own_argument_error()
 }
 
 #[test]
-fn const_defined_answers_false_for_a_name_too_long_to_intern() {
+fn const_defined_returns_false_for_a_name_too_long_to_intern() {
     let mrb = open_mrb();
     let name =
         std::ffi::CString::new(vec![b'a'; u16::MAX as usize]).expect("the name holds no NUL");
@@ -1338,10 +1338,10 @@ fn a_rust_string_key_reaches_the_same_definition_as_the_c_string_name() {
         .expect("the class is fetchable by its C-string name")
         .new_instance(&mrb, ())
         .expect("the class instantiates");
-    let answered = instance
+    let returned = instance
         .funcall(&mrb, c"answer", ())
         .expect("the method registered under a String key is callable");
-    assert_eq!(i32::try_convert(answered, &mrb).ok(), Some(7));
+    assert_eq!(i32::try_convert(returned, &mrb).ok(), Some(7));
 }
 
 #[test]
@@ -1378,11 +1378,11 @@ fn ruby_class(mrb: &Mrb, source: &str) -> RClass {
     let value = cxt
         .load_nstring(source.as_bytes())
         .expect("the test source must compile and run");
-    RClass::from_value(value).expect("the expression answers a class")
+    RClass::from_value(value).expect("the expression returns a class")
 }
 
 #[test]
-fn superclass_answers_what_class_superclass_answers() {
+fn superclass_returns_what_class_superclass_returns() {
     let mrb = open_mrb();
     let parent = ruby_class(
         &mrb,
@@ -1432,7 +1432,7 @@ fn superclass_answers_what_class_superclass_answers() {
 }
 
 #[test]
-fn superclass_answers_none_for_basic_object() {
+fn superclass_returns_none_for_basic_object() {
     let mrb = open_mrb();
     let basic_object = mrb
         .class_get(c"BasicObject")

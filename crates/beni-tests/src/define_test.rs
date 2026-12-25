@@ -60,7 +60,7 @@ fn new_surfaces_err_for_a_singleton_superclass() {
 
     assert!(
         RClass::new(&mrb, singleton).is_err(),
-        "a singleton class must be refused as a superclass"
+        "a singleton class must be rejected as a superclass"
     );
 }
 
@@ -148,7 +148,7 @@ fn module_get_surfaces_name_error_for_missing_module() {
 }
 
 #[test]
-fn const_defined_answers_a_total_bool_for_top_level_names() {
+fn const_defined_returns_a_total_bool_for_top_level_names() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -303,7 +303,7 @@ fn define_error_fetches_a_same_named_class_and_rejects_a_conflict() {
 fn assert_type_error(mrb: &Mrb, err: beni::Error) {
     match err {
         beni::Error::Exception(exc) => assert_eq!(exc.class(mrb).name(mrb), "TypeError"),
-        other => panic!("the refusal must carry an exception, got {other:?}"),
+        other => panic!("the rejection must carry an exception, got {other:?}"),
     }
 }
 
@@ -375,7 +375,7 @@ fn define_error_on_a_prepended_exception_class_builds_its_exceptions() {
 }
 
 #[test]
-fn define_class_refuses_a_name_bound_to_a_singleton_class() {
+fn define_class_rejects_a_name_bound_to_a_singleton_class() {
     let mrb = open_mrb();
     mrb.eval::<beni::Value>(
         "BeniBoundSingleton = Object.new.singleton_class
@@ -397,7 +397,7 @@ fn define_class_refuses_a_name_bound_to_a_singleton_class() {
 }
 
 #[test]
-fn define_class_refuses_a_superclass_mismatch_as_a_type_error() {
+fn define_class_rejects_a_superclass_mismatch_as_a_type_error() {
     let mrb = open_mrb();
     let string = mrb.class_get(c"String").expect("String is a core class");
     mrb.define_class(c"BeniMismatched", mrb.class_object())
@@ -405,12 +405,12 @@ fn define_class_refuses_a_superclass_mismatch_as_a_type_error() {
 
     let err = mrb
         .define_class(c"BeniMismatched", string)
-        .expect_err("a different superclass must be refused");
+        .expect_err("a different superclass must be rejected");
     assert_type_error(&mrb, err);
     let err = mrb
         .class_object()
         .define_class(&mrb, c"BeniMismatched", string)
-        .expect_err("the namespaced form refuses it too");
+        .expect_err("the namespaced form rejects it too");
     assert_type_error(&mrb, err);
 }
 
@@ -520,12 +520,12 @@ fn define_global_const_surfaces_a_frozen_object_as_err() {
 }
 
 #[test]
-fn a_global_answers_its_absent_value_for_a_key_too_long_to_intern() {
+fn a_global_returns_its_absent_value_for_a_key_too_long_to_intern() {
     let mrb = open_mrb();
     let name =
         std::ffi::CString::new(vec![b'a'; u16::MAX as usize]).expect("the name holds no NUL");
 
-    // The key names no symbol, so the read answers nil and the removal
+    // The key names no symbol, so the read returns nil and the removal
     // does nothing, while the assignment — which has an `Err` to carry
     // it in — surfaces the intern's own.
     assert!(mrb
@@ -535,7 +535,7 @@ fn a_global_answers_its_absent_value_for_a_key_too_long_to_intern() {
     mrb.gv_remove(name.as_c_str());
     let err = mrb
         .gv_set(name.as_c_str(), beni::value::qnil().as_value())
-        .expect_err("the assignment must refuse the name");
+        .expect_err("the assignment must reject the name");
     let argument_error = mrb
         .exc_get(c"ArgumentError")
         .expect("ArgumentError is built in");
@@ -574,7 +574,7 @@ fn define_global_const_runs_the_const_added_hook() {
 }
 
 #[test]
-fn each_core_accessor_answers_the_class_its_name_binds() {
+fn each_core_accessor_returns_the_class_its_name_binds() {
     let mrb = open_mrb();
     let pairs = [
         (mrb.class_object(), "Object"),
@@ -633,16 +633,16 @@ fn a_global_assigns_from_a_rust_value_and_reads_as_the_type_named() {
     );
 }
 
-/// A virtual global's setter refusing every value, as mruby-regexp's `$~`
-/// refuses anything but a `MatchData`.
+/// A virtual global's setter rejecting every value, as mruby-regexp's `$~`
+/// rejects anything but a `MatchData`.
 #[cfg(mruby_gte_4_1)]
-unsafe extern "C" fn refuse_set(mrb: *mut beni::sys::mrb_state, _val: beni::sys::mrb_value) {
+unsafe extern "C" fn reject_set(mrb: *mut beni::sys::mrb_state, _val: beni::sys::mrb_value) {
     // SAFETY: mruby calls the setter with its live state; `TypeError` is a
     // core class, and the raise leaves this frame, which holds nothing to
     // drop.
     unsafe {
         let class = beni::sys::mrb_class_get(mrb, c"TypeError".as_ptr());
-        beni::sys::mrb_raise(mrb, class, c"refused".as_ptr());
+        beni::sys::mrb_raise(mrb, class, c"rejected".as_ptr());
     }
 }
 
@@ -655,19 +655,21 @@ unsafe extern "C" fn nil_get(_mrb: *mut beni::sys::mrb_state) -> beni::sys::mrb_
 #[test]
 fn gv_set_surfaces_a_virtual_setters_raise_as_err() {
     let mrb = open_mrb();
-    let id = mrb.intern(b"$beni_refusing").expect("a short name interns");
+    let id = mrb
+        .intern(b"$beni_rejecting")
+        .expect("a short name interns");
     // SAFETY: `mrb` is alive; both callbacks keep the virtual-global ABI.
     unsafe {
         beni::sys::mrb_gv_define_virtual(
             mrb.as_ptr(),
             beni::sys::AsRawId::as_raw(id),
             Some(nil_get),
-            Some(refuse_set),
+            Some(reject_set),
         )
     };
 
     let err = mrb
-        .gv_set(c"$beni_refusing", 1)
+        .gv_set(c"$beni_rejecting", 1)
         .expect_err("the setter raises");
 
     let type_error = mrb.exc_get(c"TypeError").expect("a core exception class");
@@ -680,11 +682,11 @@ fn gv_set_surfaces_a_virtual_setters_raise_as_err() {
 
 /// A virtual global's getter that raises on every read.
 #[cfg(mruby_gte_4_1)]
-unsafe extern "C" fn refuse_get(mrb: *mut beni::sys::mrb_state) -> beni::sys::mrb_value {
-    // SAFETY: as `refuse_set`.
+unsafe extern "C" fn reject_get(mrb: *mut beni::sys::mrb_state) -> beni::sys::mrb_value {
+    // SAFETY: as `reject_set`.
     unsafe {
         let class = beni::sys::mrb_class_get(mrb, c"TypeError".as_ptr());
-        beni::sys::mrb_raise(mrb, class, c"refused".as_ptr());
+        beni::sys::mrb_raise(mrb, class, c"rejected".as_ptr());
     }
 }
 
@@ -700,7 +702,7 @@ fn gv_get_surfaces_a_virtual_getters_raise_as_err() {
         beni::sys::mrb_gv_define_virtual(
             mrb.as_ptr(),
             beni::sys::AsRawId::as_raw(id),
-            Some(refuse_get),
+            Some(reject_get),
             None,
         )
     };

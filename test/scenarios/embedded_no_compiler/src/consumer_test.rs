@@ -7,7 +7,7 @@ use crate::Doubler;
 use beni::{Class, Mrb, ReprValue};
 
 #[test]
-fn a_gem_answers_where_no_compiler_is_linked() {
+fn a_gem_runs_where_no_compiler_is_linked() {
     let mrb = Mrb::open().expect("Mrb::open needs the archive beni:build staged here");
     mrb.init_gem::<Doubler>()
         .expect("installing the gem must succeed");

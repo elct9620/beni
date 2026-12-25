@@ -11,38 +11,38 @@ fn object(mrb: &Mrb) -> RObject {
         mrb.eval::<beni::Value>("Object.new")
             .expect("Object.new runs"),
     )
-    .expect("Object.new answers an object")
+    .expect("Object.new returns an object")
 }
 
 fn id(mrb: &Mrb, name: &str) -> Id {
     mrb.intern(name.as_bytes()).expect("a short name interns")
 }
 
-/// The refusal an operation surfaces: the `NameError`'s message and the
+/// The rejection an operation surfaces: the `NameError`'s message and the
 /// name it carries.
-fn refusal(mrb: &Mrb, err: Error) -> (String, Option<Id>) {
+fn rejection(mrb: &Mrb, err: Error) -> (String, Option<Id>) {
     let Error::Exception(exc) = err else {
-        panic!("a refused name must surface as an exception, got {err}");
+        panic!("a rejected name must surface as an exception, got {err}");
     };
     assert_eq!(exc.classname(mrb), "NameError");
     let name = exc
         .funcall(mrb, c"name", ())
-        .expect("NameError#name answers");
+        .expect("NameError#name returns");
     let message = Error::Exception(exc).message(mrb);
     (message, Symbol::from_value(name).map(Id::from))
 }
 
 #[test]
-fn an_instance_variable_name_no_ruby_program_can_write_is_refused_naming_it() {
+fn an_instance_variable_name_no_ruby_program_can_write_is_rejected_naming_it() {
     let mrb = open_mrb();
     let holder = object(&mrb);
 
     let err = holder
         .ivar_set(&mrb, c"__secret__", 1)
-        .expect_err("a name without `@` is refused");
+        .expect_err("a name without `@` is rejected");
 
     assert_eq!(
-        refusal(&mrb, err),
+        rejection(&mrb, err),
         (
             "'__secret__' is not allowed as an instance variable name".to_owned(),
             Some(id(&mrb, "__secret__")),
@@ -112,10 +112,10 @@ fn class_variable_and_constant_names_follow_ruby() {
         .expect_err("a constant starts uppercase");
 
     assert_eq!(
-        refusal(&mrb, cvar).0,
+        rejection(&mrb, cvar).0,
         "'@one' is not allowed as a class variable name"
     );
-    assert_eq!(refusal(&mrb, constant).0, "wrong constant name lower");
+    assert_eq!(rejection(&mrb, constant).0, "wrong constant name lower");
     assert!(mrb.define_class(c"lower", class).is_err());
     assert!(mrb.define_module(c"__hidden__").is_err());
     assert!(!class.const_defined(&mrb, c"lower"));
@@ -207,17 +207,17 @@ fn a_checked_key_keys_its_namespace_and_converts_into_its_id() {
 }
 
 #[test]
-fn a_name_too_long_to_intern_is_refused_as_too_long() {
+fn a_name_too_long_to_intern_is_rejected_as_too_long() {
     let mrb = open_mrb();
     let long = "x".repeat(usize::from(u16::MAX));
 
     let err = mrb
         .class_object()
         .const_set(&mrb, long.as_str(), 1)
-        .expect_err("a too-long name is refused");
+        .expect_err("a too-long name is rejected");
 
     let Error::Exception(exc) = err else {
-        panic!("the refusal must be an exception");
+        panic!("the rejection must be an exception");
     };
     assert_eq!(exc.classname(&mrb), "ArgumentError");
 }

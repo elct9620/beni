@@ -46,7 +46,7 @@ impl RString {
     /// in place, the way Ruby's `String#<<` extends its receiver. The
     /// backing buffer may reallocate, but `self` keeps naming the same
     /// `RString`, so it stays usable after the call. An append
-    /// `mrb_str_cat` refuses raises: `FrozenError` for a frozen string,
+    /// `mrb_str_cat` cannot make raises `FrozenError` for a frozen string and
     /// `ArgumentError` for a length mruby's integer cannot hold. The call
     /// runs under exception protection, so either surfaces as `Err` rather
     /// than long-jumping.
@@ -54,7 +54,7 @@ impl RString {
     pub fn cat(self, mrb: &Mrb, bytes: &[u8]) -> Result<(), Error> {
         // mruby before 4.1 narrows the length to `mrb_int` ahead of its own
         // size check, so a length that does not fit would write past the
-        // buffer; it gets the refusals mruby gives, frozen first.
+        // buffer; it gets the errors mruby raises, frozen first.
         #[cfg(mruby_lt_4_1)]
         if sys::mrb_int::try_from(bytes.len()).is_err() {
             self.check_frozen(mrb)?;
@@ -85,8 +85,8 @@ impl RString {
     /// this string in place, the `RString` counterpart of `cat`, the way
     /// Ruby's `String#<<` extends its receiver with another string. The
     /// backing buffer may reallocate, but `self` keeps naming the same
-    /// `RString`. An append `mrb_str_cat_str` refuses, as to a frozen
-    /// string, raises `FrozenError`; the call runs under exception
+    /// `RString`. An append to a frozen
+    /// string raises `FrozenError`; the call runs under exception
     /// protection, so that surfaces as `Err` rather than long-jumping.
     /// Self-append (`s.buf_append(&mrb, s)`) is handled by
     /// `mrb_str_cat_str`, which snapshots the source before growing.
@@ -109,8 +109,8 @@ impl RString {
     /// String, the dispatching counterpart of `buf_append`, the way Ruby's
     /// `String#concat` accepts a non-string argument. A non-string
     /// `other` runs the same coercion as `ReprValue::to_r_string`, which
-    /// may raise, and an append `mrb_str_concat` then refuses, as to a
-    /// frozen receiver, raises `FrozenError`. The call runs under exception
+    /// may raise, and an append to a frozen receiver then raises
+    /// `FrozenError`. The call runs under exception
     /// protection, so either surfaces as `Err` rather than long-jumping.
     #[inline]
     pub fn concat(self, mrb: &Mrb, other: Value) -> Result<(), Error> {
@@ -139,7 +139,7 @@ impl RString {
     #[inline]
     pub fn resize(self, mrb: &Mrb, len: usize) -> Result<(), Error> {
         // A `usize` past mruby's integer range is never a valid string
-        // length, so it answers the refusal mruby gives an overflowed one
+        // length, so it returns the error mruby raises for an overflowed one
         // (`str_check_length`, `vendor/mruby/src/string.c`).
         let Ok(len) = sys::mrb_int::try_from(len) else {
             return Err(crate::try_convert::argument_error(
@@ -378,7 +378,7 @@ impl RString {
             copy
         }
         // SAFETY: `s` is String-tagged by the newtype contract;
-        // `mrb_str_dup_frozen` answers `s` or a fresh String-tagged copy,
+        // `mrb_str_dup_frozen` returns `s` or a fresh String-tagged copy,
         // so the unchecked wrap is sound.
         #[cfg(mruby_gte_4_1)]
         unsafe {
@@ -399,8 +399,8 @@ impl RString {
     pub fn plus(self, mrb: &Mrb, other: RString) -> Result<RString, Error> {
         // mruby adds the two lengths as `mrb_int` before checking the sum
         // (`mrb_str_plus`, `vendor/mruby/src/string.c`), an overflow C
-        // leaves undefined; a sum past the integer gets the refusal mruby
-        // gives a sum that wraps negative.
+        // leaves undefined; a sum past the integer gets the error mruby
+        // raises for a sum that wraps negative.
         if sys::mrb_int::try_from(self.len() + other.len()).is_err() {
             return Err(crate::try_convert::argument_error(
                 mrb,
@@ -474,7 +474,7 @@ impl RString {
     #[inline]
     pub fn to_integer(self, mrb: &Mrb, base: i32, badcheck: bool) -> Result<crate::Integer, Error> {
         // mruby before 4.1 negates a negative base before checking it, which
-        // overflows the most negative `mrb_int`; 4.1 refuses that base
+        // overflows the most negative `mrb_int`; 4.1 rejects that base
         // first (`mrb_str_len_to_integer`, `vendor/mruby/src/string.c`).
         #[cfg(all(mruby_lt_4_1, not(mrb_int64)))]
         if base == i32::MIN {
@@ -569,9 +569,9 @@ impl PartialOrd for RString {
 crate::try_convert::tagged_conversions!(RString, sys::MRB_TT_STRING => "String");
 
 /// A Rust value that converts into a string handle, for an argument only
-/// a string fills. Mirrors magnus's `IntoRString`, answering a `Result`
+/// a string fills. Mirrors magnus's `IntoRString`, returning a `Result`
 /// where magnus's cannot fail for the reason `TryIntoValue` gives: a new
-/// string past the archive's length limit is refused.
+/// string past the archive's length limit is rejected.
 pub trait IntoRString: Sized {
     /// `self` as a string handle, a new string unless it already is one.
     fn into_r_string(self, mrb: &Mrb) -> Result<RString, Error>;

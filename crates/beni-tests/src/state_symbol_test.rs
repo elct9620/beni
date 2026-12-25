@@ -3,7 +3,7 @@ use beni::prelude::*;
 use beni::{Error, Id, IntoId, Module, Mrb, Symbol, TryConvert, Value};
 use std::ffi::CString;
 
-/// The shortest name mruby refuses to make a symbol: `UINT16_MAX` bytes.
+/// The shortest name mruby does not make a symbol: `UINT16_MAX` bytes.
 const TOO_LONG: usize = u16::MAX as usize;
 
 static TOO_LONG_STATIC: [u8; TOO_LONG + 1] = {
@@ -108,7 +108,7 @@ fn check_id_finds_an_interned_name_and_misses_an_uninterned_one() {
 }
 
 #[test]
-fn check_symbol_answers_the_symbol_of_an_interned_name_and_misses_an_uninterned_one() {
+fn check_symbol_returns_the_symbol_of_an_interned_name_and_misses_an_uninterned_one() {
     let mrb = open_mrb();
 
     // A name no one has interned yet has no symbol, and the check leaves
@@ -116,7 +116,7 @@ fn check_symbol_answers_the_symbol_of_an_interned_name_and_misses_an_uninterned_
     assert!(mrb.check_symbol(b"beni_unseen_symbol").is_none());
     assert!(mrb.check_id(b"beni_unseen_symbol").is_none());
 
-    // Once the name is interned, the check answers the symbol value
+    // Once the name is interned, the check returns the symbol value
     // boxing the id the creating intern produced.
     let seen = mrb.intern(b"beni_seen_symbol").expect("the name interns");
     assert_eq!(
@@ -212,18 +212,18 @@ fn creating_interns_surface_a_name_too_long_to_be_a_symbol_as_argument_error() {
     let bytes = vec![b'a'; TOO_LONG];
 
     let Err(via_cstr) = too_long_cstr().as_c_str().into_id(&mrb) else {
-        panic!("the C-string intern must refuse the name");
+        panic!("the C-string intern must reject the name");
     };
     let Err(via_slice) = mrb.intern(&bytes) else {
-        panic!("the byte-slice intern must refuse the name");
+        panic!("the byte-slice intern must reject the name");
     };
     let Err(via_str) = mrb.str_new(&bytes).unwrap().intern(&mrb) else {
-        panic!("the String-value intern must refuse the name");
+        panic!("the String-value intern must reject the name");
     };
     let Err(via_static) = mrb.intern_static(
         core::ffi::CStr::from_bytes_with_nul(&TOO_LONG_STATIC).expect("one trailing NUL"),
     ) else {
-        panic!("the static-buffer intern must refuse the name");
+        panic!("the static-buffer intern must reject the name");
     };
 
     for err in [via_cstr, via_slice, via_str, via_static] {
@@ -247,7 +247,7 @@ fn creating_interns_intern_the_longest_name_a_symbol_holds() {
 }
 
 /// A method body that interns a name too long to be a symbol and hands
-/// the refusal back with `?`.
+/// the rejection back with `?`.
 fn intern_a_name_too_long(mrb: &Mrb, _self: Value) -> Result<Value, Error> {
     Ok(Symbol::new(mrb, "a".repeat(TOO_LONG))?.as_value())
 }
@@ -273,7 +273,7 @@ fn a_method_body_hands_an_over_long_intern_to_ruby_as_a_rescuable_argument_error
                 2
               end",
         )
-        .expect("the rescue answers without raising");
+        .expect("the rescue returns without raising");
 
     assert_eq!(i32::try_convert(rescued, &mrb).ok(), Some(1));
 }
@@ -299,19 +299,19 @@ fn ids_compare_and_hash_by_the_name_they_carry() {
 }
 
 #[test]
-fn a_raw_id_crosses_back_into_the_id_it_names() {
+fn a_raw_id_converts_back_into_the_id_it_names() {
     let mrb = open_mrb();
 
-    // The seam an id leaves the typed surface through and returns by:
-    // the read is safe, the crossing back is the caller's to establish.
-    let interned = mrb.intern(b"beni_seam").expect("the name interns");
+    // The conversions an id leaves the typed surface through and returns by:
+    // the read is safe, the conversion back is the caller's to establish.
+    let interned = mrb.intern(b"beni_raw_id").expect("the name interns");
     let raw = beni::sys::AsRawId::as_raw(interned);
     // SAFETY: `raw` came from an id `mrb` interned.
-    let crossed = unsafe { <Id as beni::sys::FromRawId>::from_raw(raw) };
+    let converted = unsafe { <Id as beni::sys::FromRawId>::from_raw(raw) };
 
-    assert_eq!(crossed, interned);
+    assert_eq!(converted, interned);
     assert_eq!(
-        beni::Id::name(crossed, &mrb).as_deref().ok(),
-        Some("beni_seam")
+        beni::Id::name(converted, &mrb).as_deref().ok(),
+        Some("beni_raw_id")
     );
 }

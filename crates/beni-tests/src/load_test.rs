@@ -34,7 +34,7 @@ fn eval_surfaces_a_raising_script_as_err() {
     }
     assert!(
         pending_exception(&mrb).is_nil(),
-        "the pending exception must be cleared as the Err crosses out"
+        "the pending exception must be cleared as the Err is returned"
     );
 }
 
@@ -228,7 +228,7 @@ fn read_irep_yields_a_program_that_runs_only_when_called() {
 }
 
 #[test]
-fn read_irep_and_load_irep_answer_the_same_value_for_a_top_level_return() {
+fn read_irep_and_load_irep_return_the_same_value_for_a_top_level_return() {
     let mrb = open_mrb();
     let bytes = dumped(&mrb, b"return 5\n6");
 
@@ -245,7 +245,7 @@ fn read_irep_and_load_irep_answer_the_same_value_for_a_top_level_return() {
 }
 
 #[test]
-fn read_irep_refuses_an_unreadable_blob_as_a_script_error() {
+fn read_irep_rejects_an_unreadable_blob_as_a_script_error() {
     let mrb = open_mrb();
 
     // SAFETY: the blob fails structural validation, which the read
@@ -282,7 +282,7 @@ fn read_irep_leaves_a_script_error_the_program_raises_to_its_call() {
     assert!(err.message(&mrb).contains("from the program"));
 }
 
-// A registered method answers the exception the load inside it came
+// A registered method returns the exception the load inside it came
 // back with, or nil when it came back with none — so a raise that
 // escaped the load reaches the method's caller instead.
 fn caught(outcome: Result<Value, Error>) -> Value {

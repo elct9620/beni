@@ -135,7 +135,7 @@ pub(crate) fn method_aspec(arity: i8) -> sys::mrb_aspec {
 
 /// Run a registration call inside `Mrb::protect` with the aspec
 /// derived from `method.arity` and the typed trampoline transmuted to
-/// the raw `sys::mrb_func_t` — the single seam where that transmute
+/// the raw `sys::mrb_func_t` — the single place where that transmute
 /// happens for every `Module` / `Object` registration.
 pub(crate) fn protect_register<F>(mrb: &Mrb, method: MethodDef, register: F) -> Result<(), Error>
 where
@@ -203,8 +203,8 @@ pub(crate) fn instance_tt(class: *mut sys::RClass) -> sys::mrb_vtype {
 /// Whether mruby allocates an object of type `tt` against `class` without
 /// raising: the class's instances are of that type, or the class is
 /// `Object`, which also allocates data objects and inline structs
-/// (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`). Answered from flag reads alone, so a
-/// wrap refuses a class before allocating instead of catching the raise.
+/// (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`). Decided from flag reads alone, so a
+/// wrap rejects a class before allocating instead of catching the raise.
 pub(crate) fn can_allocate_as(mrb: &Mrb, class: RClass, tt: sys::mrb_vtype) -> bool {
     instance_tt(class.as_internal()) == tt
         || class.as_internal() == mrb.class_object().as_internal()
@@ -234,7 +234,7 @@ impl RClass {
 
     /// Whether this handle names a singleton class rather than an
     /// ordinary one — the distinction `RClass::from_value` accepts both
-    /// sides of. Answers without the `mruby-class-ext` gem that carries
+    /// sides of. Works without the `mruby-class-ext` gem that carries
     /// Ruby's `singleton_class?`.
     #[inline]
     pub fn is_singleton(self) -> bool {
@@ -317,7 +317,7 @@ impl ExceptionClass {
         let built = mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self` is an
             // exception class of the same VM, so the allocation cannot
-            // refuse its instance type; `msg`'s bytes are copied into the
+            // raise for its instance type; `msg`'s bytes are copied into the
             // new exception object before the call returns. Building the
             // message raises past the length limit, caught by `protect`.
             Value::from_raw_unchecked(unsafe {
@@ -350,8 +350,8 @@ impl ExceptionClass {
 }
 
 /// Allocate an instance of `class` as mruby does for `new` and
-/// `allocate` (`mrb_instance_alloc`, `vendor/mruby/src/class.c`). Its
-/// refusals are checked here in its order and answered as an `Err`, so
+/// `allocate` (`mrb_instance_alloc`, `vendor/mruby/src/class.c`). The
+/// classes it raises for are checked here in its order and returned as an `Err`, so
 /// `mrb_obj_alloc` meets only a class it allocates for and raises nothing
 /// but the out-of-memory error every allocation can.
 fn alloc_instance(mrb: &Mrb, class: RClass) -> Result<Value, Error> {
@@ -388,7 +388,7 @@ fn alloc_instance(mrb: &Mrb, class: RClass) -> Result<Value, Error> {
 
 /// Operations on a class handle that a module handle has no use for —
 /// beni's mirror of `magnus::Class`, implemented by `RClass` and
-/// `ExceptionClass`. An mruby raise or refusal surfaces as
+/// `ExceptionClass`. An mruby raise surfaces as
 /// `Err(Error::Exception)` and never unwinds across FFI.
 pub trait Class: crate::Module {
     /// The handle an instance of the class comes back as: a `Value` for
@@ -404,25 +404,25 @@ pub trait Class: crate::Module {
     /// `mrb_obj_new(mrb, self, argc, argv)` — construct an instance as
     /// Ruby's built-in `Class#new` does: allocate as `obj_alloc` does,
     /// then run `initialize` with `args` and no block. The class's own
-    /// `new` is never called. Surfaces an `Err` when allocation is
-    /// refused or `initialize` raises.
+    /// `new` is never called. Surfaces an `Err` when allocation or
+    /// `initialize` raises.
     fn new_instance<A: crate::ArgList>(self, mrb: &Mrb, args: A) -> Result<Self::Instance, Error>;
 
     /// Allocate an instance of this class without running `initialize`,
     /// the instance mruby's built-in `allocate` makes. Dispatches no Ruby,
     /// so neither a Ruby-defined `allocate` nor `new` is called. A
     /// singleton class, a class whose default allocator is undefined, or
-    /// one whose instances are of an immediate or C-pointer type refuses
-    /// with mruby's `TypeError`.
+    /// one whose instances are of an immediate or C-pointer type returns
+    /// mruby's `TypeError`.
     fn obj_alloc(self, mrb: &Mrb) -> Result<Self::Instance, Error>;
 
-    /// The class Ruby's `Class#superclass` answers for this one: its
+    /// The class Ruby's `Class#superclass` returns for this one: its
     /// parent, past the include classes that modules included or
     /// prepended along the chain add, or `None` for `BasicObject`.
-    /// Answers an `Option` where magnus answers a `Result`: mruby's read
-    /// never raises and answers `nil` only at the chain's end
+    /// Returns an `Option` where magnus returns a `Result`: mruby's read
+    /// never raises and returns `nil` only at the chain's end
     /// (`mrb_class_superclass`, `vendor/mruby/src/class.c`). The class
-    /// stays reachable as every value that crosses out does.
+    /// stays reachable as every value handed to Rust does.
     fn superclass(self, mrb: &Mrb) -> Option<RClass> {
         // SAFETY: `self` is a live class handle; the shim only follows
         // its `super` chain, which the class keeps reachable.
@@ -444,7 +444,7 @@ pub trait Class: crate::Module {
         // SAFETY: `mrb` is alive by the borrow; `self` originates
         // from the same VM by the interpreter pairing.
         let ptr = unsafe { sys::mrb_class_name(mrb.as_ptr(), self.raw()) };
-        // SAFETY: mruby answers NULL or a C string valid for this call.
+        // SAFETY: mruby returns NULL or a C string valid for this call.
         unsafe { crate::sys::owned_str(ptr) }.unwrap_or_default()
     }
 

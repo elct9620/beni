@@ -3,7 +3,7 @@
 // `mrb_debug_hook` cfg gates the hook tests, `mrb_bigint` the
 // arbitrary-width cases, `mrb_int64` the cases a 32-bit `mrb_int`
 // alone can reach, and the `mruby_*` release cfgs the cases a release
-// answers in its own way. The float width gates no test; it is read so
+// returns in its own way. The float width gates no test; it is read so
 // the suite stops where the crate stops without it.
 
 include!("../beni/build/bigint.rs");

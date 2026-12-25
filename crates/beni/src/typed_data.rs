@@ -3,7 +3,7 @@
 //!
 //! A Rust type implements `TypedData` to name its `DataType` and the
 //! class its values wrap as; `Mrb::wrap` / `Mrb::obj_wrap` box a value
-//! into a data object (`CDATA`) of that class, answered as an untyped
+//! into a data object (`CDATA`) of that class, returned as an untyped
 //! `RTypedData` or a typed `Obj<T>` handle, and `&T` / `Obj<T>` convert
 //! back through `TryConvert`. The mruby GC owns a wrapped payload and
 //! drops it through the data type's release hook; nothing on the typed
@@ -70,7 +70,7 @@ pub unsafe trait TypedData: Send + Sized + 'static {
     /// class, its default allocator undefined. This is how an
     /// implementation keeps the trait's contract, and the embedder calls
     /// it once per interpreter while its gems install, before any Ruby
-    /// program runs. The provided one prepares the class `class` answers,
+    /// program runs. The provided one prepares the class `class` returns,
     /// which is what an implementation written by hand needs; the `wrap`
     /// and `TypedData` macros prepare each class they name and keep it as
     /// the class later namings read.
@@ -101,7 +101,7 @@ impl RTypedData {
         Self(v)
     }
 
-    /// Borrow the payload as a `T`, or answer the `TypeError` mruby's
+    /// Borrow the payload as a `T`, or return the `TypeError` mruby's
     /// data-type check raises when the data object holds no payload or one
     /// of another data type.
     #[inline]
@@ -124,7 +124,7 @@ impl RTypedData {
     /// mruby's `dup` and `clone` make of a data object, as do `new` and
     /// `allocate` while its class keeps its default allocator — so its
     /// `initialize` or `initialize_copy` completes it. A data object already
-    /// holding a payload refuses, handing `data` back. mruby gives a class
+    /// holding a payload keeps it, and `data` is handed back. mruby gives a class
     /// whose instances are data objects no allocator to fill the payload
     /// as it allocates, the step magnus's `define_alloc_func` takes on
     /// CRuby.
@@ -266,14 +266,14 @@ impl Mrb {
         RTypedData(value)
     }
 
-    /// As `wrap`, answered as the typed `Obj<T>`. Mirrors magnus's
+    /// As `wrap`, returned as the typed `Obj<T>`. Mirrors magnus's
     /// `Ruby::obj_wrap`.
     #[inline]
     pub fn obj_wrap<T: TypedData>(&self, data: T) -> Obj<T> {
         Obj::from_inner(self.wrap(data))
     }
 
-    /// As `wrap_as`, answered as the typed `Obj<T>`. Mirrors magnus's
+    /// As `wrap_as`, returned as the typed `Obj<T>`. Mirrors magnus's
     /// `Ruby::obj_wrap_as`.
     #[inline]
     pub fn obj_wrap_as<T: TypedData>(&self, data: T, class: RClass) -> Obj<T> {
@@ -318,16 +318,16 @@ impl<T: Clone + TypedData> Dup for T {
             return Err(crate::scan_args::argnum_error(mrb, args.len(), 0, Some(0)));
         }
         let copy = rb_self.as_value().obj_clone(mrb)?;
-        // A refusal means the copy's `initialize_copy` installed a payload
+        // An `Err` means the copy's `initialize_copy` installed a payload
         // itself, which the copy keeps; the conversion then confirms it is
-        // a `T` before the copy answers as one.
+        // a `T` before the copy is returned as one.
         let _ = RTypedData(copy).init(mrb, (*rb_self).clone());
         Obj::try_convert(copy, mrb)
     }
 }
 
 /// A Ruby `hash` method from Rust's `Hash`. Mirrors magnus's
-/// `typed_data::Hash`, answering `i32` where magnus answers `i64`: mruby
+/// `typed_data::Hash`, returning `i32` where magnus returns `i64`: mruby
 /// folds the code to 32 bits (`mrb_obj_hash_code`,
 /// `vendor/mruby/src/hash.c`), and an `i64` converts only in a 64-bit
 /// integer build. Register it beside `IsEql`:
@@ -373,7 +373,7 @@ impl<T: Eq + TypedData> IsEql for T {
 
 /// A Ruby `<=>` method from Rust's `PartialOrd`: `nil` for an argument
 /// that is not a `T` or does not order against the receiver. Mirrors
-/// magnus's `typed_data::Cmp`, answering `i32` where magnus answers
+/// magnus's `typed_data::Cmp`, returning `i32` where magnus returns
 /// `i64`, which converts only in a 64-bit integer build.
 ///
 /// ```
@@ -433,7 +433,7 @@ impl<T: core::fmt::Debug> Inspect for T {
 fn payload<T: TypedData>(val: Value, mrb: &Mrb) -> Result<*const T, Error> {
     let ty = T::data_type().as_raw();
     // SAFETY: `mrb` is alive and `val` is from the same VM;
-    // `mrb_data_check_get_ptr` answers NULL unless `val` carries `ty`.
+    // `mrb_data_check_get_ptr` returns NULL unless `val` carries `ty`.
     let ptr = unsafe { sys::mrb_data_check_get_ptr(mrb.as_ptr(), val.as_raw(), ty) };
     if !ptr.is_null() {
         return Ok(ptr as *const T);

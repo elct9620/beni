@@ -350,7 +350,7 @@ fn the_argument_slice_holds_every_positional_mruby_packs_into_one_array() {
     );
 }
 
-// Clears the keyword hash the slice ends with, then answers the size of
+// Clears the keyword hash the slice ends with, then returns the size of
 // the keyword hash a scan read finds.
 fn clear_then_scan(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<Value, Error> {
     let handed = beni::RHash::from_value(*args.last().expect("the call passed keywords"))
@@ -427,7 +427,7 @@ fn an_any_arity_call_without_keywords_allocates_no_hash() {
     assert_eq!(hashes_on_the_heap(&mrb), before);
 }
 
-// One function registered under several names, answering the name it
+// One function registered under several names, returning the name it
 // was reached by, or nil when the read finds none.
 fn called_as(mrb: &Mrb, _self: Value) -> Value {
     mrb.mid()
@@ -460,7 +460,7 @@ fn a_method_reads_the_name_its_call_reached_it_by() {
 }
 
 #[test]
-fn the_name_read_answers_none_outside_any_method_call() {
+fn the_name_read_returns_none_outside_any_method_call() {
     let mrb = open_mrb();
 
     assert!(

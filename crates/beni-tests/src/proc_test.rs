@@ -75,7 +75,7 @@ fn a_dumped_program_loads_back_as_bytecode() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"proc_test.rb");
-    // The program answers a heap object, not an immediate: an
+    // The program returns a heap object, not an immediate: an
     // immediate result would read back the same whether or not the
     // load left its value arena-protected.
     let program = cxt
@@ -154,7 +154,7 @@ fn a_proc_backed_by_a_c_function_has_no_bytecode() {
         let raw = beni::sys::mrb_proc_new_cfunc(mrb.as_ptr(), stub);
         <Value as beni::sys::FromRawValue>::from_raw(beni::sys::mrb_obj_value(raw.cast()))
     };
-    let cfunc = Proc::from_value(value).expect("the constructor answers a Proc-tagged value");
+    let cfunc = Proc::from_value(value).expect("the constructor returns a Proc-tagged value");
 
     let err = match cfunc.dump(&mrb, DumpOptions::default()) {
         Err(err) => err,
@@ -167,7 +167,7 @@ fn a_proc_backed_by_a_c_function_has_no_bytecode() {
     );
 }
 
-/// Bind `block` to the global `P` and run `src`, answering what it
+/// Bind `block` to the global `P` and run `src`, returning what it
 /// evaluates to rendered by `inspect`.
 fn run_with(mrb: &Mrb, block: Proc, src: &str) -> String {
     mrb.define_global_const("P", block)
@@ -264,25 +264,25 @@ fn a_rust_defined_proc_called_without_keywords_allocates_no_hash() {
 }
 
 #[test]
-fn a_rust_defined_proc_returning_unit_answers_nil() {
+fn a_rust_defined_proc_returning_unit_returns_nil() {
     let mrb = open_mrb();
     let block = mrb.proc_new(|_mrb: &Mrb, _args: &[Value], _block: Option<Proc>| ());
 
     assert_eq!(run_with(&mrb, block, "P.call"), "nil");
 }
 
-fn refuse(mrb: &Mrb, _args: &[Value], _block: Option<Proc>) -> Result<Value, Error> {
+fn reject(mrb: &Mrb, _args: &[Value], _block: Option<Proc>) -> Result<Value, Error> {
     Err(Error::new(
         mrb,
         mrb.exc_get("ArgumentError").unwrap(),
-        "refused by the body",
+        "rejected by the body",
     ))
 }
 
 #[test]
 fn an_err_from_the_body_raises_to_the_procs_caller() {
     let mrb = open_mrb();
-    let block = mrb.proc_new(refuse);
+    let block = mrb.proc_new(reject);
 
     let rescued = run_with(
         &mrb,
@@ -291,10 +291,10 @@ fn an_err_from_the_body_raises_to_the_procs_caller() {
     );
     let err = block
         .call::<_, beni::Value>(&mrb, ())
-        .expect_err("Proc::call answers the raise as Err");
+        .expect_err("Proc::call returns the raise as Err");
 
-    assert_eq!(rescued, "\"refused by the body\"");
-    assert!(err.message(&mrb).contains("refused by the body"));
+    assert_eq!(rescued, "\"rejected by the body\"");
+    assert!(err.message(&mrb).contains("rejected by the body"));
 }
 
 #[test]

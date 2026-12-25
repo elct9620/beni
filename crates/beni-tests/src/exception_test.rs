@@ -9,7 +9,7 @@ fn name(mrb: &Mrb, class: ExceptionClass) -> String {
 }
 
 #[test]
-fn each_core_accessor_answers_the_class_of_its_name() {
+fn each_core_accessor_returns_the_class_of_its_name() {
     let mrb = open_mrb();
     let lookups: [(Lookup, &str); 20] = [
         (Mrb::exception_arg_error, "ArgumentError"),
@@ -55,7 +55,7 @@ fn a_looked_up_accessor_follows_its_constant() {
         .expect("removing the constant succeeds");
     assert!(
         mrb.exception_key_error().is_err(),
-        "a removed constant answers the lookup's Err"
+        "a removed constant returns the lookup's Err"
     );
 
     mrb.eval::<beni::Value>("KeyError = Class.new(StandardError)")
@@ -95,7 +95,7 @@ fn panics(_mrb: &Mrb, _self: beni::Value) -> beni::Value {
     panic!("raised as a RuntimeError");
 }
 
-/// An interpreter whose `Object` answers `takes_array`, converting its
+/// An interpreter whose `Object` responds to `takes_array`, converting its
 /// argument to an Array, and `panics`.
 fn interpreter_raising_its_own() -> Mrb {
     let mrb = open_mrb();
@@ -113,10 +113,10 @@ fn interpreter_raising_its_own() -> Mrb {
 fn rescued(mrb: &Mrb, source: &str) -> String {
     let rescuing =
         format!("begin; {source}; rescue Exception => e; \"#{{e.class}}: #{{e.message}}\"; end");
-    let answered = mrb
+    let returned = mrb
         .eval::<beni::Value>(&rescuing)
         .unwrap_or_else(|err| panic!("{source} escaped its rescue: {}", err.message(mrb)));
-    String::try_convert(answered, mrb).expect("the rescue answers a string")
+    String::try_convert(returned, mrb).expect("the rescue returns a string")
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn an_exception_exit_did_not_raise_holds_no_exit_status() {
 }
 
 #[test]
-fn an_exit_escaping_a_load_answers_its_status() {
+fn an_exit_escaping_a_load_returns_its_status() {
     let mrb = open_mrb();
     if !exits(&mrb) {
         return;
@@ -263,7 +263,7 @@ fn a_raised_system_exit_carries_no_exit_status() {
 
 #[cfg(mruby_gte_4_1)]
 #[test]
-fn a_rebound_status_that_is_no_integer_answers_err() {
+fn a_rebound_status_that_is_no_integer_returns_err() {
     let mrb = open_mrb();
     if !exits(&mrb) {
         return;
@@ -281,7 +281,7 @@ fn a_rebound_status_that_is_no_integer_answers_err() {
 
 #[cfg(all(mruby_gte_4_1, mrb_bigint))]
 #[test]
-fn a_rebound_status_past_the_integer_width_answers_err() {
+fn a_rebound_status_past_the_integer_width_returns_err() {
     let mrb = open_mrb();
     if !exits(&mrb) {
         return;

@@ -45,7 +45,7 @@ fn backtrace_reads_the_frames_a_raise_under_a_context_carries() {
 }
 
 #[test]
-fn backtrace_answers_empty_for_an_error_carrying_no_exception() {
+fn backtrace_returns_empty_for_an_error_carrying_no_exception() {
     use beni::Ccontext;
 
     let mrb = open_mrb();
@@ -64,7 +64,7 @@ fn backtrace_answers_empty_for_an_error_carrying_no_exception() {
 }
 
 #[test]
-fn backtrace_answers_empty_for_an_exception_holding_none() {
+fn backtrace_returns_empty_for_an_exception_holding_none() {
     let mrb = open_mrb();
 
     // Built in Rust rather than raised, so nothing ever packed frames
@@ -180,7 +180,7 @@ fn is_kind_of_walks_the_ancestry_of_the_carried_exception() {
 }
 
 #[test]
-fn is_kind_of_answers_for_a_module_the_exception_class_includes() {
+fn is_kind_of_holds_for_a_module_the_exception_class_includes() {
     let mrb = open_mrb();
 
     let err = mrb
@@ -200,7 +200,7 @@ fn is_kind_of_answers_for_a_module_the_exception_class_includes() {
 }
 
 #[test]
-fn is_kind_of_answers_false_for_an_error_carrying_no_exception() {
+fn is_kind_of_returns_false_for_an_error_carrying_no_exception() {
     let mrb = open_mrb();
     let exception = mrb.exc_get(c"Exception").expect("a core exception class");
     let syntax_error = mrb.exc_get(c"SyntaxError").expect("a core exception class");
@@ -215,7 +215,7 @@ fn is_kind_of_answers_false_for_an_error_carrying_no_exception() {
     assert!(!Error::Panic("boom".to_owned()).is_kind_of(&mrb, exception));
 }
 
-/// Yield the captured block, which breaks out, and answer whether the
+/// Yield the captured block, which breaks out, and return whether the
 /// escaped break error counts as an `Exception`.
 fn break_is_an_exception(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
     let block = scan_args::<(Symbol,), (), RArray, (), (), Proc>(mrb)?.block;
@@ -234,7 +234,7 @@ fn break_is_an_exception(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Val
 }
 
 #[test]
-fn is_kind_of_answers_false_for_a_break_object() {
+fn is_kind_of_returns_false_for_a_break_object() {
     let mrb = open_mrb();
     let class = mrb
         .define_class(c"BeniBreakKindProbe", mrb.class_object())
@@ -252,9 +252,9 @@ fn is_kind_of_answers_false_for_a_break_object() {
     cxt.filename(c"break_kind_test.rb");
     let got = cxt
         .load_nstring(b"$beni_break_kind_recv.run(:tag) { break 1 }")
-        .expect("the probe answers without raising");
+        .expect("the probe returns without raising");
 
-    assert!(!bool::try_convert(got, &mrb).expect("the probe answers a boolean"));
+    assert!(!bool::try_convert(got, &mrb).expect("the probe returns a boolean"));
 }
 
 /// The environment variable naming which report the child run makes.
@@ -329,7 +329,7 @@ fn bug_writes_a_message_holding_a_nul_as_panic() {
 
 #[cfg(windows)]
 #[test]
-fn warn_answers_argument_error_for_a_message_longer_than_an_mruby_string() {
+fn warn_returns_argument_error_for_a_message_longer_than_an_mruby_string() {
     let mrb = open_mrb();
     let message = "x".repeat(2 * 1024 * 1024);
 

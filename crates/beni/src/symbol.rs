@@ -23,13 +23,13 @@ pub use namespace::{ConstId, CvarId, GvarId, IvarId};
 /// they name the same bytes.
 ///
 /// Construct by interning a name (`Mrb::intern` and its siblings), from
-/// a `Symbol`, or across the raw seam through `sys::FromRawId`.
+/// a `Symbol`, or as a raw id through `sys::FromRawId`.
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Id(sys::mrb_sym);
 
 impl Id {
-    /// Wrap an id this VM just produced. The public crossing is
+    /// Wrap an id this VM just produced. The public conversion is
     /// `sys::FromRawId::from_raw`, which is `unsafe` for the
     /// establishing.
     #[inline]
@@ -96,8 +96,8 @@ impl Id {
         Ok(dump.to_string_lossy().into_owned())
     }
 
-    /// The C string a name read answered, or the `RangeError` for the NULL
-    /// it answers when the interpreter holds no name for the id.
+    /// The C string a name read returned, or the `RangeError` for the NULL
+    /// it returns when the interpreter holds no name for the id.
     ///
     /// # Safety
     ///
@@ -257,7 +257,7 @@ pub trait IntoId {
     /// intern surfaced.
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error>;
 
-    /// Resolve this key in `space`, refusing a name it does not allow.
+    /// Resolve this key in `space`, rejecting a name it does not allow.
     /// `Sealed` keeps it from being overridden outside this crate.
     #[doc(hidden)]
     #[inline]

@@ -7,14 +7,14 @@ fn fiber(mrb: &Mrb, source: &str) -> Fiber {
     let value = mrb
         .eval::<beni::Value>(source)
         .expect("the fiber source runs");
-    Fiber::from_value(value).expect("the source answers a Fiber")
+    Fiber::from_value(value).expect("the source returns a Fiber")
 }
 
 fn inspect(mrb: &Mrb, value: Value) -> String {
     let rendered = value.funcall(mrb, "inspect", ()).expect("inspect renders");
     String::from_utf8(
         RString::from_value(rendered)
-            .expect("inspect answers a String")
+            .expect("inspect returns a String")
             .owned_bytes(mrb),
     )
     .expect("inspect renders UTF-8")
@@ -65,7 +65,7 @@ fn a_fiber_from_a_ruby_block_resumes_until_its_block_finishes() {
 }
 
 #[test]
-fn a_slice_crossing_a_switch_arrives_as_one_value() {
+fn a_slice_passed_across_a_switch_arrives_as_one_value() {
     let mrb = open_mrb();
     let fiber = fiber(&mrb, "Fiber.new { |*a| r = [a]; r << Fiber.yield; r << Fiber.yield(1); r << Fiber.yield(1, 2); r }");
     let one = 1.into_value(&mrb);
@@ -113,7 +113,7 @@ fn fiber_after_raise(mrb: &Mrb) -> i32 {
 }
 
 #[test]
-fn a_fiber_resuming_itself_is_refused() {
+fn a_fiber_resuming_itself_is_rejected() {
     fn resume_self(mrb: &Mrb, _self: Value, fiber: Fiber) -> Result<Value, Error> {
         fiber.resume(mrb, ())
     }
@@ -136,7 +136,7 @@ fn a_fiber_resuming_itself_is_refused() {
 }
 
 #[test]
-fn an_uninitialized_fiber_answers_fiber_error() {
+fn an_uninitialized_fiber_returns_fiber_error() {
     let mrb = open_mrb();
     let fiber = fiber(&mrb, "Fiber.allocate");
 
@@ -204,7 +204,7 @@ fn the_current_fiber_inside_a_resumed_fiber_is_that_fiber() {
         .eval::<beni::Value>("f = Fiber.new { Object.rust_current }; f.resume.equal?(f)")
         .unwrap();
 
-    assert!(found.to_bool(), "the read answers the resumed fiber");
+    assert!(found.to_bool(), "the read returns the resumed fiber");
 }
 
 #[test]
@@ -214,7 +214,7 @@ fn a_redefined_current_fiber_read_surfaces_its_failure() {
         .unwrap();
 
     let Err(err) = mrb.fiber_current() else {
-        panic!("the read answered a Fiber");
+        panic!("the read returned a Fiber");
     };
 
     let type_error = mrb.exc_get("TypeError").unwrap();
@@ -228,7 +228,7 @@ fn a_redefined_current_fiber_read_surfaces_its_failure() {
         .unwrap();
 
     let Err(err) = mrb.fiber_current() else {
-        panic!("the read answered a Fiber");
+        panic!("the read returned a Fiber");
     };
 
     assert!(err.message(&mrb).contains("no fiber"));
@@ -241,7 +241,7 @@ fn a_current_fiber_read_without_a_fiber_class_surfaces_name_error() {
         .unwrap();
 
     let Err(err) = mrb.fiber_current() else {
-        panic!("the read answered a Fiber");
+        panic!("the read returned a Fiber");
     };
 
     let name_error = mrb.exc_get("NameError").unwrap();
@@ -256,11 +256,11 @@ fn pause(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<FiberYield, Error> {
     mrb.fiber_yield(args)
 }
 
-fn refuse(mrb: &Mrb, _self: Value) -> Result<FiberYield, Error> {
+fn reject(mrb: &Mrb, _self: Value) -> Result<FiberYield, Error> {
     Err(Error::new(
         mrb,
         mrb.exc_get("RuntimeError").unwrap(),
-        "refused before yielding",
+        "rejected before yielding",
     ))
 }
 
@@ -274,7 +274,7 @@ fn with_pause(mrb: &Mrb) {
         .define_singleton_method(mrb, "pause", beni::method!(pause, -1))
         .unwrap();
     object
-        .define_singleton_method(mrb, "refuse", beni::method!(refuse, 0))
+        .define_singleton_method(mrb, "reject", beni::method!(reject, 0))
         .unwrap();
     object
         .define_singleton_method(
@@ -390,10 +390,10 @@ fn an_err_before_the_fiber_yield_raises_without_suspending() {
     with_pause(&mrb);
     let fiber = fiber(
         &mrb,
-        "Fiber.new { begin; Object.refuse; rescue => e; e.message; end }",
+        "Fiber.new { begin; Object.reject; rescue => e; e.message; end }",
     );
 
     let message = fiber.resume::<_, Value>(&mrb, ()).unwrap();
 
-    assert_eq!(inspect(&mrb, message), "\"refused before yielding\"");
+    assert_eq!(inspect(&mrb, message), "\"rejected before yielding\"");
 }

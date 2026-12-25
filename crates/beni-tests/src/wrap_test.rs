@@ -120,7 +120,7 @@ fn a_class_with_a_built_in_layout_surfaces_an_error() {
         .contains("can't make a class a data class"));
     assert!(
         mrb.eval::<beni::Value>("String.new").is_ok(),
-        "a refused class keeps its allocator"
+        "a rejected class keeps its allocator"
     );
 }
 

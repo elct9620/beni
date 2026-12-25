@@ -29,7 +29,7 @@ fn an_installed_value_reads_back_in_place() {
 }
 
 #[test]
-fn an_empty_slot_answers_nothing() {
+fn an_empty_slot_returns_nothing() {
     let mut mrb = open_mrb();
 
     assert_eq!(mrb.user_data::<Realm>(), None);
@@ -37,7 +37,7 @@ fn an_empty_slot_answers_nothing() {
 }
 
 #[test]
-fn a_read_naming_another_type_answers_nothing() {
+fn a_read_naming_another_type_returns_nothing() {
     let mut mrb = open_mrb();
     mrb.set_user_data(Realm { name: "game" })
         .expect("an empty slot accepts the value");
@@ -46,7 +46,7 @@ fn a_read_naming_another_type_answers_nothing() {
     assert_eq!(
         mrb.take_user_data::<u32>(),
         None,
-        "a take naming another type answers nothing"
+        "a take naming another type returns nothing"
     );
     assert_eq!(
         mrb.user_data::<Realm>(),
@@ -61,9 +61,9 @@ fn installing_over_a_held_value_hands_the_offered_one_back() {
     mrb.set_user_data(Realm { name: "first" })
         .expect("an empty slot accepts the value");
 
-    let refused = mrb.set_user_data(Realm { name: "second" });
+    let rejected = mrb.set_user_data(Realm { name: "second" });
 
-    assert_eq!(refused, Err(Realm { name: "second" }));
+    assert_eq!(rejected, Err(Realm { name: "second" }));
     assert_eq!(mrb.user_data::<Realm>(), Some(&Realm { name: "first" }));
 }
 
@@ -93,7 +93,7 @@ fn closing_the_interpreter_drops_the_held_value() {
     assert_eq!(drops.load(Ordering::SeqCst), 1);
 }
 
-// Answers the name of the realm installed on the interpreter it was
+// Returns the name of the realm installed on the interpreter it was
 // called on, reached through the borrow the method frame hands it.
 fn realm_name(mrb: &Mrb, _self: Value) -> Value {
     match mrb.user_data::<Realm>() {

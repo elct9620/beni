@@ -50,7 +50,7 @@ WASI_CROSS_TARGET = <<~CONFIG_SNIPPET
 CONFIG_SNIPPET
 
 # What `beni:build` must leave behind for one target. The gem's own
-# builder answers it: the archive's file name follows the toolchain
+# builder names it: the archive's file name follows the toolchain
 # that built it, and the sidecar beside it is what names that file.
 def staged_artifacts(target)
   [BUILDER.flags_mak_path(target), BUILDER.archive_path(target)].compact

@@ -547,7 +547,7 @@ fn join_from_ruby(source: &[u8]) -> (beni::Mrb, Result<Vec<u8>, String>) {
 }
 
 #[test]
-fn join_answers_as_rubys_own_array_join() {
+fn join_behaves_as_rubys_own_array_join() {
     use beni::Ccontext;
 
     let source: &[u8] = br#"
@@ -562,7 +562,7 @@ fn join_answers_as_rubys_own_array_join() {
         cxt.load_nstring(b"$beni_joined.join(',')")
             .expect("Ruby's join runs"),
     )
-    .expect("join answers a String");
+    .expect("join returns a String");
     assert_eq!(
         joined.expect("the join succeeds"),
         expected.owned_bytes(&mrb)
@@ -570,10 +570,10 @@ fn join_answers_as_rubys_own_array_join() {
 }
 
 #[test]
-fn join_refuses_a_recursive_array() {
+fn join_rejects_a_recursive_array() {
     let (_mrb, joined) = join_from_ruby(b"a = [1]; a << [2, a]; a");
     assert_eq!(
-        joined.expect_err("a recursive array is refused"),
+        joined.expect_err("a recursive array is rejected"),
         "recursive array join"
     );
 }
@@ -908,7 +908,7 @@ fn join_takes_any_string_separator() {
 }
 
 #[test]
-fn replace_with_itself_on_a_frozen_receiver_answers_as_the_release_does() {
+fn replace_with_itself_on_a_frozen_receiver_behaves_as_the_release_does() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
     ary.freeze(&mrb);
@@ -920,7 +920,7 @@ fn replace_with_itself_on_a_frozen_receiver_answers_as_the_release_does() {
     if cfg!(mruby_lt_4_1) {
         replaced.expect("mruby 4.0 lets a self-replace through");
     } else {
-        let err = replaced.expect_err("mruby 4.1 refuses a frozen receiver");
+        let err = replaced.expect_err("mruby 4.1 rejects a frozen receiver");
         let frozen_error = mrb.exc_get(c"FrozenError").expect("a core exception class");
         assert!(
             err.is_kind_of(&mrb, frozen_error),

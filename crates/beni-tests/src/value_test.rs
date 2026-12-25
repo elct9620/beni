@@ -351,7 +351,7 @@ fn object_id_is_stable_per_object_and_follows_a_floats_value() {
     let n = 7i32.into_value(&mrb);
     assert_eq!(n.object_id(), 7i32.into_value(&mrb).object_id());
 
-    // The id is the one Ruby's `object_id` answers.
+    // The id is the one Ruby's `object_id` returns.
     let ruby: i64 = a.funcall(&mrb, c"object_id", ()).unwrap();
     assert_eq!(a.object_id(), ruby);
 
@@ -434,7 +434,7 @@ fn cmp_ranks_a_number_against_nan_as_the_release_does() {
     let mrb = open_mrb();
 
     // mruby 4.0's `cmpnum` falls through to equal for a NaN pair; 4.1's
-    // `cmpnum_total` answers it incomparable.
+    // `cmpnum_total` reports it incomparable.
     let expected = if cfg!(mruby_lt_4_1) {
         Some(core::cmp::Ordering::Equal)
     } else {
@@ -449,7 +449,7 @@ fn cmp_ranks_a_number_against_nan_as_the_release_does() {
 }
 
 #[test]
-fn equality_answers_a_value_against_itself_without_dispatch() {
+fn equality_holds_for_a_value_and_itself_without_dispatch() {
     let mrb = open_mrb();
 
     // Identity decides before any method runs, so a NaN is equal to itself
@@ -471,7 +471,7 @@ fn equality_answers_a_value_against_itself_without_dispatch() {
 }
 
 #[test]
-fn is_equal_answers_as_the_running_release_answers_equal() {
+fn is_equal_returns_what_the_running_release_returns_for_equal() {
     let mrb = open_mrb();
     let same: Proc = mrb
         .eval("->(a, b) { a.equal?(b) }")
@@ -498,7 +498,7 @@ fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
     cxt.filename(c"cmp_test.rb");
 
     // A `<=>` is only obliged to return negative / zero / positive, so
-    // a custom one can answer with any magnitude. `Wide#<=>` reports
+    // a custom one can return any magnitude. `Wide#<=>` reports
     // "greater" as 2 and "less" as -3 to prove ranking keys on sign.
     let greater = cxt
         .load_nstring::<beni::Value>(b"class Wide; def <=>(o); 2; end; end; Wide.new")
@@ -646,8 +646,8 @@ fn to_r_string_renders_the_default_form_for_a_non_string_to_s() {
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"to_r_string_test.rb");
 
-    // A `to_s` answering a non-string falls back to the default render
-    // rather than raising, so the coercion still answers a String.
+    // A `to_s` returning a non-string falls back to the default render
+    // rather than raising, so the coercion still returns a String.
     let obj = cxt
         .load_nstring::<beni::Value>(b"class IntToS; def to_s; 42; end; end; IntToS.new")
         .expect("the test source must compile and run");
@@ -728,7 +728,7 @@ fn to_r_string_surfaces_a_raising_inspect_of_a_singleton_class_as_err() {
 }
 
 #[test]
-fn to_r_string_refuses_a_value_without_to_s_as_a_type_error() {
+fn to_r_string_rejects_a_value_without_to_s_as_a_type_error() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
     cxt.filename(c"to_r_string_test.rb");
@@ -779,7 +779,7 @@ fn to_ary_spreads_or_wraps_each_value_kind() {
         Some(7)
     );
 
-    // `nil` answers `to_a` with an empty array here (mruby-object-ext
+    // `nil` responds to `to_a` with an empty array here (mruby-object-ext
     // defines `NilClass#to_a`), so it spreads to `[]` — the responder
     // path, not a wrap.
     let nil_spread =
@@ -857,7 +857,7 @@ fn dup_copies_state_into_an_independent_object() {
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
 
-    let orig = RObject::from_value(orig).expect("the source answers a plain object");
+    let orig = RObject::from_value(orig).expect("the source returns a plain object");
     let dup = RObject::from_value(orig.dup(&mrb).expect("dup does not raise"))
         .expect("a plain object dups to a plain object");
     let x = mrb.intern(b"@x").expect("the name interns");
@@ -884,7 +884,7 @@ fn ivar_set_surfaces_a_frozen_receiver_as_err() {
         .load_nstring(b"Object.new.freeze")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let frozen = RObject::from_value(frozen).expect("the source answers a plain object");
+    let frozen = RObject::from_value(frozen).expect("the source returns a plain object");
     assert!(matches!(
         frozen.ivar_set(&mrb, x, one),
         Err(Error::Exception(_))
@@ -901,7 +901,7 @@ fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
         .load_nstring(b"module BeniConstHost; FOO = 7; end; BeniConstHost")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let module = RModule::from_value(module).expect("the source answers a module");
+    let module = RModule::from_value(module).expect("the source returns a module");
 
     // A defined constant reads back its value.
     let foo = mrb.intern(b"FOO").expect("the name interns");
@@ -931,7 +931,7 @@ fn cvar_get_reads_a_class_variable_and_surfaces_an_absent_one_as_err() {
         .load_nstring(b"class BeniCvHost; @@count = 3; end; BeniCvHost")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let class = RClass::from_value(class).expect("the source answers a class");
+    let class = RClass::from_value(class).expect("the source returns a class");
 
     // A defined class variable reads back its value.
     let count = mrb.intern(b"@@count").expect("the name interns");
@@ -961,7 +961,7 @@ fn const_set_assigns_a_constant() {
         .load_nstring(b"module BeniConstWriteHost; end; BeniConstWriteHost")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let module = RModule::from_value(module).expect("the source answers a module");
+    let module = RModule::from_value(module).expect("the source returns a module");
 
     // A fresh constant assigned on a module reads back its value.
     let bar = mrb.intern(b"BAR").expect("the name interns");
@@ -986,7 +986,7 @@ fn const_remove_removes_a_constant_and_treats_an_absent_one_as_a_no_op() {
         .load_nstring(b"module BeniConstRemoveHost; GONE = 5; end; BeniConstRemoveHost")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let module = RModule::from_value(module).expect("the source answers a module");
+    let module = RModule::from_value(module).expect("the source returns a module");
 
     // Removing a defined constant succeeds and clears its presence.
     let gone = mrb.intern(b"GONE").expect("the name interns");
@@ -1006,7 +1006,7 @@ fn const_remove_removes_a_constant_and_treats_an_absent_one_as_a_no_op() {
 }
 
 #[test]
-fn const_defined_at_answers_only_for_the_receivers_own_constant() {
+fn const_defined_at_holds_only_for_the_receivers_own_constant() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"const_defined_at_test.rb");
@@ -1018,7 +1018,7 @@ fn const_defined_at_answers_only_for_the_receivers_own_constant() {
         )
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let child = RClass::from_value(child).expect("the source answers a class");
+    let child = RClass::from_value(child).expect("the source returns a class");
 
     let owned = mrb.intern(b"OWNED").expect("the name interns");
     let absent = mrb.intern(b"ABSENT").expect("the name interns");
@@ -1038,7 +1038,7 @@ fn const_defined_at_answers_only_for_the_receivers_own_constant() {
     let parent = cxt
         .load_nstring(b"BeniConstAtParent")
         .expect("the test source must compile and run");
-    let parent = RClass::from_value(parent).expect("the source answers a class");
+    let parent = RClass::from_value(parent).expect("the source returns a class");
     assert!(
         parent.const_defined_at(&mrb, owned),
         "OWNED is on the parent's own table"
@@ -1058,7 +1058,7 @@ fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
         .load_nstring(b"class BeniCvWriteHost; end; BeniCvWriteHost")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let class = RClass::from_value(class).expect("the source answers a class");
+    let class = RClass::from_value(class).expect("the source returns a class");
 
     // A class variable assigned on a class reads back its value.
     let total = mrb.intern(b"@@total").expect("the name interns");
@@ -1078,7 +1078,7 @@ fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
         .load_nstring(b"BeniCvWriteHost.freeze")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "freezing must not raise");
-    let frozen = RClass::from_value(frozen).expect("the source answers a class");
+    let frozen = RClass::from_value(frozen).expect("the source returns a class");
     assert!(matches!(
         frozen.cvar_set(&mrb, total, 6i32),
         Err(Error::Exception(_))
@@ -1098,7 +1098,7 @@ fn cvar_defined_tests_class_variable_presence_walking_the_ancestry() {
         )
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let child = RClass::from_value(child).expect("the source answers a class");
+    let child = RClass::from_value(child).expect("the source returns a class");
 
     // A class variable defined on an ancestor is present on the
     // child; an absent one is not — the predicate is total, raising
@@ -1143,7 +1143,7 @@ fn ivar_defined_tests_instance_variable_presence() {
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let obj = RObject::from_value(obj).expect("the source answers a plain object");
+    let obj = RObject::from_value(obj).expect("the source returns a plain object");
 
     // A set instance variable is present; an unset one is not — the
     // predicate is total, raising for neither.
@@ -1163,7 +1163,7 @@ fn ivar_remove_yields_the_former_value_and_clears_presence() {
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let obj = RObject::from_value(obj).expect("the source answers a plain object");
+    let obj = RObject::from_value(obj).expect("the source returns a plain object");
 
     // Removing a set variable hands back its former value and leaves
     // the variable undefined.
@@ -1183,7 +1183,7 @@ fn ivar_remove_distinguishes_absent_from_a_removed_nil() {
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, nil); o")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let obj = RObject::from_value(obj).expect("the source answers a plain object");
+    let obj = RObject::from_value(obj).expect("the source returns a plain object");
 
     // An absent variable yields None — distinct from a variable that
     // held nil, which yields Some(nil).
@@ -1210,7 +1210,7 @@ fn ivar_remove_surfaces_a_frozen_holder_as_err() {
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o.freeze; o")
         .expect("the test source must compile and run");
     assert!(pending_exception(&mrb).is_nil(), "setup must not raise");
-    let frozen = RObject::from_value(frozen).expect("the source answers a plain object");
+    let frozen = RObject::from_value(frozen).expect("the source returns a plain object");
     let x = mrb.intern(b"@x").expect("the name interns");
     assert!(matches!(
         frozen.ivar_remove::<_, Value>(&mrb, x),
@@ -1348,7 +1348,7 @@ fn singleton_class_reads_a_stable_eigenclass() {
             .new_instance(&mrb, ())
             .expect("Object.new constructs without raising"),
     )
-    .expect("Object.new answers a plain object");
+    .expect("Object.new returns a plain object");
 
     // An ordinary object's singleton class is its own per-instance
     // eigenclass — distinct from the regular class it shares with peers.
@@ -1489,7 +1489,7 @@ fn ivar_foreach_visits_every_set_instance_variable() {
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
-    let obj = RObject::from_value(obj).expect("the source answers a plain object");
+    let obj = RObject::from_value(obj).expect("the source returns a plain object");
     obj.ivar_set(
         &mrb,
         mrb.intern(b"@a").expect("the name interns"),
@@ -1542,7 +1542,7 @@ fn ivar_foreach_visits_nothing_for_a_receiver_without_instance_variables() {
             .new_instance(&mrb, ())
             .expect("Object.new constructs without raising"),
     )
-    .expect("Object.new answers a plain object");
+    .expect("Object.new returns a plain object");
     let mut count = 0;
     holder.ivar_foreach(&mrb, |_, _| {
         count += 1;
@@ -1561,7 +1561,7 @@ fn ivar_foreach_stops_early_on_stop() {
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
-    let obj = RObject::from_value(obj).expect("the source answers a plain object");
+    let obj = RObject::from_value(obj).expect("the source returns a plain object");
     obj.ivar_set(
         &mrb,
         mrb.intern(b"@a").expect("the name interns"),
@@ -1601,7 +1601,7 @@ fn ivar_foreach_visits_the_snapshot_when_the_closure_mutates_the_receiver() {
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
-    let obj = RObject::from_value(obj).expect("the source answers a plain object");
+    let obj = RObject::from_value(obj).expect("the source returns a plain object");
     let a = mrb.intern(b"@a").expect("the name interns");
     let b = mrb.intern(b"@b").expect("the name interns");
     let added = mrb.intern(b"@added").expect("the name interns");
@@ -1643,7 +1643,7 @@ fn ivar_foreach_keeps_snapshot_values_alive_across_removal_and_gc() {
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
-    let obj = RObject::from_value(obj).expect("the source answers a plain object");
+    let obj = RObject::from_value(obj).expect("the source returns a plain object");
     let a = mrb.intern(b"@a").expect("the name interns");
     let b = mrb.intern(b"@b").expect("the name interns");
 
@@ -1690,7 +1690,7 @@ fn ivar_foreach_resurfaces_a_closure_panic_on_the_rust_side() {
     let obj = cxt
         .load_nstring(b"Object.new")
         .expect("the test source must compile and run");
-    let obj = RObject::from_value(obj).expect("the source answers a plain object");
+    let obj = RObject::from_value(obj).expect("the source returns a plain object");
     obj.ivar_set(
         &mrb,
         mrb.intern(b"@a").expect("the name interns"),

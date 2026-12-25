@@ -47,21 +47,21 @@ impl RArray {
     }
 
     /// Spread `val` into a new array, Ruby's `*` splat: an array yields a
-    /// copy of itself, a value whose `to_a` answers an array yields that
-    /// array, and any other value — `to_a` answering `nil` included —
+    /// copy of itself, a value whose `to_a` returns an array yields that
+    /// array, and any other value — `to_a` returning `nil` included —
     /// wraps in a one-element array. Mirrors magnus's `RArray::to_ary`,
     /// dispatching `to_a` where CRuby dispatches `to_ary`, as mruby's
     /// `mrb_ary_splat` does. Surfaces an `Err` for a raise inside `to_a`,
-    /// and the `TypeError` mruby raises when it answers a non-array.
+    /// and the `TypeError` mruby raises when it returns a non-array.
     pub fn to_ary(val: Value, mrb: &Mrb) -> Result<RArray, Error> {
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; a raise from
-            // `to_a`, or its non-array answer's `TypeError`, is caught by
-            // `protect`, and otherwise the splat answers an array.
+            // `to_a`, or the `TypeError` for its non-array result, is caught by
+            // `protect`, and otherwise the splat returns an array.
             let v = Value::from_raw_unchecked(unsafe {
                 sys::mrb_ary_splat(mrb.as_ptr(), val.as_raw())
             });
-            // SAFETY: a returning splat answers an Array.
+            // SAFETY: a splat that returns gives an Array.
             unsafe { RArray::from_value_unchecked(v) }
         })
     }
@@ -228,9 +228,8 @@ impl RArray {
     }
 
     /// `mrb_ary_replace(mrb, self, other)` — make the receiver's contents
-    /// a copy of `other`'s, in place, Ruby's `Array#replace`. A receiver
-    /// `mrb_ary_replace` refuses, as a frozen one, raises `FrozenError`,
-    /// surfaced as `Err`.
+    /// a copy of `other`'s, in place, Ruby's `Array#replace`. A frozen
+    /// receiver raises `FrozenError`, surfaced as `Err`.
     #[inline]
     pub fn replace(self, mrb: &Mrb, other: RArray) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -403,7 +402,7 @@ impl RArray {
                 Value::from_raw_unchecked(result)
             }
         })?;
-        // The walk answers `nil` where `join_ary` raises for recursion.
+        // The walk returns `nil` where `join_ary` raises for recursion.
         <RString as crate::FromValue>::from_value(joined)
             .ok_or_else(|| crate::try_convert::argument_error(mrb, "recursive array join"))
     }

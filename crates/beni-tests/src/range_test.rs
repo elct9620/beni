@@ -113,7 +113,7 @@ fn beg_len_takes_an_end_past_the_length_as_given() {
 }
 
 #[test]
-fn beg_len_answers_a_begin_before_the_start_as_range_error() {
+fn beg_len_returns_a_begin_before_the_start_as_range_error() {
     let mrb = open_mrb();
 
     let Err(err) = beg_len(&mrb, "-20..-1", 10) else {
@@ -125,7 +125,7 @@ fn beg_len_answers_a_begin_before_the_start_as_range_error() {
 }
 
 #[test]
-fn beg_len_answers_a_non_integer_bound_as_type_error() {
+fn beg_len_returns_a_non_integer_bound_as_type_error() {
     let mrb = open_mrb();
 
     let Err(err) = beg_len(&mrb, "'a'..'c'", 10) else {

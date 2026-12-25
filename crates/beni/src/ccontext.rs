@@ -2,7 +2,7 @@
 //!
 //! A compile context given a filename stamps it onto everything compiled
 //! through it, so the produced IREP carries `debug_info` and the
-//! exceptions the program raises answer `Exception#backtrace` (see
+//! exceptions the program raises have an `Exception#backtrace` (see
 //! `vendor/mruby/src/backtrace.c::pack_backtrace`). One context serves
 //! any number of loads and carries the top-level local variables
 //! across them, so successive loads see each other's locals.
@@ -98,7 +98,7 @@ impl<'mrb> Ccontext<'mrb> {
     /// carrying the compiler's first recorded diagnostic; a filename too
     /// long to be a symbol, a codegen failure, or a raise while the
     /// program runs comes back `Err(Error::Exception)` with the pending
-    /// exception cleared from the handle. Only the exception answers a
+    /// exception cleared from the handle. Only the exception has a
     /// backtrace — a program that never compiled never ran. A result `T`
     /// rejects comes back as that conversion's `Err`.
     ///
@@ -138,7 +138,7 @@ impl<'mrb> Ccontext<'mrb> {
     /// one call, named for the codegen half as `load_nstring` is for
     /// mruby's load.
     ///
-    /// The failures are the ones a load answers, for the same reasons:
+    /// The failures are the ones a load returns, for the same reasons:
     /// source that does not parse comes back `Err(Error::Syntax)`
     /// carrying the compiler's first recorded diagnostic, and a filename
     /// too long to be a symbol or a codegen failure comes back
@@ -153,10 +153,10 @@ impl<'mrb> Ccontext<'mrb> {
     pub fn generate_code(&self, source: &[u8]) -> Result<Proc, Error> {
         let parser = self.parse(source)?;
         let value = self.generate(parser)?;
-        // SAFETY: under `no_exec` a successful `mrb_load_exec` answers
+        // SAFETY: under `no_exec` a successful `mrb_load_exec` returns
         // `mrb_obj_value(proc)` for the Proc it generated
         // (`mrb_load_exec`, `vendor/mruby/mrbgems/mruby-compiler/src/mruby_compat.c`), and
-        // the codegen failure that would answer otherwise left the
+        // a codegen failure, which returns no Proc, left the
         // exception `check_error` has already returned.
         let program = unsafe { Proc::from_value_unchecked(value) };
         // SAFETY: `program` is a Proc, whose object header
@@ -272,7 +272,7 @@ impl<'mrb> Ccontext<'mrb> {
     /// Warnings do not change a load's outcome: a load that produces
     /// warnings and no error still yields its value. A context that
     /// has run no load, or whose most recent load warned about
-    /// nothing, answers an empty list.
+    /// nothing, returns an empty list.
     pub fn warnings(&self) -> Vec<ParseMessage> {
         self.warnings.borrow().clone()
     }

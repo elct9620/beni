@@ -263,7 +263,7 @@ impl RHash {
 
     /// `mrb_hash_foreach(mrb, self, …)` — visit each pair in insertion
     /// order, converted through `TryConvert` into the types `func` takes.
-    /// `func` answers `ForEach::Continue` to proceed, `ForEach::Stop` to
+    /// `func` returns `ForEach::Continue` to proceed, `ForEach::Stop` to
     /// end the walk, or an `Err`, which ends it and surfaces here. Mirrors
     /// magnus's `RHash::foreach`, without its `Delete`: mruby's walk has no
     /// path to delete the pair it stands on.
@@ -274,10 +274,10 @@ impl RHash {
     /// dispatches no Ruby of its own. A visit — a pair's conversion and
     /// the `func` call on it — that changes the hash's pairs ends the walk
     /// with the `Err` `mrb_hash_foreach` raises for it, unless `func`
-    /// answered an `Err` or panicked on that visit; where the walk goes on,
+    /// returned an `Err` or panicked on that visit; where the walk goes on,
     /// it visits unspecified pairs, each one the hash held during the walk.
-    /// Each pair handed to `func` stays reachable as every value that
-    /// crosses out does, even once this hash lets it go.
+    /// Each pair handed to `func` stays reachable as every value
+    /// handed to Rust does, even once this hash lets it go.
     #[inline]
     pub fn foreach<F, K, V>(self, mrb: &Mrb, mut func: F) -> Result<(), Error>
     where
@@ -479,7 +479,7 @@ impl RHash {
         match walk.error {
             Some(err) => {
                 // The protect frame released the arena the visit held this
-                // exception in; hold it again as it crosses out.
+                // exception in; protect it again as it is returned.
                 if let Error::Exception(exc) = err {
                     mrb.gc_protect(exc);
                 }

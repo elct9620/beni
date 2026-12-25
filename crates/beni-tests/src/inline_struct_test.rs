@@ -105,7 +105,7 @@ fn set_on_a_frozen_receiver_is_a_frozen_error_leaving_the_payload() {
 
     let err = inline
         .set(&mrb, Vector2D { x: 9.0, y: 9.0 })
-        .expect_err("a frozen inline struct refuses a new payload");
+        .expect_err("a frozen inline struct rejects a new payload");
 
     assert_eq!(exception(&mrb, err).0, "FrozenError");
     assert_eq!(inline.get(), Vector2D { x: 1.0, y: 2.0 });
@@ -180,7 +180,7 @@ fn a_value_of_another_kind_is_a_type_error_naming_it_as_mruby_does() {
 }
 
 #[test]
-fn a_class_refuses_an_inline_layout_unless_its_instances_are_plain_or_its_own() {
+fn a_class_rejects_an_inline_layout_unless_its_instances_are_plain_or_its_own() {
     let mrb = open_mrb();
     prepared(&mrb);
     let string_kind = mrb
@@ -193,7 +193,7 @@ fn a_class_refuses_an_inline_layout_unless_its_instances_are_plain_or_its_own() 
         .eval::<Value>("Object.new")
         .expect("the test source must compile and run");
     let singleton = beni::RObject::from_value(owner)
-        .expect("Object.new answers a plain object")
+        .expect("Object.new returns a plain object")
         .singleton_class(&mrb)
         .expect("an ordinary object has a singleton class");
 
@@ -281,7 +281,7 @@ fn define_point(mrb: &Mrb) {
 }
 
 #[test]
-fn a_wrapped_inline_struct_crosses_ruby_by_value() {
+fn a_wrapped_inline_struct_passes_through_ruby_by_value() {
     let mrb = open_mrb();
     define_point(&mrb);
 
@@ -308,13 +308,13 @@ fn a_returned_value_and_its_conversion_round_trip() {
 }
 
 #[test]
-fn a_frozen_receiver_refuses_a_setter_from_ruby() {
+fn a_frozen_receiver_rejects_a_setter_from_ruby() {
     let mrb = open_mrb();
     define_point(&mrb);
 
     let err = mrb
         .eval::<beni::Value>("p = BeniPoint2D.create(1.0, 1.0).freeze; p.x = 2.0")
-        .expect_err("a frozen inline struct refuses a new payload");
+        .expect_err("a frozen inline struct rejects a new payload");
 
     assert_eq!(exception(&mrb, err).0, "FrozenError");
 }

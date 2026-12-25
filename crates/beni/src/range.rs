@@ -88,10 +88,10 @@ impl Range {
     /// stands in for the first or last index, and an end past `length`
     /// is taken as given. Mirrors magnus's `Range::beg_len`.
     ///
-    /// A begin before the collection start answers the `RangeError`
+    /// A begin before the collection start returns the `RangeError`
     /// "`<range>` out of range" mruby raises for it (`mrb_ary_aset`,
     /// `vendor/mruby/src/array.c`), and a bound neither an integer nor
-    /// integer-convertible answers the `TypeError` its coercion raises.
+    /// integer-convertible returns the `TypeError` its coercion raises.
     ///
     /// ```
     /// # let mrb = beni::Mrb::open().unwrap();
@@ -188,9 +188,9 @@ impl TryConvert for Range {
 }
 
 /// A Rust range converts into a new `Range`, an open end as `nil`, through
-/// `Mrb::range_new`; bounds mruby cannot compare refuse with its
+/// `Mrb::range_new`; bounds mruby cannot compare raise its
 /// `ArgumentError`. Mirrors magnus's `IntoValue` for the std ranges,
-/// which unwraps that refusal.
+/// which unwraps that `Err`.
 macro_rules! range_into_value {
     ($(($range:ty, $self_:ident => $begin:expr, $end:expr, $excl:expr)),+ $(,)?) => {$(
         impl<T: crate::TryIntoValue> crate::TryIntoValue for $range {

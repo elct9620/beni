@@ -25,7 +25,7 @@
 //      library the sidecar names.
 //   4. Leaves the bindings at `$OUT_DIR/bindings.rs`, the one path
 //      `src/lib.rs` includes them from.
-//   5. Refuses bindings of a configuration the crates do not support,
+//   5. Rejects bindings of a configuration the crates do not support,
 //      then publishes the integer and float widths those bindings
 //      declare as `links` metadata, so a direct dependent offers only
 //      the numeric conversions those widths can hold, whether they
@@ -272,7 +272,7 @@ fn main() {
         );
     }
     // Re-run when the header stating the release changes: a re-staged
-    // archive from another mruby answers the floor differently.
+    // archive from another mruby may be on the other side of the floor.
     println!(
         "cargo:rerun-if-changed={}",
         include_root.join("mruby").join("version.h").display()
@@ -335,7 +335,7 @@ fn main() {
     }
 }
 
-/// Refuse bindings the crates above do not support, then publish the
+/// Reject bindings the crates above do not support, then publish the
 /// widths, debug hooks, bigint support, and release they declare as
 /// `links` metadata.
 fn check_and_publish_bindings(bindings_rs: &Path) {

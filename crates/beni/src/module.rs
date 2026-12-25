@@ -13,7 +13,7 @@ use beni_sys as sys;
 /// exception protection, so an mruby raise surfaces as
 /// `Err(Error::Exception)` and never unwinds across FFI. A constant or
 /// class-variable key is a name Ruby could write there, or the operation
-/// surfaces mruby's `NameError` for it and a predicate answers `false`.
+/// surfaces mruby's `NameError` for it and a predicate returns `false`.
 pub trait Module: Object + private::ClassLike {
     /// `mrb_define_class_under_id(mrb, self, name, superclass)` —
     /// define (or fetch) the nested class `self::name` inheriting from
@@ -240,12 +240,12 @@ pub trait Module: Object + private::ClassLike {
     /// handle is anonymous and has no place in any namespace. A total
     /// read that never raises, returning an owned `String` copied out of
     /// mruby's freshly built string, a byte sequence that is not UTF-8
-    /// read as U+FFFD. A class handle's `Class::name` answers a
-    /// synthesized stand-in where this answers nothing.
+    /// read as U+FFFD. A class handle's `Class::name` returns a
+    /// synthesized stand-in where this returns nothing.
     fn path(self, mrb: &Mrb) -> Option<String> {
         // SAFETY: `mrb` is alive by the borrow; `self` originates
         // from the same VM by the interpreter pairing. `mrb_class_path`
-        // walks the namespace chain and never raises; it answers nil
+        // walks the namespace chain and never raises; it returns nil
         // for an anonymous handle and a String otherwise.
         let value =
             Value::from_raw_unchecked(unsafe { sys::mrb_class_path(mrb.as_ptr(), self.raw()) });
@@ -257,7 +257,7 @@ pub trait Module: Object + private::ClassLike {
 
     /// `mrb_const_defined(mrb, self, sym)` — TRUE when constant `name`
     /// is defined on `self` or an ancestor. A name too long to be a
-    /// symbol answers false.
+    /// symbol returns false.
     #[inline]
     fn const_defined<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
         let Ok(sym) =
@@ -273,7 +273,7 @@ pub trait Module: Object + private::ClassLike {
     /// `mrb_const_defined_at(mrb, self, sym)` — TRUE when constant
     /// `name` is defined directly on `self` alone, never one inherited
     /// from an ancestor; contrast `const_defined`, which walks the
-    /// ancestry. A name too long to be a symbol answers false.
+    /// ancestry. A name too long to be a symbol returns false.
     #[inline]
     fn const_defined_at<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
         crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)
@@ -364,7 +364,7 @@ pub trait Module: Object + private::ClassLike {
 
     /// `mrb_cv_defined(mrb, self, sym)` — TRUE when class variable
     /// `name` is defined on `self` or an ancestor. A name too long to be
-    /// a symbol answers false; `mrb_mod_cv_defined`, the raw-`RClass*`
+    /// a symbol returns false; `mrb_mod_cv_defined`, the raw-`RClass*`
     /// form, stays in `sys`.
     #[inline]
     fn cvar_defined<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {

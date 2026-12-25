@@ -22,11 +22,11 @@ impl TryConvert for Integer {
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; the coercion
             // raises the mismatch's `TypeError` or `RangeError`, caught by
-            // `protect`, and otherwise answers an Integer.
+            // `protect`, and otherwise returns an Integer.
             let v = Value::from_raw_unchecked(unsafe {
                 sys::mrb_ensure_integer_type(mrb.as_ptr(), val.as_raw())
             });
-            // SAFETY: the coercion answers an Integer of either tag.
+            // SAFETY: the coercion returns an Integer of either tag.
             unsafe { Integer::from_value_unchecked(v) }
         })
     }
@@ -215,7 +215,7 @@ impl Integer {
                     base as sys::mrb_int,
                 )
             });
-            // SAFETY: a successful render answers a String.
+            // SAFETY: a successful render returns a String.
             unsafe { RString::from_value_unchecked(v) }
         })
     }
@@ -326,8 +326,8 @@ impl RBignum {
     /// outside its range. Mirrors magnus's `RBignum::to_i64`.
     pub fn to_i64(self, mrb: &Mrb) -> Result<i64, Error> {
         // mruby's 64-bit read bounds a negative magnitude by the positive
-        // maximum (`mpz_get_int`, `mrb_bint_as_int64`), refusing −2⁶³, so a
-        // value it refuses is read again through its text.
+        // maximum (`mpz_get_int`, `mrb_bint_as_int64`), rejecting −2⁶³, so a
+        // value it rejects is read again through its text.
         self.native_i64(mrb).or_else(|_| {
             let n = self.to_i128(mrb)?;
             i64::try_from(n).map_err(|_| bignum_out_of_range(mrb))
@@ -339,12 +339,12 @@ impl RBignum {
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; narrowing
             // raises the `RangeError` for an Integer beyond the configured
-            // width, caught by `protect`, and otherwise answers a
+            // width, caught by `protect`, and otherwise returns a
             // fixed-width Integer.
             let v = Value::from_raw_unchecked(unsafe {
                 sys::mrb_ensure_int_type(mrb.as_ptr(), self.as_value().as_raw())
             });
-            // SAFETY: the narrowing answers the fixed-width tag.
+            // SAFETY: the narrowing returns the fixed-width tag.
             unsafe { Fixnum::from_value_unchecked(v) }
         })
         .map(Fixnum::to_i64)
@@ -457,7 +457,7 @@ impl Mrb {
             #[cfg(not(mrb_int64))]
             Err(_) => self.bignum_from_i64_unchecked(n),
         };
-        // SAFETY: either construction answers an Integer.
+        // SAFETY: either construction returns an Integer.
         unsafe { Integer::from_value_unchecked(v) }
     }
 
@@ -591,11 +591,11 @@ impl Mrb {
         // SAFETY: `self` is alive by the `&self` borrow and `digits` is a
         // String. The lenient parse raises only on a radix outside 2
         // through 36, and the text is clean base 16; the strict parse is
-        // avoided because it refuses a bigint's digits as trailing bytes.
+        // avoided because it rejects a bigint's digits as trailing bytes.
         let v = Value::from_raw_unchecked(unsafe {
             sys::mrb_str_to_integer(self.as_ptr(), digits.as_value().as_raw(), 16, false)
         });
-        // SAFETY: the parse answers an Integer.
+        // SAFETY: the parse returns an Integer.
         unsafe { Integer::from_value_unchecked(v) }
     }
 }

@@ -10,7 +10,7 @@ pub fn open_mrb() -> Mrb {
 }
 
 /// The exception the interpreter holds pending, or `nil` when none is.
-/// A typed operation clears the slot before it answers, so a test reads
+/// A typed operation clears the slot before it returns, so a test reads
 /// it to prove nothing leaked, or after a raw `beni::sys` call that
 /// leaves its raise there. The slot keeps the exception alive until it
 /// is cleared.
@@ -100,7 +100,7 @@ impl OwnedBytes for RString {
     }
 }
 
-/// Whether a value converts into the handle `T` — a downcast's answer to
+/// Whether a value converts into the handle `T` — a downcast's result for
 /// "what type is this?", read postfix in an assertion.
 pub trait Is {
     fn is<T: FromValue>(self) -> bool;

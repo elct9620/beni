@@ -16,10 +16,10 @@ fn eval<T: TryConvert>(mrb: &Mrb, source: &str) -> T {
         .eval::<beni::Value>(source)
         .unwrap_or_else(|err| panic!("{source} raised: {}", err.message(mrb)));
     T::try_convert(value, mrb)
-        .unwrap_or_else(|_| panic!("{source} answered {}", value.inspect(mrb)))
+        .unwrap_or_else(|_| panic!("{source} returned {}", value.inspect(mrb)))
 }
 
-/// Run `source`, which must raise, and answer the exception's class name
+/// Run `source`, which must raise, and return the exception's class name
 /// and message.
 fn raise_of(mrb: &Mrb, source: &str) -> (String, String) {
     match mrb.eval::<beni::Value>(source) {
@@ -33,7 +33,7 @@ fn ints(mrb: &Mrb, values: &[i32]) -> Value {
     mrb.ary_new_from_values(&values).unwrap().as_value()
 }
 
-// def m(a, b = nil, *rest, c) — answered as [a, b || -1, *rest, c].
+// def m(a, b = nil, *rest, c) — returned as [a, b || -1, *rest, c].
 fn every_positional_part(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
     let args = scan_args::<(i32,), (Option<i32>,), Vec<i32>, (i32,), (), ()>(mrb)?;
     let (a,) = args.required;
@@ -93,7 +93,7 @@ fn a_positional_of_the_wrong_type_is_a_type_error() {
     assert_eq!(raise_of(&mrb, "parts(1, 2, 'x', 4)").0, "TypeError");
 }
 
-// def m(*rest, **kw) — answered as [rest.size, kw].
+// def m(*rest, **kw) — returned as [rest.size, kw].
 fn keyword_hash(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
     let args = scan_args::<(), (), RArray, (), RHash, ()>(mrb)?;
     Ok(mrb
@@ -116,7 +116,7 @@ fn the_keyword_hash_holds_keywords_apart_from_the_positionals() {
     assert_eq!(read("kw"), "[0, {}]");
 }
 
-// def m(*rest) — answered as the splat itself.
+// def m(*rest) — returned as the splat itself.
 fn splat_only(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
     Ok(scan_args::<(), (), RArray, (), (), Option<Proc>>(mrb)?
         .splat
@@ -244,7 +244,7 @@ fn or_nil(mrb: &Mrb, value: Option<impl IntoValue>) -> Value {
     })
 }
 
-// def t(a:, b:, c: nil, **rest) — answered as [a, b, c, rest].
+// def t(a:, b:, c: nil, **rest) — returned as [a, b, c, rest].
 fn named_keywords(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
     let keywords = scan_args::<(), (), (), (), RHash, ()>(mrb)?.keywords;
     let kw =
@@ -280,7 +280,7 @@ fn named_keywords_bind_required_optional_and_rest() {
     assert_eq!(raise_of(&mrb, "named(a: 1, b: 1)").0, "TypeError");
 }
 
-// def t(c: nil, d: nil) — answered as [c, d, the keyword hash's size afterwards].
+// def t(c: nil, d: nil) — returned as [c, d, the keyword hash's size afterwards].
 fn optional_keywords(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Value, Error> {
     let keywords = scan_args::<(), (), (), (), RHash, ()>(mrb)?.keywords;
     let kw = get_kwargs::<_, (), (Option<i32>, Option<i32>), ()>(mrb, keywords, &[], &["c", "d"])?;
@@ -334,7 +334,7 @@ fn a_name_list_that_differs_from_its_part_panics() {
 }
 
 #[test]
-fn check_arity_answers_mrubys_count_error_outside_its_bounds() {
+fn check_arity_returns_mrubys_count_error_outside_its_bounds() {
     let mrb = open_mrb();
     assert!(mrb.check_arity(2, 2..=4).is_ok());
     assert!(mrb.check_arity(7, 1..).is_ok());

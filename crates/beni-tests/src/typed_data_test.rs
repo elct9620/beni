@@ -324,7 +324,7 @@ fn dup_carries_an_independent_copy_of_the_payload() {
         .funcall::<_, _, beni::Value>(&mrb, c"dup", ())
         .expect("dup copies");
     assert_eq!(copy.classname(&mrb), "BeniCounter");
-    assert!(!copy.is_equal(&mrb, original), "dup answers a new object");
+    assert!(!copy.is_equal(&mrb, original), "dup returns a new object");
     assert_eq!(read_n(&mrb, copy), 1);
 
     copy.funcall::<_, _, beni::Value>(&mrb, c"bump", ())
@@ -355,11 +355,11 @@ fn clone_keeps_singleton_and_frozen_state_with_a_copied_payload() {
     let copy = original
         .funcall::<_, _, beni::Value>(&mrb, c"clone", ())
         .expect("clone copies");
-    assert!(!copy.is_equal(&mrb, original), "clone answers a new object");
+    assert!(!copy.is_equal(&mrb, original), "clone returns a new object");
     assert_eq!(read_n(&mrb, copy), 5);
     let frozen = copy
         .funcall::<_, _, beni::Value>(&mrb, c"frozen?", ())
-        .expect("frozen? answers");
+        .expect("frozen? returns");
     assert!(frozen.is::<beni::Qtrue>(), "clone keeps the frozen state");
     let mine = copy
         .funcall(&mrb, c"only_mine", ())
@@ -457,12 +457,12 @@ unsafe impl TypedData for Seed {
     }
 }
 
-fn refused<T: core::fmt::Debug>(mrb: &Mrb, offered: T) -> Error {
+fn rejected<T: core::fmt::Debug>(mrb: &Mrb, offered: T) -> Error {
     Error::new(
         mrb,
         mrb.exc_get(c"RuntimeError")
             .expect("RuntimeError is defined"),
-        &format!("already holds a payload, refused {offered:?}"),
+        &format!("already holds a payload, rejected {offered:?}"),
     )
 }
 
@@ -473,7 +473,7 @@ fn seed_n(_mrb: &Mrb, rb_self: &Seed) -> i32 {
 fn seed_initialize(mrb: &Mrb, rb_self: RTypedData, n: i32) -> Result<(), Error> {
     rb_self
         .init(mrb, Seed { n })
-        .map_err(|offered| refused(mrb, offered))
+        .map_err(|offered| rejected(mrb, offered))
 }
 
 fn define_seed(mrb: &Mrb) {
@@ -493,7 +493,7 @@ fn tally_n(_mrb: &Mrb, rb_self: &Tally) -> i32 {
 fn tally_initialize_copy(mrb: &Mrb, rb_self: RTypedData, orig: &Tally) -> Result<(), Error> {
     rb_self
         .init(mrb, Tally { n: orig.n })
-        .map_err(|offered| refused(mrb, offered))
+        .map_err(|offered| rejected(mrb, offered))
 }
 
 fn define_tally(mrb: &Mrb) -> RClass {
@@ -565,7 +565,7 @@ fn a_frozen_data_object_holding_no_payload_still_installs() {
 }
 
 #[test]
-fn a_data_object_holding_a_payload_refuses_and_hands_the_offer_back() {
+fn a_data_object_holding_a_payload_keeps_it_and_hands_the_offer_back() {
     let mrb = open_mrb();
     define_seed(&mrb);
     let object = mrb
@@ -592,7 +592,7 @@ fn ledger_n(_mrb: &Mrb, rb_self: &Ledger) -> i32 {
 fn ledger_initialize_copy(mrb: &Mrb, rb_self: RTypedData, orig: &Ledger) -> Result<(), Error> {
     rb_self
         .init(mrb, Ledger { n: orig.n + 100 })
-        .map_err(|offered| refused(mrb, offered))
+        .map_err(|offered| rejected(mrb, offered))
 }
 
 #[test]
@@ -671,7 +671,7 @@ fn the_helper_traits_key_a_hash_and_order_and_render_a_payload() {
     assert!(missing.is_nil());
     let eql: bool = mrb
         .eval("BeniVersion.new(1, 2).eql?(:other)")
-        .expect("eql? answers for any argument");
+        .expect("eql? returns for any argument");
     assert!(!eql);
 
     let ordered: Vec<i32> = mrb
@@ -680,7 +680,7 @@ fn the_helper_traits_key_a_hash_and_order_and_render_a_payload() {
     assert_eq!(ordered, [-1, 1, 0]);
     let unordered: Value = mrb
         .eval("BeniVersion.new(1, 2) <=> 1")
-        .expect("<=> answers for any argument");
+        .expect("<=> returns for any argument");
     assert!(unordered.is_nil());
 
     let inspected: String = mrb

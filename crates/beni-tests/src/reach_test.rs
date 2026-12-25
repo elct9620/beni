@@ -68,7 +68,7 @@ fn an_instance_variable_outlives_its_overwrite() {
         .new_instance(&mrb, ())
         .expect("an Object constructs without raising");
     let _root = BoxValue::new(&mrb, holder);
-    let holder = RObject::from_value(holder).expect("Object.new answers a plain object");
+    let holder = RObject::from_value(holder).expect("Object.new returns a plain object");
     stored_object(&mrb, &DROPS, |obj| {
         holder
             .ivar_set(&mrb, "@probe", obj)
@@ -78,7 +78,7 @@ fn an_instance_variable_outlives_its_overwrite() {
     let read: Value = holder
         .ivar_get(&mrb, "@probe")
         .expect("ivar_get must succeed");
-    // Overwritten rather than removed: a removal answers the old value,
+    // Overwritten rather than removed: a removal returns the old value,
     // which would hold it on its own.
     holder
         .ivar_set(&mrb, "@probe", beni::value::qnil().as_value())

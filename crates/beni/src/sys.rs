@@ -9,7 +9,7 @@ pub use beni_sys::*;
 use crate::{Error, Mrb, Value};
 
 /// Run `body` inside mruby's protected frame (`mrb_protect_error`),
-/// answering its value, or `Err(Error::Exception)` carrying an exception
+/// returning its value, or `Err(Error::Exception)` carrying an exception
 /// a raw binding raised inside it, the pending exception cleared.
 ///
 /// Wrap a raw `mrb_*` call that can raise; typed operations already hand
@@ -25,7 +25,7 @@ where
     mrb.protect(body)
 }
 
-/// Run `func`, answering its value, or `Err(Error::Panic)` carrying the
+/// Run `func`, returning its value, or `Err(Error::Panic)` carrying the
 /// message of a panic inside it — magnus's `rb_sys::catch_unwind`.
 ///
 /// Wrap the body of a Rust closure handed to a raw binding as a C
@@ -121,7 +121,7 @@ impl FromRawId for crate::Id {
     }
 }
 
-/// Copy a C string mruby answered into an owned `String`, reading a byte
+/// Copy a C string mruby returned into an owned `String`, reading a byte
 /// sequence that is not UTF-8 as U+FFFD; `None` for NULL. The copy is
 /// made at once, so nothing borrows a buffer mruby may reuse or collect.
 ///

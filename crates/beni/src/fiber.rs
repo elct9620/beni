@@ -18,7 +18,7 @@ impl Mrb {
     /// A fiber that runs `block` on its first resume, mirroring magnus's
     /// `Ruby::fiber_new`. magnus takes a Rust function for the body; an
     /// mruby fiber runs Ruby alone, so the body is a `Proc`, and one
-    /// backed by a C function is refused with `FiberError`.
+    /// backed by a C function raises `FiberError`.
     pub fn fiber_new(&self, block: Proc) -> Result<Fiber, Error> {
         let block_raw = block.as_value().as_raw();
         self.protect(|inner| {
@@ -29,17 +29,17 @@ impl Mrb {
                 let proc_ptr = sys::mrb_obj_ptr_func(block_raw) as *const sys::RProc;
                 sys::mrb_fiber_new(inner.as_ptr(), proc_ptr)
             };
-            // SAFETY: `mrb_fiber_new` answers a Fiber object or raises.
+            // SAFETY: `mrb_fiber_new` returns a Fiber object or raises.
             unsafe { Fiber::from_value_unchecked(Value::from_raw_unchecked(raw)) }
         })
     }
 
     /// The running fiber, or the root fiber outside any resumed one,
-    /// mirroring magnus's `Ruby::fiber_current`. magnus answers a
+    /// mirroring magnus's `Ruby::fiber_current`. magnus returns a
     /// `Fiber`; mruby defines `Fiber.current` with no C function
     /// (`mruby-fiber/src/fiber.c` keeps it static), so the read is a
-    /// dispatch and answers `Err` when `Fiber` names no class, the
-    /// dispatch raises, or it answers anything but a Fiber.
+    /// dispatch and returns `Err` when `Fiber` names no class, the
+    /// dispatch raises, or it returns anything but a Fiber.
     pub fn fiber_current(&self) -> Result<Fiber, Error> {
         self.class_get("Fiber")?
             .as_value()
@@ -48,12 +48,12 @@ impl Mrb {
 
     /// A fiber yield of `args`, which a registered method returns to
     /// suspend the fiber running it — magnus's `Ruby::fiber_yield`.
-    /// magnus suspends inside the call and answers the resumed value;
+    /// magnus suspends inside the call and returns the resumed value;
     /// mruby suspends a fiber only as a C method's return
     /// (`mrb_fiber_yield`, `vendor/mruby/include/mruby.h`), so the suspension is the
     /// method's return and the value the next resume passes reaches
     /// the method's Ruby caller instead. Converting `args` may fail as
-    /// every `ArgList` may, answering that `Err`.
+    /// every `ArgList` may, returning that `Err`.
     ///
     /// ```
     /// use beni::{Error, FiberYield, Mrb, Value};
@@ -116,8 +116,8 @@ impl ReturnValue for Result<FiberYield, Error> {
 
 impl Fiber {
     /// Start this fiber with `args` as its block's arguments, or
-    /// continue it with `args` as the value its pending yield answers,
-    /// mirroring magnus's `Fiber::resume`. Answers the value the fiber
+    /// continue it with `args` as the value its pending yield returns,
+    /// mirroring magnus's `Fiber::resume`. Returns the value the fiber
     /// next yields, or its block's value once the block finishes. A
     /// fiber that has finished, is running or already resumed, was
     /// transferred to, or was never initialized surfaces `FiberError`;
@@ -138,7 +138,7 @@ impl Fiber {
 
     /// Whether this fiber can still be resumed, mirroring magnus's
     /// `Fiber::is_alive`. A fiber `Fiber.allocate` left uninitialized
-    /// answers `FiberError` rather than a bool: mruby's
+    /// returns `FiberError` rather than a bool: mruby's
     /// `mrb_fiber_alive_p` raises for it, as CRuby's `rb_fiber_alive_p`
     /// does, which magnus's unprotected `bool` read leaves unhandled.
     pub fn is_alive(self, mrb: &Mrb) -> Result<bool, Error> {

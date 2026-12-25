@@ -31,7 +31,7 @@ impl Mrb {
     #[cfg(feature = "compiler")]
     pub fn eval<T: crate::TryConvert>(&self, source: &str) -> Result<T, crate::Error> {
         let Some(cxt) = crate::Ccontext::new(self) else {
-            // The context allocator answers NULL rather than raising,
+            // The context allocator returns NULL rather than raising,
             // and a load that never reached the compiler has the same
             // nothing to report as one whose compiler recorded no
             // diagnostic.
@@ -45,7 +45,7 @@ impl Mrb {
     /// Read a precompiled bytecode blob as a program without running
     /// it, yielding the program as a `Proc`.
     ///
-    /// The blob is the form `Proc::dump` answers. A blob mruby cannot
+    /// The blob is the form `Proc::dump` returns. A blob mruby cannot
     /// read as a program comes back `Err(Error::Exception)` carrying a
     /// `ScriptError` whose message names which structural check failed.
     /// `Proc::call` runs the program at the interpreter's top level, so a
@@ -72,7 +72,7 @@ impl Mrb {
         };
 
         if irep.is_null() {
-            // `mrb_read_irep_buf` answers NULL under exactly the
+            // `mrb_read_irep_buf` returns NULL under exactly the
             // condition mruby's own loader reports as a `ScriptError`
             // (`load_irep`, `irep_error`, `vendor/mruby/src/load.c`), so the error carries
             // that class — with the structural check named, which

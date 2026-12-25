@@ -44,7 +44,7 @@ fn a_vec_past_the_length_limit_fails_to_convert() {
 }
 
 #[test]
-fn an_operation_handed_a_vec_past_the_limit_answers_its_err() {
+fn an_operation_handed_a_vec_past_the_limit_returns_its_err() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
 
@@ -112,7 +112,7 @@ fn foreach_over_more_pairs_than_its_buffer_holds_is_an_err() {
 
 /// mruby builds with no string limit for Linux, Apple, and the BSDs, and
 /// with a 1 MiB one elsewhere; the float32 verification config sets it.
-/// Where the limit holds the string is refused, and elsewhere it builds.
+/// Where the limit holds the string is rejected, and elsewhere it builds.
 #[test]
 fn a_string_past_the_length_limit_is_an_err_where_the_limit_holds() {
     let mrb = open_mrb();

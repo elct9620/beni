@@ -137,7 +137,7 @@ impl Mrb {
             record
         });
         // SAFETY: the record no Ruby program reaches holds it, and a read
-        // answers `None` for it.
+        // returns `None` for it.
         let unset = unsafe { crate::value::qundef().as_value() };
         while record.len() < index {
             record

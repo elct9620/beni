@@ -54,7 +54,7 @@ fn parse_mruby_release(include_root: &std::path::Path) -> (u32, u32) {
 
 /// Stop a build whose archive predates what the crates build against,
 /// naming the release it found. The floor is checked before bindgen
-/// runs so an old archive is answered by its version rather than by
+/// runs so an old archive is reported by its version rather than by
 /// whichever symbol the wrapper reaches for first.
 fn require_supported_mruby(include_root: &std::path::Path) {
     let (major, minor) = parse_mruby_release(include_root);

@@ -7,10 +7,10 @@
 //! `Mrb::arena_scope` brackets such a region so its allocations are
 //! released together.
 //!
-//! The safety contract is the spec's GC validity rule: a value that
-//! crossed out to Rust inside an arena scope is not used after that
+//! The safety contract is the spec's GC validity rule: a value
+//! handed to Rust inside an arena scope is not used after that
 //! scope ends, and a survivor carried out through `ArenaScope::escape`
-//! counts as crossing out where the scope was opened. The type system
+//! counts as handed out where the scope was opened. The type system
 //! does not enforce the rule; the consumer upholds it.
 
 use crate::{sys::AsRawValue, Mrb, ReprValue, Value};
@@ -49,7 +49,7 @@ impl Mrb {
         }
     }
 
-    /// Protect `v` in the arena as it crosses out to Rust, so it stays
+    /// Protect `v` in the arena as it is handed to Rust, so it stays
     /// reachable after the object it was read out of lets it go.
     pub(crate) fn gc_protect(&self, v: Value) -> Value {
         // SAFETY: `self` is alive; `v` originates from the same VM, and

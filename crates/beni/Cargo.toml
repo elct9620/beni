@@ -5,7 +5,7 @@
 # layout-safe C shims; this crate owns every Rust-level abstraction
 # above it (the `Mrb` / `Ccontext` RAII types, the `Value` / `RClass` /
 # `RModule` / `RArray` / `RHash` handles, the `IntoValue` / `FromValue` /
-# `TryConvert` conversion seam, the magnus-shaped `scan_args` frame
+# `TryConvert` conversion traits, the magnus-shaped `scan_args` frame
 # reads, and the `protect` closure wrapper). Consumers `use beni::Mrb`
 # for typed access and fall through to `beni::sys::mrb_*` only at the
 # raw-FFI escape hatch.
@@ -23,7 +23,7 @@ keywords = ["mruby", "ruby", "bindings", "embedding"]
 categories = ["api-bindings"]
 
 # docs.rs cross-compiles anything but its default target, and this
-# crate refuses a cross target it has no archive for. Building the
+# crate rejects a cross target it has no archive for. Building the
 # default alone keeps the rendered page to the platform the
 # documentation bindings describe.
 # The dependency features are enabled so their conversions are shown.

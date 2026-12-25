@@ -249,7 +249,7 @@ fn settle(_mrb: &Mrb, _self: Value) -> Result<(), Error> {
 }
 
 #[test]
-fn unit_returning_method_answers_nil() {
+fn unit_returning_method_returns_nil() {
     let mrb = open_mrb();
     let class = fresh_class(&mrb, c"BeniSettled");
     class
@@ -332,7 +332,7 @@ fn a_returned_handle_reaches_ruby_as_the_object_it_names() {
         );
         assert!(
             got.is::<beni::Qtrue>(),
-            "`{probe}` must answer the same object"
+            "`{probe}` must return the same object"
         );
     }
 }
@@ -451,7 +451,7 @@ fn a_value_parameter_receives_the_argument_itself() {
 
 static STRING_RECEIVER_BODY_RAN: AtomicBool = AtomicBool::new(false);
 
-// The receiver crosses as the typed handle the function asks for.
+// The receiver arrives as the typed handle the function asks for.
 fn receiver_len(_mrb: &Mrb, rb_self: RString, suffix: i32) -> i32 {
     STRING_RECEIVER_BODY_RAN.store(true, Ordering::SeqCst);
     rb_self.len() as i32 + suffix
@@ -729,28 +729,28 @@ fn yields_reach_the_passed_block_as_rubys_yield_does() {
     }
 }
 
-struct Refusal(&'static str);
+struct Rejection(&'static str);
 
-impl beni::error::IntoError for Refusal {
+impl beni::error::IntoError for Rejection {
     fn into_error(self, mrb: &Mrb) -> Error {
         Error::new(mrb, mrb.exc_get(c"RuntimeError").unwrap(), self.0)
     }
 }
 
-fn refuse(_mrb: &Mrb, _self: Value) -> Result<i32, Refusal> {
-    Err(Refusal("refused by its own error type"))
+fn reject(_mrb: &Mrb, _self: Value) -> Result<i32, Rejection> {
+    Err(Rejection("rejected by its own error type"))
 }
 
 #[test]
 fn a_body_error_of_its_own_type_raises_through_into_error() {
     let mrb = open_mrb();
-    let class = fresh_class(&mrb, c"BeniRefuser");
+    let class = fresh_class(&mrb, c"BeniRejecter");
     class
-        .define_method(&mrb, c"refuse", beni::method!(refuse, 0))
+        .define_method(&mrb, c"reject", beni::method!(reject, 0))
         .expect("registering the method must succeed");
 
     let err = mrb
-        .eval::<Value>("BeniRefuser.new.refuse")
+        .eval::<Value>("BeniRejecter.new.reject")
         .expect_err("the body's error raises");
-    assert_eq!(err.message(&mrb), "refused by its own error type");
+    assert_eq!(err.message(&mrb), "rejected by its own error type");
 }

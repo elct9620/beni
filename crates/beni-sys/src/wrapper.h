@@ -203,7 +203,7 @@ mrb_gc_arena_restore_func(mrb_state *mrb, int idx)
 /* Lower the arena index to `idx`, leaving an index already below it in
  * place: an arena scope that ends after one opened before it must not
  * raise the index back over released slots. One call, so the check
- * costs no crossing of its own. */
+ * costs no FFI call of its own. */
 static inline void
 mrb_gc_arena_release_func(mrb_state *mrb, int idx)
 {
@@ -237,7 +237,7 @@ mrb_proc_set_target_class_func(mrb_state *mrb, struct RProc *p, struct RClass *t
  * there is none. `MRB_PROC_CFUNC_P` reads the flags bitfield and
  * `body` is a union, so both must resolve in the C compiler against
  * the layout libmruby.a was built with. Folding the guard into the
- * NULL answer is what lets the caller ask once. */
+ * NULL result is what lets the caller ask once. */
 static inline const mrb_irep *
 mrb_proc_irep_func(mrb_value proc)
 {
@@ -477,7 +477,7 @@ mrb_set_instance_tt_func(struct RClass *c, enum mrb_vtype tt)
 /* The type a class allocates its instances as — the counterpart read of
  * `mrb_set_instance_tt_func`. A class takes its superclass's type when
  * defined (`mrb_class_new`, `vendor/mruby/src/class.c`), and
- * `mrb_obj_alloc` refuses to allocate any other type for it
+ * `mrb_obj_alloc` raises for any other type
  * (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`). Reads the
  * `MRB_INSTANCE_TT(c)` flag bits, which bindgen cannot expand. */
 static inline enum mrb_vtype
@@ -486,7 +486,7 @@ mrb_instance_tt_func(struct RClass *c)
   return MRB_INSTANCE_TT(c);
 }
 
-/* The class `Class#superclass` answers for `c`, or NULL for
+/* The class `Class#superclass` returns for `c`, or NULL for
  * `BasicObject`: the class after `c`'s origin, past the include classes
  * that modules included or prepended along the chain add. The same walk
  * as mruby's own `mrb_class_superclass` (src/class.c), which it keeps
@@ -621,7 +621,7 @@ mrb_exc_exit_p_func(mrb_value exc)
  * (`MRB_EXC_EXIT_STATUS`, `vendor/mruby/include/mruby/error.h`) reads
  * it. The macro names the instance variable through `MRB_SYM`, which
  * compiles only against an archive whose symbol table holds the name;
- * a lookup answers the same on every archive, since a name never
+ * a lookup returns the same on every archive, since a name never
  * interned is held by no object. The name is the hidden `status` before
  * mruby 4.1 and `@status` from it. Raises when the status held is no
  * integer. */

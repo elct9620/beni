@@ -110,7 +110,7 @@ impl core::fmt::Debug for Value {
     }
 }
 
-/// Ruby's `nil`, as magnus's `Ruby::qnil` answers it. It takes no
+/// Ruby's `nil`, as magnus's `Ruby::qnil` returns it. It takes no
 /// interpreter handle: magnus's `&Ruby` proves the caller is on a Ruby
 /// thread, while mruby's `mrb_nil_value` needs no `mrb_state` and nil
 /// names no object, so no thread reaches a heap through it.
@@ -124,7 +124,7 @@ pub fn qnil() -> crate::Qnil {
     }
 }
 
-/// Ruby's `true`, as magnus's `Ruby::qtrue` answers it; takes no
+/// Ruby's `true`, as magnus's `Ruby::qtrue` returns it; takes no
 /// interpreter handle for the reason `qnil` gives.
 #[inline]
 pub fn qtrue() -> crate::Qtrue {
@@ -136,7 +136,7 @@ pub fn qtrue() -> crate::Qtrue {
     }
 }
 
-/// Ruby's `false`, as magnus's `Ruby::qfalse` answers it; takes no
+/// Ruby's `false`, as magnus's `Ruby::qfalse` returns it; takes no
 /// interpreter handle for the reason `qnil` gives.
 #[inline]
 pub fn qfalse() -> crate::Qfalse {
@@ -157,7 +157,7 @@ pub fn qundef() -> crate::Qundef {
 }
 
 /// A typed handle that stands for a `Value`, carrying the operations any
-/// value answers — magnus's `ReprValue`.
+/// value supports — magnus's `ReprValue`.
 /// Sealed: the handles this crate defines are the only ones, which is
 /// what lets `sys::AsRawValue` read any of them out and lets the
 /// crate's protected frame hand one back unwrapped.
@@ -170,7 +170,7 @@ pub trait ReprValue: private::ReprValue {
     /// string. A Symbol, Integer, class, or module renders without
     /// dispatching `to_s`. A singleton class's render runs `inspect` on
     /// the class or module it is attached to. Any other value
-    /// runs its `to_s`, and a non-string answer falls back to the
+    /// runs its `to_s`, and a non-string result falls back to the
     /// `any_to_s` render; a value without `to_s` raises `TypeError`. Any
     /// raise comes back `Err`. Mirrors mruby's `mrb_obj_as_string`.
     #[inline]
@@ -180,7 +180,7 @@ pub trait ReprValue: private::ReprValue {
         }
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
-            // originates from the same VM. `mrb_obj_as_string` answers a
+            // originates from the same VM. `mrb_obj_as_string` returns a
             // String on every return — Symbol, Integer, class, and module
             // render directly, and a non-string `to_s` falls back to
             // `mrb_any_to_s` — while any raise is caught by `protect`
@@ -232,7 +232,7 @@ pub trait ReprValue: private::ReprValue {
     /// as an owned `String`, or `""` when mruby returns NULL. A byte
     /// sequence that is not UTF-8, which a constant name may hold, reads
     /// as U+FFFD, as magnus's `classname` reads it. Safe and owned where
-    /// magnus answers an `unsafe` borrowed `Cow`: magnus borrows the
+    /// magnus returns an `unsafe` borrowed `Cow`: magnus borrows the
     /// class path CRuby caches on a named class, while mruby builds a new
     /// String on every call (`mrb_class_path`, `vendor/mruby/src/class.c`),
     /// so there is no lasting storage to borrow and the copy is the one
@@ -242,7 +242,7 @@ pub trait ReprValue: private::ReprValue {
         // SAFETY: `mrb` is alive by the borrow; `self` originates
         // from the same VM by the interpreter pairing.
         let ptr = unsafe { sys::mrb_obj_classname(mrb.as_ptr(), self.as_value().0) };
-        // SAFETY: mruby answers NULL or a C string valid for this call.
+        // SAFETY: mruby returns NULL or a C string valid for this call.
         unsafe { crate::sys::owned_str(ptr) }.unwrap_or_default()
     }
 
@@ -413,9 +413,9 @@ pub trait ReprValue: private::ReprValue {
         unsafe { sys::mrb_break_p_func(self.as_value().0) }.then_some(Break(self.as_value()))
     }
 
-    /// `mrb_respond_to(mrb, self, mid)` — TRUE when `self` answers to
+    /// `mrb_respond_to(mrb, self, mid)` — TRUE when `self` responds to
     /// the method named by `mid`, private methods included. Takes no
-    /// `include_private` and answers no `Result`, where magnus does both:
+    /// `include_private` and returns no `Result`, where magnus does both:
     /// mruby's lookup ignores visibility and dispatches no
     /// `respond_to_missing?` (`mrb_obj_respond_to`,
     /// `vendor/mruby/src/class.c`).
@@ -492,7 +492,7 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_obj_equal(mrb, self, other)` — TRUE when `self` and `other`
-    /// are the same object, as the running mruby release answers Ruby's
+    /// are the same object, as the running mruby release decides Ruby's
     /// `equal?`. A Float the value word carries holds no address, so its
     /// identity is the release's choice: the same bits, except without
     /// boxing before 4.1, which compares the value (`mrb_obj_eq`,
@@ -507,7 +507,7 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_obj_id(self)` — mruby's integer identifier for `self`,
-    /// Ruby's `object_id`. One object always answers the same id, but
+    /// Ruby's `object_id`. One object always returns the same id, but
     /// distinct values may share one: a Float's id derives from its value
     /// (`mrb_float_id`, `vendor/mruby/src/etc.c`), so it can equal another
     /// Float's or an Integer's. Reads the boxed value alone, so it takes
@@ -520,7 +520,7 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_equal(mrb, self, other)` — Ruby `==` equality. A value
-    /// `is_equal` to `other` answers `true` without running `==`, as
+    /// `is_equal` to `other` returns `true` without running `==`, as
     /// magnus's `equal` does, so a NaN that `is_equal` to itself equals
     /// itself while `cmp` yields nothing for it. Any other pair may run a user-defined `==`, so it
     /// runs under exception protection: `Ok(bool)` for the comparison, or
@@ -538,7 +538,7 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_eql(mrb, self, other)` — Ruby `eql?`, the stricter equality
-    /// `Hash` keys use. A value `is_equal` to `other` answers `true`
+    /// `Hash` keys use. A value `is_equal` to `other` returns `true`
     /// without running `eql?`, as in `equal`; any other pair may run a
     /// user-defined `eql?`, so it runs under protection: `Ok(bool)` or
     /// `Err` on a raise.
@@ -701,7 +701,7 @@ pub(crate) use class_backed_repr;
 
 impl Value {
     /// Wrap a raw `mrb_value` the caller has established this VM
-    /// produced. The public crossing is `sys::FromRawValue::from_raw`,
+    /// produced. The public conversion is `sys::FromRawValue::from_raw`,
     /// which is `unsafe` for the establishing.
     #[inline]
     pub(crate) const fn from_raw_unchecked(v: sys::mrb_value) -> Self {

@@ -5,7 +5,7 @@ use crate::Mrb;
 
 impl Mrb {
     /// Install `value` as this interpreter's user data. An interpreter
-    /// that already holds user data refuses it, handing `value` back as
+    /// that already holds user data rejects it, handing `value` back as
     /// the `Err` and leaving the held one in place; replacing is taking
     /// first.
     ///
@@ -34,13 +34,13 @@ impl Mrb {
         Ok(())
     }
 
-    /// The user data in place, when it is a `T`. Answers nothing when
+    /// The user data in place, when it is a `T`. Returns nothing when
     /// the interpreter holds none or holds another type.
     pub fn user_data<T: 'static>(&self) -> Option<&T> {
         self.extra_data()?.user.as_ref()?.downcast_ref::<T>()
     }
 
-    /// Take the user data out, leaving none, when it is a `T`. Answers
+    /// Take the user data out, leaving none, when it is a `T`. Returns
     /// nothing when the interpreter holds none or holds another type,
     /// and leaves what it holds in place.
     pub fn take_user_data<T: 'static>(&mut self) -> Option<T> {

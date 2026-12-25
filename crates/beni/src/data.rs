@@ -88,8 +88,8 @@ impl RClass {
     /// Make this class, and any class later defined from it, a data
     /// class: its instances allocate as data objects (`MRB_TT_CDATA`) for
     /// `typed_data`'s wraps. Only a class whose instances are plain objects
-    /// or already data objects accepts; a singleton class or a built-in
-    /// layout (an exception, a string, a number, …) refuses with a
+    /// or already data objects is accepted; a singleton class or a built-in
+    /// layout (an exception, a string, a number, …) returns a
     /// `TypeError` and stays as it was, so mruby never reads a data object as
     /// that layout.
     pub fn set_instance_data_tt(self, mrb: &Mrb) -> Result<(), Error> {
@@ -111,7 +111,7 @@ impl RClass {
 mod tests {
     #[test]
     fn a_descriptor_crosses_threads_whatever_it_describes() {
-        // The descriptor carries no `T`, so it crosses even where the
+        // The descriptor carries no `T`, so it is `Send` even where the
         // payload it names could not. A field of its own would end
         // that, and end it here.
         fn crosses<T: Send + Sync>() {}
