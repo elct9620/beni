@@ -161,8 +161,9 @@ impl<'mrb> Ccontext<'mrb> {
         let program = unsafe { Proc::from_value_unchecked(value) };
         // SAFETY: `program` is a Proc, whose object header
         // `mrb_obj_ptr_func` reads.
-        self.mrb
-            .target_top_level(unsafe { sys::mrb_obj_ptr_func(value.0) } as *mut sys::RProc);
+        self.mrb.set_target_class_to_object(
+            unsafe { sys::mrb_obj_ptr_func(value.0) } as *mut sys::RProc
+        );
         Ok(program)
     }
 

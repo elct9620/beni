@@ -23,7 +23,7 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
     // The bound is checked where the type is declared, so a payload too
     // large fails here rather than at its first use.
     Ok(quote! {
-        const _: () = ::beni::inline_struct::Fits::<#ident>::INSIDE;
+        const _: () = ::beni::inline_struct::AssertInlineLayout::<#ident>::CHECK;
 
         const _: () = {
         #decl

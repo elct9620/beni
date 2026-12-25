@@ -169,6 +169,13 @@ impl<T: TypedData> Clone for Obj<T> {
 }
 
 impl<T: TypedData> Obj<T> {
+    fn from_inner(inner: RTypedData) -> Self {
+        Obj {
+            inner,
+            _marker: PhantomData,
+        }
+    }
+
     /// The payload as a raw pointer. Taking the pointer is safe;
     /// dereferencing it requires the data object to stay reachable and the
     /// payload to see no aliased write. Mirrors magnus's `Obj::as_ptr`.
@@ -198,10 +205,7 @@ impl<T: TypedData> Deref for Obj<T> {
 impl<T: TypedData> crate::value::private::ReprValue for Obj<T> {
     #[inline]
     unsafe fn from_value_unchecked(v: Value) -> Self {
-        Self {
-            inner: RTypedData(v),
-            _marker: PhantomData,
-        }
+        Self::from_inner(RTypedData(v))
     }
 
     const VALUE_LAYOUT: bool = true;
@@ -231,7 +235,7 @@ impl Mrb {
     /// When `class` is no data class, breaking `TypedData`'s contract. The
     /// payload is dropped first.
     pub fn wrap_as<T: TypedData>(&self, data: T, class: RClass) -> RTypedData {
-        if !crate::class::allocates_as(self, class, sys::MRB_TT_CDATA) {
+        if !crate::class::can_allocate_as(self, class, sys::MRB_TT_CDATA) {
             drop(data);
             panic!(
                 "a TypedData class cannot carry data: {}",
@@ -266,14 +270,14 @@ impl Mrb {
     /// `Ruby::obj_wrap`.
     #[inline]
     pub fn obj_wrap<T: TypedData>(&self, data: T) -> Obj<T> {
-        typed(self.wrap(data))
+        Obj::from_inner(self.wrap(data))
     }
 
     /// As `wrap_as`, answered as the typed `Obj<T>`. Mirrors magnus's
     /// `Ruby::obj_wrap_as`.
     #[inline]
     pub fn obj_wrap_as<T: TypedData>(&self, data: T, class: RClass) -> Obj<T> {
-        typed(self.wrap_as(data, class))
+        Obj::from_inner(self.wrap_as(data, class))
     }
 }
 
@@ -423,13 +427,6 @@ impl<T: core::fmt::Debug> Inspect for T {
     }
 }
 
-fn typed<T: TypedData>(inner: RTypedData) -> Obj<T> {
-    Obj {
-        inner,
-        _marker: PhantomData,
-    }
-}
-
 /// The payload of `val` as a `T`, or the `TypeError` mruby's own
 /// `mrb_data_check_type` raises for a value that is no data object,
 /// a data object of another data type, or a bare data object.
@@ -492,7 +489,7 @@ impl<T: TypedData> TryConvert for &T {
 impl<T: TypedData> TryConvert for Obj<T> {
     fn try_convert(val: Value, mrb: &Mrb) -> Result<Self, Error> {
         payload::<T>(val, mrb)?;
-        Ok(typed(RTypedData(val)))
+        Ok(Self::from_inner(RTypedData(val)))
     }
 }
 

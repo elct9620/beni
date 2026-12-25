@@ -146,9 +146,9 @@ impl<T: InlineStruct> Inline<T> {
     /// When that class's instances are not inline structs, breaking
     /// `InlineStruct`'s contract.
     pub fn new(mrb: &Mrb, data: T) -> Self {
-        let () = Fits::<T>::INSIDE;
+        let () = AssertInlineLayout::<T>::CHECK;
         let class = T::class(mrb);
-        if !crate::class::allocates_as(mrb, class, sys::MRB_TT_ISTRUCT) {
+        if !crate::class::can_allocate_as(mrb, class, sys::MRB_TT_ISTRUCT) {
             panic!(
                 "an InlineStruct class cannot carry inline structs: {}",
                 class.as_value().inspect(mrb)
@@ -170,7 +170,7 @@ impl<T: InlineStruct> Inline<T> {
 
     /// A copy of the payload.
     pub fn get(self) -> T {
-        let () = Fits::<T>::INSIDE;
+        let () = AssertInlineLayout::<T>::CHECK;
         // SAFETY: an `Inline<T>` names an inline struct of `T`, whose
         // payload holds a `T` at pointer alignment.
         unsafe { core::ptr::read(sys::mrb_istruct_ptr(self.value.as_raw()) as *const T) }
@@ -185,7 +185,7 @@ impl<T: InlineStruct> Inline<T> {
     }
 
     fn write(self, data: T) {
-        let () = Fits::<T>::INSIDE;
+        let () = AssertInlineLayout::<T>::CHECK;
         // SAFETY: as `get`; `Pod` holds no value, so the write needs no
         // write barrier.
         unsafe { core::ptr::write(sys::mrb_istruct_ptr(self.value.as_raw()) as *mut T, data) }
@@ -200,7 +200,7 @@ impl RClass {
     pub fn set_instance_inline_tt<T: InlineStruct>(self, mrb: &Mrb) -> Result<(), Error> {
         let tt = crate::class::instance_tt(self.as_internal());
         let plain = tt == sys::MRB_TT_OBJECT;
-        let own = tt == sys::MRB_TT_ISTRUCT && belongs_to::<T>(mrb, self);
+        let own = tt == sys::MRB_TT_ISTRUCT && is_inline_class_of::<T>(mrb, self);
         if !(plain || own) {
             return Err(crate::try_convert::type_error(
                 mrb,
@@ -218,19 +218,19 @@ impl RClass {
     }
 }
 
-fn belongs_to<T: InlineStruct>(mrb: &Mrb, class: RClass) -> bool {
+fn is_inline_class_of<T: InlineStruct>(mrb: &Mrb, class: RClass) -> bool {
     mrb.inline_owner(class) == Some(T::inline_type().tag())
 }
 
-/// Holds when `T` fits mruby's inline-struct payload; evaluated wherever
+/// Asserts that `T` fits mruby's inline-struct payload; evaluated wherever
 /// a payload is read or written, so a type too large does not compile,
 /// and where the `InlineStruct` macros declare one, so it fails there
 /// first.
 #[doc(hidden)]
-pub struct Fits<T>(PhantomData<T>);
+pub struct AssertInlineLayout<T>(PhantomData<T>);
 
-impl<T> Fits<T> {
-    pub const INSIDE: () = assert!(
+impl<T> AssertInlineLayout<T> {
+    pub const CHECK: () = assert!(
         core::mem::size_of::<T>() <= 3 * core::mem::size_of::<*const ()>()
             && core::mem::align_of::<T>() <= core::mem::align_of::<*const ()>(),
         "an InlineStruct payload fits three pointer widths at pointer alignment"
@@ -239,7 +239,7 @@ impl<T> Fits<T> {
 
 impl<T: InlineStruct> TryConvert for Inline<T> {
     fn try_convert(val: Value, mrb: &Mrb) -> Result<Self, Error> {
-        if val.tag() == sys::MRB_TT_ISTRUCT && belongs_to::<T>(mrb, val.class(mrb)) {
+        if val.tag() == sys::MRB_TT_ISTRUCT && is_inline_class_of::<T>(mrb, val.class(mrb)) {
             return Ok(Self {
                 value: val,
                 _marker: PhantomData,

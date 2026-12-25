@@ -1,7 +1,7 @@
 //! The `Module` trait, the registration and constant surface shared by
 //! classes and modules — beni's mirror of `magnus::module`.
 
-use crate::class::{bound_class, private, protect_register};
+use crate::class::{private, protect_register, reopen_class};
 use crate::{
     Class, Error, ExceptionClass, IntoId, MethodDef, Mrb, Object, RClass, RModule, ReprValue,
     TryConvert, TryIntoValue, Value,
@@ -28,7 +28,7 @@ pub trait Module: Object + private::ClassLike {
         superclass: RClass,
     ) -> Result<RClass, Error> {
         let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?;
-        if let Some(bound) = bound_class(mrb, self.raw(), sym, superclass) {
+        if let Some(bound) = reopen_class(mrb, self.raw(), sym, superclass) {
             return bound;
         }
         mrb.protect(|mrb| {

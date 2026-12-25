@@ -59,7 +59,7 @@ impl Mrb {
     pub fn define_class<K: IntoId>(&self, name: K, super_: RClass) -> Result<RClass, Error> {
         let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?;
         if let Some(bound) =
-            crate::class::bound_class(self, self.class_object().as_internal(), sym, super_)
+            crate::class::reopen_class(self, self.class_object().as_internal(), sym, super_)
         {
             return bound;
         }

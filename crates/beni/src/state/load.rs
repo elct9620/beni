@@ -91,7 +91,7 @@ impl Mrb {
         unsafe { (*proc_).c = core::ptr::null_mut() };
         // SAFETY: hands IREP ownership to the Proc.
         unsafe { sys::mrb_irep_decref(self.as_ptr(), irep) };
-        self.target_top_level(proc_);
+        self.set_target_class_to_object(proc_);
         // SAFETY: `proc_` is the live Proc just built, which
         // `mrb_obj_value` boxes Proc-tagged.
         Ok(unsafe {
@@ -138,7 +138,7 @@ impl Mrb {
     /// class from the frame it is created in, so a program created inside
     /// a method would otherwise define its constants in that method's
     /// class rather than at the top level.
-    pub(crate) fn target_top_level(&self, proc_: *mut sys::RProc) {
+    pub(crate) fn set_target_class_to_object(&self, proc_: *mut sys::RProc) {
         // SAFETY: `proc_` is a live Proc of this VM, and `object_class`
         // is the VM's own `Object`.
         unsafe {

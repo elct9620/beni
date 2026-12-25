@@ -159,7 +159,7 @@ where
 /// `TypeError` otherwise, and `None` for an unbound name the definition
 /// then creates. mruby's C definition is not asked here because its fetch
 /// yields a prepended class's origin include class instead of the class.
-pub(crate) fn bound_class(
+pub(crate) fn reopen_class(
     mrb: &Mrb,
     outer: *mut sys::RClass,
     name: crate::Id,
@@ -205,7 +205,7 @@ pub(crate) fn instance_tt(class: *mut sys::RClass) -> sys::mrb_vtype {
 /// `Object`, which also allocates data objects and inline structs
 /// (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`). Answered from flag reads alone, so a
 /// wrap refuses a class before allocating instead of catching the raise.
-pub(crate) fn allocates_as(mrb: &Mrb, class: RClass, tt: sys::mrb_vtype) -> bool {
+pub(crate) fn can_allocate_as(mrb: &Mrb, class: RClass, tt: sys::mrb_vtype) -> bool {
     instance_tt(class.as_internal()) == tt
         || class.as_internal() == mrb.class_object().as_internal()
 }
