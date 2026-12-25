@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.32.0](https://github.com/elct9620/beni/compare/v0.31.0...v0.32.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **vendor:** the `Beni::Tasks` block declares `dependency "wasi-sdk"` instead of `toolchain "wasi-sdk"`, both as a reference and as a definition. `Beni::Vendor::Toolchain` is `Beni::Vendor::Dependency`, and
+* **beni:** `TypedData::mark_carriers` and
+* **beni:** `ArenaScope::keep` is now `ArenaScope::escape`.
+
+### Features
+
+* **beni:** let a value escape an arena scope by that name ([68c2c45](https://github.com/elct9620/beni/commit/68c2c456c1400015463b2519de723ffda3b73724))
+* **beni:** register a type's classes and call its instances data objects ([c8ca3e9](https://github.com/elct9620/beni/commit/c8ca3e906a4d2b1b5ceadfe7aa28c3ac96447765))
+* **vendor:** declare vendored components as dependencies ([a628558](https://github.com/elct9620/beni/commit/a6285588c769abbc75ef467599ca2e6ace535823))
+
+
+### Bug Fixes
+
+* **beni:** root any number of BoxValue guards before mruby 4.1 ([efcb3ef](https://github.com/elct9620/beni/commit/efcb3ef73a2b0581a5f9f4d15c00525e52b9143e))
+
+
+### Performance Improvements
+
+* **beni:** rewrite the root table's slots without a protect frame ([314210e](https://github.com/elct9620/beni/commit/314210efcc754203ea36c617b42763e01d33d4fb))
+
+
+### Reverts
+
+* **vendor:** declare a target's toolchain as toolchain ([a367072](https://github.com/elct9620/beni/commit/a36707220f7e5852e26970ee81720f6fdda6def4))
+
 ## [0.31.0](https://github.com/elct9620/beni/compare/v0.30.0...v0.31.0) (2026-12-19)
 
 
