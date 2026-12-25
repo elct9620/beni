@@ -41,7 +41,7 @@ module Beni
       end
     end
 
-    def test_vendor_clean_removes_a_toolchain_no_longer_selected
+    def test_vendor_clean_removes_a_dependency_no_longer_selected
       with_vendor_fixture do |dir, _unpacked, _cache|
         staged_before = File.join(dir, "wasi-sdk")
         FileUtils.mkdir_p(staged_before)
@@ -68,7 +68,7 @@ module Beni
 
     private
 
-    # Builds a disposable vendor tree (one unpacked toolchain dir plus
+    # Builds a disposable vendor tree (one unpacked dependency dir plus
     # the tarball cache) and defines the beni:* tasks against it, so
     # the cleanup tasks can be invoked for real.
     def with_vendor_fixture

@@ -10,7 +10,7 @@ module Beni
     # +(tarball, top_level_dir, final_dir, version)+ configuration; reuse is
     # not supported and not needed by +Beni::Tasks+.
     #
-    # A version mismatch (toolchain bump) forces a clean re-extract, so the
+    # A version mismatch (dependency bump) forces a clean re-extract, so the
     # unpacked tree never lags the selected version. Public contract is the
     # single +#prepare+ entry point; the staging-directory step is internal.
     class Tarball

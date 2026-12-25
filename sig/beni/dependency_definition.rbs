@@ -1,5 +1,5 @@
 module Beni
-  class ToolchainDefinition
+  class DependencyDefinition
     attr_reader name: String
     attr_reader version: String
     attr_reader sha256: String | Hash[String, String]

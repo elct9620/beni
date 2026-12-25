@@ -1,6 +1,6 @@
 module Beni
   module Vendor
-    class Toolchain
+    class Dependency
       attr_reader name: String
       attr_reader version_label: String
       attr_reader base_url: String

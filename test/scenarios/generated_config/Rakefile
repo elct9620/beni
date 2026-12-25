@@ -6,7 +6,7 @@
 # `rake beni:config` to materialize the configured version's upstream
 # default config, edits the generated file — here appending a
 # wasm32-wasip1 cross target, which also pulls in the wasi-sdk
-# toolchain — and points Beni::Tasks at it. Unlike the repo-root
+# dependency — and points Beni::Tasks at it. Unlike the repo-root
 # Rakefile (whose config is committed), this drives the generate →
 # edit → build chain through the gem's task interface alone. Run from
 # this directory:
@@ -26,7 +26,7 @@ TASKS = Beni::Tasks.new do
 
   target :host
   target :wasi do
-    toolchain "wasi-sdk"
+    dependency "wasi-sdk"
   end
 end
 

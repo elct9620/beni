@@ -40,7 +40,7 @@ module Beni
         assert_equal "#{@digest}\n", File.read("#{@path}.sha256")
       end
 
-      # A nil checksum reaches +Checksum+ whenever a toolchain resolves
+      # A nil checksum reaches +Checksum+ whenever a dependency resolves
       # no built-in or override hash; it must take the same TOFU path as
       # an empty string.
       def test_pins_sidecar_on_first_use_when_expected_sha_is_nil

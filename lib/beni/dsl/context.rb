@@ -3,7 +3,7 @@
 module Beni
   module DSL
     # Top-level vocabulary of the +Beni::Tasks.new+ block. Collects the
-    # scalar settings, target declarations, and toolchain definitions —
+    # scalar settings, target declarations, and dependency definitions —
     # validating each declaration eagerly — and resolves them into the
     # +Configuration+ the task-definition phase consumes.
     class Context
@@ -26,7 +26,7 @@ module Beni
       end
 
       # A +target <name>+ declaration; the optional block holds the
-      # target's toolchain references.
+      # target's dependency references.
       def target(name, &block)
         key = name.to_s
         raise Error, "duplicate `target` declaration #{key.inspect}" if @targets.key?(key)
@@ -36,17 +36,17 @@ module Beni
         @targets[key] = Target.new(name: key, references: references)
       end
 
-      # A top-level +toolchain <name>+ — always a definition, so the
+      # A top-level +dependency <name>+ — always a definition, so the
       # block is part of the grammar and +mruby+ is never definable.
-      def toolchain(name, &block)
+      def dependency(name, &block)
         key = name.to_s
-        raise Error, "top-level `toolchain #{key.inspect}` must carry a definition block" unless block
+        raise Error, "top-level `dependency #{key.inspect}` must carry a definition block" unless block
         if key == "mruby"
-          raise Error, "a toolchain definition never names \"mruby\" — select it with the `version` setting"
+          raise Error, "a dependency definition never names \"mruby\" — select it with the `version` setting"
         end
 
-        DSL.assert_known_toolchain!(key)
-        raise Error, "duplicate toolchain definition #{key.inspect}" if @definitions.key?(key)
+        DSL.assert_known_dependency!(key)
+        raise Error, "duplicate dependency definition #{key.inspect}" if @definitions.key?(key)
 
         @definitions[key] = DefinitionContext.collect(key, &block)
       end
@@ -58,7 +58,7 @@ module Beni
           vendor_dir: resolved_vendor_dir,
           build_config: resolved_build_config,
           targets: resolved_targets,
-          toolchains: selected_names.map { |name| selected_toolchain(name) }
+          dependencies: selected_names.map { |name| selected_dependency(name) }
         )
       end
 
@@ -91,28 +91,28 @@ module Beni
       # first.
       def selected_names
         references = @targets.values.flat_map(&:references)
-        dependencies = references.flat_map { |name| Vendor::DEPENDENCIES.fetch(name, []) }
+        dependencies = references.flat_map { |name| Vendor::TRANSITIVE_DEPENDENCIES.fetch(name, []) }
         parts = Vendor::MRUBY_SOURCE_PARTS.select do |name|
           @definitions.key?(name) || Vendor.source_part_pair(name, mruby_version)
         end
         (%w[mruby] + references + dependencies + parts).uniq
       end
 
-      def selected_toolchain(name)
+      def selected_dependency(name)
         definition = @definitions[name]
-        return definition_toolchain(definition) if definition
+        return definition_dependency(definition) if definition
 
         part = Vendor.source_part_pair(name, mruby_version)
-        return SelectedToolchain.new(name: name, **part) if part
+        return SelectedDependency.new(name: name, **part) if part
 
         version = name == "mruby" ? mruby_version : Vendor.built_in_version(name)
-        SelectedToolchain.new(name: name, version: version, sha256: Vendor.built_in_sha256(name, version))
+        SelectedDependency.new(name: name, version: version, sha256: Vendor.built_in_sha256(name, version))
       end
 
-      def definition_toolchain(definition)
+      def definition_dependency(definition)
         name = definition.name
         version = definition.version
-        SelectedToolchain.new(name:, version:, sha256: Vendor.platform_sha256(definition.sha256, name:, version:))
+        SelectedDependency.new(name:, version:, sha256: Vendor.platform_sha256(definition.sha256, name:, version:))
       end
 
       def mruby_version

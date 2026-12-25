@@ -7,8 +7,8 @@ require "beni/tasks"
 require_relative "fresh_rake_application"
 
 module Beni
-  # The tasks on a build platform a selected toolchain's built-in pair
-  # vendors no tarball for: they load, and only setting that toolchain
+  # The tasks on a build platform a selected dependency's built-in pair
+  # vendors no tarball for: they load, and only setting that dependency
   # up is refused, before anything downloads.
   class TestTasksUnvendoredPlatform < Minitest::Test
     include FreshRakeApplication
@@ -16,7 +16,7 @@ module Beni
     UNVENDORED_PLATFORM = "riscv64-linux"
 
     PER_PLATFORM_DEFINITION = proc do
-      toolchain "wasi-sdk" do
+      dependency "wasi-sdk" do
         version "30.0"
         sha256 "arm64-macos" => "cafe"
       end
@@ -33,7 +33,7 @@ module Beni
       end
     end
 
-    def test_setting_up_the_toolchain_names_it_and_the_platform_and_downloads_nothing
+    def test_setting_up_the_dependency_names_it_and_the_platform_and_downloads_nothing
       on_unvendored_platform do |dir|
         error = assert_raises(Error) { capture_io { Rake::Task["beni:vendor:setup:wasi_sdk"].invoke } }
 
@@ -71,7 +71,7 @@ module Beni
     def load_wasi_tasks(dir, declarations)
       Tasks.new do
         vendor_dir dir
-        target(:wasi) { toolchain "wasi-sdk" }
+        target(:wasi) { dependency "wasi-sdk" }
         instance_exec(&declarations) if declarations
       end
     end

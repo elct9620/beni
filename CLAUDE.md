@@ -119,8 +119,8 @@ The repo dogfoods its own gem: the Rakefile wires `Beni::Tasks` with the verific
 | Lint every verification config (after `rust:verify`) | `bundle exec rake rust:clippy` |
 | Build vendored mruby (both targets) | `bundle exec rake beni:build` |
 | Point the chain at another mruby release | `BENI_MRUBY_VERSION=4.0.0 bundle exec rake beni:build` |
-| Stage toolchains only | `bundle exec rake beni:vendor:setup` |
-| Remove build trees / toolchains / everything | `rake beni:clean` / `beni:vendor:clean` / `beni:vendor:clobber` |
+| Stage dependencies only | `bundle exec rake beni:vendor:setup` |
+| Remove build trees / dependencies / everything | `rake beni:clean` / `beni:vendor:clean` / `beni:vendor:clobber` |
 | Run a consumer scenario | `cd test/scenarios/default_host && rake scenario:setup beni:build scenario:verify` |
 | Interactive console | `bin/console` |
 
@@ -141,7 +141,7 @@ Config     Beni::BuildConfig                 L0  sys (beni_sys::* + helpers)
   │          (beni:config: copies the      ──────────────────────────────
   │          staged upstream default)
 Vendor     Beni::Vendor façade →          beni-sys  bindgen FFI surface
-             Vendor::{Toolchain,            build.rs: archive discovery ·
+             Vendor::{Dependency,           build.rs: archive discovery ·
              Downloader, Checksum,          flags.mak parse · bindgen +
              Tarball}                       wrap_static_fns (single C TU) ·
                                             links = "mruby" (one linker)
@@ -162,7 +162,7 @@ Vendor     Beni::Vendor façade →          beni-sys  bindgen FFI surface
 
 - **† carried by a capability feature.** A capability mruby keeps in a gem rather than its core sits behind a cargo feature on the `beni` crate — `compiler` (`Ccontext` and `Mrb::eval`) is the first, on by default. Declared, never probed: the crate reads no gem inventory, so an item is gated by what a consumer asked for and not by what the archive happens to carry. A feature carries operations and never the shapes their results are reported in, which is why `ParseMessage` and `Error::Syntax` stay ungated — `Error` has one shape in every build. `api:surface` reads the same axis: it expects a gated item in the surface test fn gated on its feature. A dependency feature is the second axis beside it: conversions to a third-party crate's types, off by default and gated as magnus gates the same integration — `bytes` (`TryConvert` / `IntoValue` for `bytes::Bytes`) is the first.
 - **The gem never reads the build config** — the config owns target definitions; beni only verifies that declared targets produced their artifacts.
-- **`Beni::Vendor::Toolchain` is a declarative `Data` value** exposing the fetch → verify → install pipeline; `Beni::Tasks` loops it into `file`/`task` declarations. A new tarball-based toolchain is a factory method registered in `Vendor::TOOLCHAIN_FACTORIES`.
+- **`Beni::Vendor::Dependency` is a declarative `Data` value** exposing the fetch → verify → install pipeline; `Beni::Tasks` loops it into `file`/`task` declarations. A new tarball-based dependency is a factory method registered in `Vendor::DEPENDENCY_FACTORIES`.
 - **`beni-sys/build.rs` is the only consumer of `MRUBY_LIB_DIR` / `WASI_SDK_PATH`** — libclang and discovery logic stay a sys-only build concern.
 - **Widths, the debug hooks, bigint, and the release are read, not declared.** They are ABI facts, not capabilities — `mruby-bigint` is a gem, but its `MRB_USE_BIGINT` reshapes core integer paths: `beni-sys` publishes each from its bindings as `links` metadata, and `beni/build.rs` turns them into cfgs. `mrb_int64`, `mrb_bigint`, and `mrb_float32` admit a Rust number into a `Value` only where every value it holds fits. `mrb_debug_hook` carries the code fetch hook and `TraceArg`, while the frame inspector exists in every build. `api:surface` expects the hook's items in the surface test fn gated on the same cfg. The rb-sys-shaped `mruby_{lt,lte,eq,gte,gt}_X_Y` gate release-dependent behavior on the differing statement or on an item pair sharing one name, as magnus places them, so an item is never named after a release; a C-side difference stays in `wrapper.h` behind `MRUBY_RELEASE_NO`. Width-dependent conversions stay lint-clean under both widths by spelling the target as `sys::mrb_int` (or an identity per width) — clippy flags a conversion only when a concrete target type equals its source.
 - The typed `mrb_func_t` at the `beni` crate root uses `Value` slots. `class::protect_register` transmutes it to the raw `sys::mrb_func_t` for every registration, sound because `Value` is `#[repr(transparent)]` over `mrb_value`.

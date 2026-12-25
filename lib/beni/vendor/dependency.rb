@@ -5,13 +5,13 @@ require "fileutils"
 module Beni
   module Vendor
     # Declarative value object describing a tarball-style vendored
-    # toolchain. Captures the +(remote, cache, unpacked)+ triple anchored
+    # dependency. Captures the +(remote, cache, unpacked)+ triple anchored
     # on +vendor_dir+, and exposes the three pipeline stages (+#fetch+,
     # +#verify+, +#install+) that +Beni::Tasks+ wires into +file+ /
     # +task+ declarations.
     #
-    # A new tarball-based toolchain is a factory method in +Beni::Vendor+
-    # registered in +TOOLCHAIN_FACTORIES+, with a built-in pair or a place
+    # A new tarball-based dependency is a factory method in +Beni::Vendor+
+    # registered in +DEPENDENCY_FACTORIES+, with a built-in pair or a place
     # in +MRUBY_SOURCE_PARTS+; the rake DSL loop in +Beni::Tasks+
     # picks it up automatically.
     #
@@ -33,15 +33,15 @@ module Beni
     #   * +vendor_dir+    — root of the vendor tree; anchors +final_dir+
     #                       and +tarball_path+.
     #   * +staged_dir+    — where the unpacked tree lands, relative to
-    #                       +vendor_dir+; defaults to +name+. A toolchain
+    #                       +vendor_dir+; defaults to +name+. A dependency
     #                       completing another's tree names a path inside
     #                       it.
-    #   * +expected_sha256+ — the toolchain's selected checksum (resolved
+    #   * +expected_sha256+ — the dependency's selected checksum (resolved
     #                       by +Beni::Vendor+ from the built-in pair or a
     #                       consumer override); +nil+ falls to TOFU
     #                       sidecar pinning in +Checksum#verify_or_pin+,
     #                       and an +UnvendoredChecksum+ refuses setup.
-    class Toolchain <
+    class Dependency <
       Data.define(:name, :version_label, :base_url, :tarball_name, :top_level_dir, :vendor_dir, :staged_dir,
                   :expected_sha256)
       def initialize(name:, staged_dir: name, **fields)
@@ -75,7 +75,7 @@ module Beni
       # Download the tarball into +tarball_path+ and verify its SHA256.
       # Intended as the body of the +file tarball_path+ rake task; the
       # task's mtime-based caching avoids re-downloading on a cache hit.
-      # A toolchain with no checksum for the build platform is refused
+      # A dependency with no checksum for the build platform is refused
       # before anything downloads.
       def fetch
         expected_checksum

@@ -222,11 +222,11 @@ jobs:
       # The verify job already proves the download per platform. The key
       # carries the series, the built-in pairs and the supported list, and
       # a hit still verifies checksums.
-      - name: Cache the scenario's toolchain tarballs
+      - name: Cache the scenario's dependency tarballs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: test/scenarios/${{ matrix.cell.scenario }}/vendor/.cache
-          key: toolchains-${{ matrix.cell.scenario }}-${{ matrix.mruby.series }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lib/beni/vendor/built_in_pairs.rb', 'tasks/support/beni_coverage/releases.rb') }}
+          key: dependencies-${{ matrix.cell.scenario }}-${{ matrix.mruby.series }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lib/beni/vendor/built_in_pairs.rb', 'tasks/support/beni_coverage/releases.rb') }}
       - name: Build through the gem's task interface
         run: rake scenario:setup beni:build scenario:verify
         working-directory: test/scenarios/${{ matrix.cell.scenario }}

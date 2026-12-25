@@ -3,7 +3,7 @@
 module Beni
   module Vendor
     # ---- Built-in pairs ----------------------------------------------------
-    # The version and checksum pair this release vendors per toolchain.
+    # The version and checksum pair this release vendors per dependency.
     # wasi-sdk ships one tarball per build platform, so its checksum is
     # keyed by +BUILD_PLATFORM+ (values from the GitHub release asset
     # digests); mruby's source archive is host-agnostic with a single

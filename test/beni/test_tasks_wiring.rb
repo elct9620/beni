@@ -8,7 +8,7 @@ require_relative "fresh_rake_application"
 module Beni
   # Pins the joins between the task definitions and their collaborators:
   # the +beni:build+ action driving the builder, and the resolved
-  # toolchain selections reaching the Vendor pipeline.
+  # dependency selections reaching the Vendor pipeline.
   class TestTasksWiring < Minitest::Test
     include FreshRakeApplication
 
@@ -47,7 +47,7 @@ module Beni
     # Widens visibility so tests can observe the Vendor values the task
     # definitions were wired from.
     class InspectableTasks < Tasks
-      public :vendor_toolchains
+      public :vendor_dependencies
     end
 
     def test_build_executes_the_builder
@@ -58,10 +58,10 @@ module Beni
       assert_equal 1, tasks.recording_builder.ensure_built_calls
     end
 
-    def test_vendor_toolchains_carry_the_resolved_pair_into_the_pipeline
+    def test_vendor_dependencies_carry_the_resolved_pair_into_the_pipeline
       tasks = overridden_wasi_sdk_tasks
 
-      wasi = tasks.vendor_toolchains.find { |toolchain| toolchain.name == "wasi-sdk" }
+      wasi = tasks.vendor_dependencies.find { |dependency| dependency.name == "wasi-sdk" }
 
       assert_equal "wasi-sdk-34.0-#{Vendor::BUILD_PLATFORM}.tar.gz", wasi.tarball_name
       assert_equal "ab" * 32, wasi.expected_sha256
@@ -73,11 +73,11 @@ module Beni
     def overridden_wasi_sdk_tasks
       InspectableTasks.new do
         vendor_dir VENDOR_DIR
-        toolchain "wasi-sdk" do
+        dependency "wasi-sdk" do
           version "34.0"
           sha256 "ab" * 32
         end
-        target(:wasi) { toolchain "wasi-sdk" }
+        target(:wasi) { dependency "wasi-sdk" }
       end
     end
   end

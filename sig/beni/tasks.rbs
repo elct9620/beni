@@ -1,7 +1,7 @@
 module Beni
   class Tasks < Rake::TaskLib
     @builder: Builder?
-    @vendor_toolchains: Array[Vendor::Toolchain]?
+    @vendor_dependencies: Array[Vendor::Dependency]?
 
     attr_reader configuration: Configuration
 
@@ -11,7 +11,7 @@ module Beni
 
     def builder: () -> Builder
 
-    def vendor_toolchains: () -> Array[Vendor::Toolchain]
+    def vendor_dependencies: () -> Array[Vendor::Dependency]
 
     def define: () -> void
 
@@ -23,9 +23,9 @@ module Beni
 
     def define_vendor_clean_tasks: () -> void
 
-    def define_toolchain_tasks: (Vendor::Toolchain toolchain) -> void
+    def define_dependency_tasks: (Vendor::Dependency dependency) -> void
 
-    def enclosing_setup_tasks: (Vendor::Toolchain toolchain) -> Array[String]
+    def enclosing_setup_tasks: (Vendor::Dependency dependency) -> Array[String]
 
     def define_build_task: () -> void
 

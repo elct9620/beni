@@ -7,9 +7,9 @@ require_relative "demo_kit"
 
 module Beni
   module Vendor
-    # Pins +Toolchain#fetch+'s download-then-verify ordering: a freshly
+    # Pins +Dependency#fetch+'s download-then-verify ordering: a freshly
     # downloaded tarball is checked before anything can unpack it.
-    class TestToolchainFetch < Minitest::Test
+    class TestDependencyFetch < Minitest::Test
       # Stands in for the network at the downloader seam: "downloads"
       # by writing fixed bytes into the cache.
       class FixedBytesDownloader
@@ -29,7 +29,7 @@ module Beni
         end
       end
 
-      class ScriptedToolchain < Toolchain
+      class ScriptedDependency < Dependency
         private
 
         def downloader
@@ -38,7 +38,7 @@ module Beni
       end
 
       def setup
-        @dir = Dir.mktmpdir("beni-toolchain-fetch")
+        @dir = Dir.mktmpdir("beni-dependency-fetch")
         @vendor_dir = File.join(@dir, "vendor")
         FixedBytesDownloader.downloads.clear
       end
@@ -48,40 +48,40 @@ module Beni
       end
 
       def test_fetch_downloads_and_pins_the_tarball
-        toolchain = build_toolchain(expected_sha256: nil)
+        dependency = build_dependency(expected_sha256: nil)
 
-        capture_io { toolchain.fetch }
+        capture_io { dependency.fetch }
 
-        assert_equal "tarball-bytes", File.read(toolchain.tarball_path)
-        assert_path_exists "#{toolchain.tarball_path}.sha256"
+        assert_equal "tarball-bytes", File.read(dependency.tarball_path)
+        assert_path_exists "#{dependency.tarball_path}.sha256"
       end
 
       def test_fetch_aborts_when_the_download_fails_verification
-        toolchain = build_toolchain(expected_sha256: "0" * 64)
+        dependency = build_dependency(expected_sha256: "0" * 64)
 
-        error = assert_raises(Beni::Error) { capture_io { toolchain.fetch } }
+        error = assert_raises(Beni::Error) { capture_io { dependency.fetch } }
 
         assert_match(/checksum mismatch/, error.message)
-        refute_path_exists toolchain.final_dir
-        refute_path_exists toolchain.tarball_path
+        refute_path_exists dependency.final_dir
+        refute_path_exists dependency.tarball_path
       end
 
       def test_install_drops_a_cached_tarball_that_fails_verification
-        toolchain = build_toolchain(expected_sha256: "0" * 64)
-        FileUtils.mkdir_p(File.dirname(toolchain.tarball_path))
-        File.write(toolchain.tarball_path, "stale-bytes")
+        dependency = build_dependency(expected_sha256: "0" * 64)
+        FileUtils.mkdir_p(File.dirname(dependency.tarball_path))
+        File.write(dependency.tarball_path, "stale-bytes")
 
-        assert_raises(Beni::Error) { capture_io { toolchain.install } }
+        assert_raises(Beni::Error) { capture_io { dependency.install } }
 
-        refute_path_exists toolchain.final_dir
-        refute_path_exists toolchain.tarball_path
+        refute_path_exists dependency.final_dir
+        refute_path_exists dependency.tarball_path
       end
 
       def test_fetch_refuses_a_missing_platform_checksum_before_downloading
         missing = UnvendoredChecksum.new(name: "demo-kit", version: "1.0", platform: "x86_64-windows")
-        toolchain = build_toolchain(expected_sha256: missing)
+        dependency = build_dependency(expected_sha256: missing)
 
-        error = assert_raises(Beni::Error) { capture_io { toolchain.fetch } }
+        error = assert_raises(Beni::Error) { capture_io { dependency.fetch } }
 
         assert_includes error.message, "demo-kit"
         assert_includes error.message, "x86_64-windows"
@@ -90,8 +90,8 @@ module Beni
 
       private
 
-      def build_toolchain(expected_sha256:)
-        ScriptedToolchain.new(**DEMO_KIT, vendor_dir: @vendor_dir, expected_sha256:)
+      def build_dependency(expected_sha256:)
+        ScriptedDependency.new(**DEMO_KIT, vendor_dir: @vendor_dir, expected_sha256:)
       end
     end
   end

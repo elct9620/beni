@@ -3,9 +3,9 @@ module Beni
     attr_reader vendor_dir: String
     attr_reader build_config: String?
     attr_reader targets: Array[String]
-    attr_reader toolchains: Array[SelectedToolchain]
+    attr_reader dependencies: Array[SelectedDependency]
 
-    def initialize: (vendor_dir: String, build_config: String?, targets: Array[String], toolchains: Array[SelectedToolchain]) -> void
+    def initialize: (vendor_dir: String, build_config: String?, targets: Array[String], dependencies: Array[SelectedDependency]) -> void
 
     def mruby_version: () -> String
   end

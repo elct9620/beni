@@ -27,7 +27,7 @@ Each row names a mechanism and its effect.
 | `rake beni:build` | a Rust project produces the archive without vendoring mruby source or scripting tarball downloads |
 | `conf.toolchain :wasi` | once a target declaration references `wasi-sdk`, a build config cross-compiles for a wasm32 WASI target, `wasm32-wasip1` unless it names another |
 | wasm32 WASI cross-compile settings | come with the mruby release, or with beni for a release carrying none, instead of living hand-maintained inside the consumer's config |
-| one installed beni release | the same `version`, `build_config`, `target`, and `toolchain` declarations always build the same way: same toolchain versions, compile flags, and staged layout |
+| one installed beni release | the same `version`, `build_config`, `target`, and `dependency` declarations always build the same way: same dependency versions, compile flags, and staged layout |
 | documentation host | renders the published crates without an archive, so the typed surface can be read before a build chain exists to try it against |
 | disabling default features | a project embedding mruby without a gem a capability feature carries — compiling Ruby at run time, running fibers — drops the surface that needs that gem, rather than linking code it never calls |
 
@@ -68,7 +68,7 @@ One repository; the gem and the three published crates release in lockstep under
 | `beni-macros` crate | crates.io | the `beni` crate's attribute and derive macros, reached through the `beni` crate's re-exports as `magnus`'s are through `magnus` |
 | `beni-tests` crate | not published | the `beni` crate's behavior suite, held outside the crate so each test reaches it through public paths alone |
 
-Responsibility boundary: the gem stages toolchains and archives; `beni-sys` binds them. The `beni` crate is the only package consumers write Rust against. `beni-macros` is reached through it: its macros are named through `beni` and expand to code against it. A consumer whose own build gates on the archive depends on `beni-sys` directly as well, its build script reading the width, release, debug-hook, and bigint metadata it publishes, as a `magnus` consumer reads `rb-sys`'s.
+Responsibility boundary: the gem stages dependencies and archives; `beni-sys` binds them. The `beni` crate is the only package consumers write Rust against. `beni-macros` is reached through it: its macros are named through `beni` and expand to code against it. A consumer whose own build gates on the archive depends on `beni-sys` directly as well, its build script reading the width, release, debug-hook, and bigint metadata it publishes, as a `magnus` consumer reads `rb-sys`'s.
 
 `beni-tests` ships to no one; it holds the `beni` crate's behavior from where a consumer stands. What no consumer can observe — an invariant internal to the crate — stays tested inside it.
 
@@ -87,10 +87,10 @@ Beni::Tasks.new do
 
   target :host
   target :wasi do
-    toolchain "wasi-sdk"
+    dependency "wasi-sdk"
   end
 
-  toolchain "wasi-sdk" do
+  dependency "wasi-sdk" do
     version "33.0"
     sha256 "arm64-macos" => "…", "x86_64-linux" => "…"
   end
@@ -103,15 +103,15 @@ Relative `vendor_dir` and `build_config` paths resolve against the Rakefile's wo
 
 | Setting | Declared as | Default |
 |---|---|---|
-| `vendor_dir` | `vendor_dir <path>` — where toolchains unpack and mruby builds | `vendor/` under the Rakefile's working directory |
+| `vendor_dir` | `vendor_dir <path>` — where dependencies unpack and mruby builds | `vendor/` under the Rakefile's working directory |
 | `version` | `version <string>` — the mruby release version to download | `"4.0.0"` |
 | `build_config` | `build_config <path>` — mruby build-config file path | undeclared — mruby's untouched upstream default config |
-| targets | target declaration, optionally with a block of toolchain references | `host` when no target declaration appears |
-| toolchains | toolchain reference inside a target block; toolchain definition at the top level | selection is reference-driven, `prism` excepted; every toolchain other than `mruby` defaults to its built-in pair |
+| targets | target declaration, optionally with a block of dependency references | `host` when no target declaration appears |
+| dependencies | dependency reference inside a target block; dependency definition at the top level | selection is reference-driven, `prism` excepted; every dependency other than `mruby` defaults to its built-in pair |
 
 Target names match the `MRuby::Build.new(<name>)` names in the config; mruby names a build defined without a name `host`. Any target declaration replaces the `host` default; the declared set is the whole set.
 
-`BENI_VENDOR_BASE_URL`, set to a non-empty URL, moves every toolchain download to a mirror: each tarball is fetched from that URL joined with the tarball's own file name. The selected checksum verifies a mirrored tarball as it verifies any other.
+`BENI_VENDOR_BASE_URL`, set to a non-empty URL, moves every dependency download to a mirror: each tarball is fetched from that URL joined with the tarball's own file name. The selected checksum verifies a mirrored tarball as it verifies any other.
 
 #### Task Outcomes
 
@@ -119,11 +119,11 @@ Each task leaves this state.
 
 | Task | Outcome |
 |---|---|
-| `beni:build` | toolchains staged, the archive built per target |
+| `beni:build` | dependencies staged, the archive built per target |
 | `beni:clean` | every mruby build tree removed, declared or not, the vendored source and mruby's cloned gem sources kept |
 | `beni:config` | self-contained, editable build config generated at the `build_config` path |
-| `beni:vendor:setup` | selected toolchains downloaded and unpacked; a wasi toolchain file in place when `wasi-sdk` is selected |
-| `beni:vendor:clean` | every toolchain beni stages removed, selected or not, the tarball cache kept |
+| `beni:vendor:setup` | selected dependencies downloaded and unpacked; a wasi toolchain file in place when `wasi-sdk` is selected |
+| `beni:vendor:clean` | every dependency beni stages removed, selected or not, the tarball cache kept |
 | `beni:vendor:clobber` | vendor tree removed entirely, tarball cache included |
 
 #### Behaviors
@@ -132,26 +132,26 @@ The tasks keep these contracts.
 
 | Behavior | Contract |
 |---|---|
-| Version convergence | The vendor tree converges on each toolchain's selected version: `beni:vendor:setup` replaces a staged toolchain at any other version, and `beni:build` rebuilds the archives; a stale toolchain never survives a version change. |
-| Toolchain unpack | `beni:vendor:setup` unpacks from the tarball cache, downloading only the selected versions' tarballs it lacks; every unpacked tarball, cached or fresh, must match its toolchain's selected checksum. |
-| Toolchain selection | The selected set is every target declaration's toolchain references plus the transitive dependencies beni resolves automatically (referencing `wasi-sdk` implies `mruby`); `mruby` is always selected. `prism` is selected when the selected mruby version's release series has a built-in prism pair, or by a `prism` definition; any other toolchain definition selects nothing by itself, and one for a toolchain nothing references is inert. |
+| Version convergence | The vendor tree converges on each dependency's selected version: `beni:vendor:setup` replaces a staged dependency at any other version, and `beni:build` rebuilds the archives; a stale dependency never survives a version change. |
+| Dependency unpack | `beni:vendor:setup` unpacks from the tarball cache, downloading only the selected versions' tarballs it lacks; every unpacked tarball, cached or fresh, must match its dependency's selected checksum. |
+| Dependency selection | The selected set is every target declaration's dependency references plus the transitive dependencies beni resolves automatically (referencing `wasi-sdk` implies `mruby`); `mruby` is always selected. `prism` is selected when the selected mruby version's release series has a built-in prism pair, or by a `prism` definition; any other dependency definition selects nothing by itself, and one for a dependency nothing references is inert. |
 | Build & verify | `beni:build` builds every target the build config defines, then verifies each declared target produced its compile-flags sidecar and the archive that sidecar names; a target no `target` declaration names is not verified. The config owns the target definitions; beni never reads it. |
-| Staged path | Toolchains unpack at their own names under the vendor tree (the mruby source at `mruby/`), `prism` excepted, which unpacks as the prism tree; each target's archive and compile-flags sidecar stage at `mruby/build/<name>/lib/` — the staged path. |
+| Staged path | Dependencies unpack at their own names under the vendor tree (the mruby source at `mruby/`), `prism` excepted, which unpacks as the prism tree; each target's archive and compile-flags sidecar stage at `mruby/build/<name>/lib/` — the staged path. |
 | Archive auto-discovery | The crates auto-discover only the `host` build's archive, serving host cargo targets; any other is reachable only via `MRUBY_LIB_DIR`. |
 | Compile-flags sidecar | Every build writes each archive's sidecar; it is the single ABI-alignment channel to the crates. |
 
 #### Version Selection
 
-`version` selects mruby; a toolchain definition never names `mruby`. Every other toolchain's selected version and checksum default to its built-in pair, and a toolchain definition replaces both. `prism`'s built-in pair is the one vendored for the selected mruby version's release series; for a series with none, only a definition selects `prism`. A toolchain released as one tarball per build platform downloads the build platform's tarball.
+`version` selects mruby; a dependency definition never names `mruby`. Every other dependency's selected version and checksum default to its built-in pair, and a dependency definition replaces both. `prism`'s built-in pair is the one vendored for the selected mruby version's release series; for a series with none, only a definition selects `prism`. A dependency released as one tarball per build platform downloads the build platform's tarball.
 
 | Source | Selected checksum |
 |---|---|
 | mruby, default `version` | the one the installed release vendors |
 | mruby, any other `version` | the pin that `version`'s first download establishes |
 | built-in pair | its checksum; per-platform: the downloaded tarball's |
-| toolchain definition | its `sha256`: a single one on every build platform; per-platform: the build platform's |
+| dependency definition | its `sha256`: a single one on every build platform; per-platform: the build platform's |
 
-A per-platform built-in pair or toolchain definition carries one checksum per tarball, keyed by build platform; a single `sha256` matches one tarball, so a per-platform toolchain defined with one fails checksum verification on every other build platform. A per-platform pair or definition lacking the build platform's checksum names the toolchain and platform and downloads nothing. No other platform's checksum or tarball stands in. The mruby pin persists alongside the tarball cache and shares its lifecycle; once `beni:vendor:clobber` removes both, the next download establishes a new pin.
+A per-platform built-in pair or dependency definition carries one checksum per tarball, keyed by build platform; a single `sha256` matches one tarball, so a per-platform dependency defined with one fails checksum verification on every other build platform. A per-platform pair or definition lacking the build platform's checksum names the dependency and platform and downloads nothing. No other platform's checksum or tarball stands in. The mruby pin persists alongside the tarball cache and shares its lifecycle; once `beni:vendor:clobber` removes both, the next download establishes a new pin.
 
 #### Wasi Toolchain File
 
@@ -171,7 +171,7 @@ mruby releases whose compiler gem parses with Prism carry it as a git submodule,
 
 | Aspect | Contract |
 |---|---|
-| Selected | when the selected mruby version's release series has a built-in prism pair, or by a top-level `prism` definition; never by a toolchain reference |
+| Selected | when the selected mruby version's release series has a built-in prism pair, or by a top-level `prism` definition; never by a dependency reference |
 | Built-in pair | keyed by a release series: the commit its releases' submodule records; none for a series whose compiler gem does not parse with Prism, nor for a series the installed beni vendors no pair for. A release whose submodule records a commit other than its series' pair builds only with a `prism` definition |
 | `version` | a `ruby/prism` commit; beni stages a definition's as given, without comparing it to the commit the mruby release's submodule records |
 | Source | that commit's `ruby/prism` source tarball, verified against the selected checksum |
@@ -259,7 +259,7 @@ The crate supports these configurations.
 | boxing | word boxing, no boxing |
 | language standard | any under which mruby declares its never-returning functions as never-returning |
 
-That is the standard in effect under each of mruby's own toolchains, whether set or the compiler's default. A standard losing that form leaves those declarations in a shape the bindings do not carry, and the typed wrapper's diverging raise does not compile. Binding generation parses under the standard the sidecar names. Where it names none, the archive was built under its compiler's default, which binding generation's own toolchain need not share. Binding generation then parses under a standard that keeps the form, not under that toolchain's default.
+That is the standard in effect under each of mruby's own toolchains, whether set or the compiler's default. A standard losing that form leaves those declarations in a shape the bindings do not carry, and the typed wrapper's diverging raise does not compile. Binding generation parses under the standard the sidecar names. Where it names none, the archive was built under its compiler's default, which binding generation's own toolchain need not share. Binding generation then parses under a standard that keeps the form, not under that dependency's default.
 
 #### Width Metadata
 
@@ -2552,18 +2552,18 @@ as `>= 4.1` or `< 4.1`.
 
 | Scenario | Behavior |
 |---|---|
-| A toolchain reference or definition naming anything other than `mruby`, `wasi-sdk`, or `prism` | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
-| A toolchain reference naming `prism` | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
-| A toolchain definition naming `mruby` | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
-| A toolchain definition missing its `version` or `sha256` | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
-| A block-carrying `toolchain` declaration inside a target declaration's block | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
-| A block-less `toolchain` declaration at the top level | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
-| More than one toolchain definition naming the same toolchain | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
+| A dependency reference or definition naming anything other than `mruby`, `wasi-sdk`, or `prism` | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
+| A dependency reference naming `prism` | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
+| A dependency definition naming `mruby` | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
+| A dependency definition missing its `version` or `sha256` | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
+| A block-carrying `dependency` declaration inside a target declaration's block | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
+| A block-less `dependency` declaration at the top level | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
+| More than one dependency definition naming the same dependency | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
 | More than one `target` declaration naming the same target | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
 | More than one declaration of the same setting (`version`, `build_config`, or `vendor_dir`) | `Beni::Tasks.new` fails, no task defined, nothing downloaded |
-| Toolchain download fails (network failure, HTTP 4xx/5xx, disk write error) | `beni:vendor:setup` aborts, no partial unpack, the vendor tree is left in its pre-setup state |
+| Dependency download fails (network failure, HTTP 4xx/5xx, disk write error) | `beni:vendor:setup` aborts, no partial unpack, the vendor tree is left in its pre-setup state |
 | A downloaded or cached tarball fails checksum verification | `beni:vendor:setup` aborts and removes that tarball from the tarball cache, nothing unpacked; the next setup downloads it again |
-| A selected toolchain whose per-platform built-in pair or toolchain definition carries no checksum for the build platform | `beni:vendor:setup` aborts and names the toolchain and the build platform, nothing downloaded; `Beni::Tasks.new` and every task that sets up no toolchain still run |
+| A selected dependency whose per-platform built-in pair or dependency definition carries no checksum for the build platform | `beni:vendor:setup` aborts and names the dependency and the build platform, nothing downloaded; `Beni::Tasks.new` and every task that sets up no dependency still run |
 | `build_config` naming a path that does not exist | `beni:build` aborts and names the missing config path, no archive built |
 | `beni:build` with a `target` declaration naming a target the build config does not define | verification fails, each missing archive reported |
 | A build config including a compiler gem that parses with Prism, with no prism tree staged | `beni:build` aborts, mruby's own build failing to fetch the submodule |
@@ -2650,7 +2650,7 @@ as `>= 4.1` or `< 4.1`.
 | array length limit | the longest array mruby builds: `MRB_ARY_LENGTH_MAX`, by default 131072 elements |
 | symbol-or-name key | a name keying an operation, resolved to the `Id` it names: a string interns to it, and an already-interned `Id` or `Symbol` is reused as-is; a string key is a NUL-terminated C string, keyed on the bytes before its first NUL, or a Rust string, keyed on all of its bytes — beni's mirror of `magnus`'s `IntoId` |
 | argument list | the positional arguments a Ruby call is handed: a slice or fixed-length array of value handles, or a tuple of up to twelve Rust values each through `TryIntoValue`, whose `Err` cancels the call — beni's mirror of `magnus`'s `ArgList`. It carries no keywords, since mruby's C call passes none, so a trailing hash is a positional argument |
-| toolchain | a vendored build dependency (mruby source, wasi-sdk, prism) |
+| dependency | a component the gem vendors to build mruby: the mruby source, wasi-sdk, or prism |
 | compile context | a top-level local variable scope, and a filename stamp once one is set, shared by every load compiled through it; a program compiled under a filename-stamped one raises exceptions carrying a source-line backtrace. A load given no context borrows one with no filename for its own duration |
 | parse message | the line, column, and message text beni reports one compiler diagnostic in — an error or a warning; a failure the compiler recorded no diagnostic for is reported in the same shape |
 | exception class | `Exception` itself or an ordinary class descending from it — never a singleton class — so every instance it allocates is an exception; the class an `ExceptionClass` handle names |
@@ -2661,17 +2661,17 @@ as `>= 4.1` or `< 4.1`.
 | inline struct | an object in mruby's `ISTRUCT` layout, holding up to three pointer widths of plain data inside the object itself — no heap payload, no release hook, no instance variables |
 | hidden instance variable | an instance variable of a data object whose name does not begin with `@`, which no Ruby program can read, write, list, or remove; only a caller of the embedder API reaches it |
 | plain object | an instance in the ordinary object layout `Object` and `BasicObject` give their instances, rather than a built-in type's own layout (an exception, a string, a number, …) or a data object's; a class allocates its instances in the layout its superclass allocated in when the class was defined |
-| target declaration | a `target <name>` entry in the Rakefile block — names one build target to verify; its own block holds the target's toolchain references |
-| toolchain reference | a block-less `toolchain <name>` inside a target declaration's block — requests the named toolchain for vendoring |
-| toolchain definition | a top-level `toolchain <name>` block carrying `version` and `sha256` — one checksum, or a table of one per build platform — replaces the named toolchain's built-in pair; a `prism` one also selects `prism` |
-| built-in pair | the version and checksum pair the installed beni release vendors for a toolchain, for `prism` one per release series; a toolchain released as one tarball per build platform vendors one checksum per tarball, the pair carrying the build platform's |
-| build platform | the CPU architecture and operating system the Rake tasks run on, named `<arch>-<os>` as wasi-sdk names its tarballs (`arm64-macos`, `x86_64-linux`); it selects which of a toolchain's per-platform tarballs is downloaded and which checksum verifies it |
+| target declaration | a `target <name>` entry in the Rakefile block — names one build target to verify; its own block holds the target's dependency references |
+| dependency reference | a block-less `dependency <name>` inside a target declaration's block — requests the named dependency for vendoring |
+| dependency definition | a top-level `dependency <name>` block carrying `version` and `sha256` — one checksum, or a table of one per build platform — replaces the named dependency's built-in pair; a `prism` one also selects `prism` |
+| built-in pair | the version and checksum pair the installed beni release vendors for a dependency, for `prism` one per release series; a dependency released as one tarball per build platform vendors one checksum per tarball, the pair carrying the build platform's |
+| build platform | the CPU architecture and operating system the Rake tasks run on, named `<arch>-<os>` as wasi-sdk names its tarballs (`arm64-macos`, `x86_64-linux`); it selects which of a dependency's per-platform tarballs is downloaded and which checksum verifies it |
 | vendor tree | the directory tree the `vendor_dir` setting names |
-| tarball cache | downloaded toolchain tarballs, kept inside the vendor tree |
+| tarball cache | downloaded dependency tarballs, kept inside the vendor tree |
 | archive | the built mruby static library for one target; its file name is the one the toolchain that built it gives, and its compile-flags sidecar names it by that name |
 | discovered archive | the archive located by archive discovery for the active cargo target |
 | archive discovery variable | `MRUBY_LIB_DIR` or `BENI_VENDOR_DIR`, the environment variables archive discovery consults |
-| staged | present in the vendor tree and ready to consume — toolchains unpacked, archives built |
+| staged | present in the vendor tree and ready to consume — dependencies unpacked, archives built |
 | staged path | `mruby/build/<name>/lib/` under the vendor tree, holding one target's archive and compile-flags sidecar |
 | prism tree | `mrbgems/mruby-compiler/lib/prism` under the staged mruby source — the path mruby's compiler gem reads its Prism submodule from, holding the selected `prism` commit |
 | wasi toolchain file | `tasks/toolchains/wasi.rake` under the staged mruby source — the wasm32 WASI cross-compile settings, one the staged source already holds that beni did not write or else beni's, activated by a build config via `conf.toolchain :wasi` |

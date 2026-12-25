@@ -3,7 +3,7 @@
 module Beni
   module DSL
     # Vocabulary inside a +target <name> do … end+ block — block-less
-    # toolchain references only. References are set-semantic: repeats
+    # dependency references only. References are set-semantic: repeats
     # collapse, and referencing +mruby+ is legal redundancy.
     class TargetContext
       # Run +block+ on a fresh context and return the collected
@@ -20,14 +20,14 @@ module Beni
         @references = []
       end
 
-      def toolchain(name, &block)
+      def dependency(name, &block)
         key = name.to_s
         if block
           raise Error,
-                "`toolchain #{key.inspect}` inside a target block must not carry a block — " \
+                "`dependency #{key.inspect}` inside a target block must not carry a block — " \
                 "definitions live at the top level"
         end
-        DSL.assert_referenceable_toolchain!(key)
+        DSL.assert_referenceable_dependency!(key)
 
         @references << key unless @references.include?(key)
       end

@@ -15,33 +15,33 @@ module Beni
         configuration = configure { version "4.1.1" }
         pair = Vendor.source_part_pair("prism", "4.1.1")
 
-        assert_equal %w[mruby prism], configuration.toolchains.map(&:name)
+        assert_equal %w[mruby prism], configuration.dependencies.map(&:name)
         assert_equal [pair.fetch(:version), pair.fetch(:sha256)], pair_of(configuration)
       end
 
       def test_a_version_without_a_built_in_prism_pair_leaves_prism_unselected
         configuration = configure { version "4.0.0" }
 
-        assert_equal %w[mruby], configuration.toolchains.map(&:name)
+        assert_equal %w[mruby], configuration.dependencies.map(&:name)
       end
 
       def test_a_prism_definition_selects_prism_with_its_own_pair
         configuration = configure do
           version "4.0.0"
-          toolchain "prism" do
+          dependency "prism" do
             version "abc123"
             sha256 "cafe"
           end
         end
 
-        assert_equal %w[mruby prism], configuration.toolchains.map(&:name)
+        assert_equal %w[mruby prism], configuration.dependencies.map(&:name)
         assert_equal %w[abc123 cafe], pair_of(configuration)
       end
 
       def test_a_prism_definition_replaces_the_built_in_pair
         configuration = configure do
           version "4.1.1"
-          toolchain "prism" do
+          dependency "prism" do
             version "abc123"
             sha256 "cafe"
           end
@@ -50,9 +50,9 @@ module Beni
         assert_equal %w[abc123 cafe], pair_of(configuration)
       end
 
-      def test_a_toolchain_reference_naming_prism_fails
+      def test_a_dependency_reference_naming_prism_fails
         error = assert_raises(Error) do
-          configure { target(:host) { toolchain "prism" } }
+          configure { target(:host) { dependency "prism" } }
         end
 
         assert_match(/prism/, error.message)
@@ -61,7 +61,7 @@ module Beni
 
       def test_a_prism_definition_missing_sha256_fails
         error = assert_raises(Error) do
-          configure { toolchain("prism") { version "abc123" } }
+          configure { dependency("prism") { version "abc123" } }
         end
 
         assert_match(/sha256/, error.message)
@@ -70,7 +70,7 @@ module Beni
       private
 
       def pair_of(configuration)
-        prism = configuration.toolchains.find { |toolchain| toolchain.name == "prism" }
+        prism = configuration.dependencies.find { |dependency| dependency.name == "prism" }
         [prism.version, prism.sha256]
       end
     end

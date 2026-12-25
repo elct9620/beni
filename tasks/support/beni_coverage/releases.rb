@@ -53,12 +53,12 @@ module BeniCoverage
       stage(Beni::Vendor.mruby(vendor_dir:, version: release, sha256: SUPPORTED.fetch(release)))
     end
 
-    # Unpack +toolchain+ under +tmp/+, downloading its tarball only when
+    # Unpack +dependency+ under +tmp/+, downloading its tarball only when
     # none is cached, and answer where it landed.
-    def self.stage(toolchain)
-      toolchain.fetch unless File.exist?(toolchain.tarball_path)
-      toolchain.install
-      toolchain.final_dir
+    def self.stage(dependency)
+      dependency.fetch unless File.exist?(dependency.tarball_path)
+      dependency.install
+      dependency.final_dir
     end
 
     # +declared+ maps each release to the names its headers declare.

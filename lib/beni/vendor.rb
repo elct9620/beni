@@ -5,33 +5,33 @@ require_relative "vendor/downloader"
 require_relative "vendor/checksum"
 require_relative "vendor/unvendored_checksum"
 require_relative "vendor/tarball"
-require_relative "vendor/toolchain"
+require_relative "vendor/dependency"
 require_relative "vendor/built_in_pairs"
 
 module Beni
-  # Vendor toolchain façade. Owns each toolchain's built-in pair and
-  # the factory methods that build declarative +Toolchain+ values anchored
+  # Vendor dependency façade. Owns each dependency's built-in pair and
+  # the factory methods that build declarative +Dependency+ values anchored
   # on a caller-supplied +vendor_dir+; +Beni::Tasks+ calls the factories
-  # with each selected toolchain's resolved +(version, sha256)+ to wire
+  # with each selected dependency's resolved +(version, sha256)+ to wire
   # +file+ / +task+ declarations. Network download lives in
   # +Vendor::Downloader+, SHA256 verification in +Vendor::Checksum+,
-  # tarball extraction in +Vendor::Tarball+, and the per-toolchain
-  # pipeline composition in +Vendor::Toolchain+.
+  # tarball extraction in +Vendor::Tarball+, and the per-dependency
+  # pipeline composition in +Vendor::Dependency+.
   #
   # Honors +BENI_VENDOR_BASE_URL+ to move every download to a mirror.
   module Vendor
-    # Transitive toolchain dependencies, folded into the selected set at
+    # Transitive dependencies, folded into the selected set at
     # task-definition time: referencing wasi-sdk implies mruby.
-    DEPENDENCIES = { "wasi-sdk" => %w[mruby] }.freeze
+    TRANSITIVE_DEPENDENCIES = { "wasi-sdk" => %w[mruby] }.freeze
 
-    # Toolchains completing the mruby source rather than serving a target.
+    # Dependencies completing the mruby source rather than serving a target.
     # No reference selects one: a top-level definition does, or a built-in
     # pair the selected mruby version's release series has.
     MRUBY_SOURCE_PARTS = %w[prism].freeze
 
-    # Known toolchain names mapped to their factory methods — the name
+    # Known dependency names mapped to their factory methods — the name
     # domain the DSL validates against and +Beni::Tasks+ dispatches on.
-    TOOLCHAIN_FACTORIES = {
+    DEPENDENCY_FACTORIES = {
       "mruby" => :mruby,
       "wasi-sdk" => :wasi_sdk,
       "prism" => :prism
@@ -41,7 +41,7 @@ module Beni
     # and an mruby release's own does not.
     WASI_TOOLCHAIN_MARK = "beni:vendor:setup"
 
-    # Where a toolchain staging somewhere other than its own name under
+    # Where a dependency staging somewhere other than its own name under
     # the vendor tree unpacks; every other one unpacks at its name.
     STAGED_DIRS = {
       "prism" => File.join("mruby", "mrbgems", "mruby-compiler", "lib", "prism")
@@ -53,7 +53,7 @@ module Beni
       version ||= built_in_version("wasi-sdk")
       # The release tag carries the major version only; tarballs carry the
       # full version plus the platform.
-      Toolchain.new(
+      Dependency.new(
         name: "wasi-sdk",
         version_label: "#{version} (#{BUILD_PLATFORM})",
         base_url: "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-#{version.split(".").first}",
@@ -66,7 +66,7 @@ module Beni
 
     def mruby(vendor_dir:, version: nil, sha256: nil)
       version ||= built_in_version("mruby")
-      Toolchain.new(
+      Dependency.new(
         name: "mruby",
         version_label: version,
         base_url: "https://github.com/mruby/mruby/archive/refs/tags",
@@ -82,7 +82,7 @@ module Beni
     # +ruby/prism+ commit. It stages where the compiler gem reads the
     # submodule from, so mruby's build does not fetch it.
     def prism(vendor_dir:, version:, sha256:)
-      Toolchain.new(
+      Dependency.new(
         name: "prism",
         version_label: version,
         base_url: "https://github.com/ruby/prism/archive",
@@ -95,7 +95,7 @@ module Beni
     end
 
     # When BENI_VENDOR_BASE_URL is set, all tarballs are fetched from that
-    # mirror, which serves each toolchain's tarball under its exact
+    # mirror, which serves each dependency's tarball under its exact
     # +tarball_name+.
     def base_url_for(default)
       override = ENV.fetch("BENI_VENDOR_BASE_URL", nil)

@@ -28,24 +28,24 @@ module Beni
       Tasks.new { vendor_dir VENDOR_DIR }
 
       refute Rake::Task.task_defined?("beni:vendor:setup:wasi_sdk"),
-             "expected wasi-sdk setup task to be absent without a toolchain reference"
+             "expected wasi-sdk setup task to be absent without a dependency reference"
     end
 
-    def test_a_toolchain_reference_defines_its_setup_task_plus_transitive_mruby
+    def test_a_dependency_reference_defines_its_setup_task_plus_transitive_mruby
       Tasks.new do
         vendor_dir VENDOR_DIR
-        target(:wasi) { toolchain "wasi-sdk" }
+        target(:wasi) { dependency "wasi-sdk" }
       end
 
       assert Rake::Task.task_defined?("beni:vendor:setup:wasi_sdk")
       assert Rake::Task.task_defined?("beni:vendor:setup:mruby")
     end
 
-    def test_an_unknown_toolchain_reference_fails_before_any_task_is_defined
+    def test_an_unknown_dependency_reference_fails_before_any_task_is_defined
       error = assert_raises(Beni::Error) do
         Tasks.new do
           vendor_dir VENDOR_DIR
-          target(:wasi) { toolchain "msvc" }
+          target(:wasi) { dependency "msvc" }
         end
       end
 
@@ -105,14 +105,14 @@ module Beni
       assert_equal %w[embedded], tasks.configuration.targets
     end
 
-    # `execute` runs only the setup task's own action — the toolchain
+    # `execute` runs only the setup task's own action — the dependency
     # prerequisites (downloads) stay out of the unit test.
     def test_vendor_setup_stages_the_wasi_toolchain_file_when_wasi_sdk_is_selected
       Dir.mktmpdir("beni-tasks-wasi") do |dir|
         Tasks.new do
           vendor_dir dir
           target :wasi do
-            toolchain "wasi-sdk"
+            dependency "wasi-sdk"
           end
         end
 

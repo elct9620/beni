@@ -76,7 +76,7 @@ module Beni
       Tasks.new do
         vendor_dir vendor
         version mruby_version
-        toolchain("prism") do
+        dependency("prism") do
           version COMMIT
           sha256 prism_sha256
         end

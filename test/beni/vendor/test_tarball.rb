@@ -27,8 +27,8 @@ module Beni
 
       def setup
         @dir = Dir.mktmpdir("beni-tarball")
-        @final_dir = File.join(@dir, "toolchain")
-        @tarball = make_tarball("toolchain-1.0", "README" => "hello")
+        @final_dir = File.join(@dir, "dependency")
+        @tarball = make_tarball("dependency-1.0", "README" => "hello")
       end
 
       def teardown
@@ -67,7 +67,7 @@ module Beni
         corrupt = File.join(@dir, "corrupt.tar.gz")
         File.write(corrupt, "not a gzip stream")
         tarball = Tarball.new(
-          tarball: corrupt, top_level_dir: "toolchain-1.0",
+          tarball: corrupt, top_level_dir: "dependency-1.0",
           final_dir: @final_dir, version: "1.0"
         )
 
@@ -108,14 +108,14 @@ module Beni
 
       def recording_tarball
         RecordingTarball.new(
-          tarball: @tarball, top_level_dir: "toolchain-1.0",
+          tarball: @tarball, top_level_dir: "dependency-1.0",
           final_dir: @final_dir, version: "1.0"
         )
       end
 
       def tarball_for(version)
         Tarball.new(
-          tarball: @tarball, top_level_dir: "toolchain-1.0",
+          tarball: @tarball, top_level_dir: "dependency-1.0",
           final_dir: @final_dir, version: version
         )
       end

@@ -19,13 +19,13 @@ module Beni
   #
   #     target :host
   #     target :wasi do
-  #       toolchain "wasi-sdk"
+  #       dependency "wasi-sdk"
   #     end
   #   end
   #
   # The block is the declarative DSL from SPEC.md, run on +DSL::Context+:
   # scalar settings (+version+ / +build_config+ / +vendor_dir+), target
-  # declarations carrying toolchain references, and top-level toolchain
+  # declarations carrying dependency references, and top-level dependency
   # definitions overriding a built-in pair. A part completing the mruby
   # source, such as +prism+, is selected by its definition or by the
   # mruby version's own built-in pair. Every malformed declaration
@@ -33,11 +33,11 @@ module Beni
   #
   # Defined tasks:
   #
-  #   rake beni:build           — fetch toolchains + build the archive per target
+  #   rake beni:build           — fetch dependencies + build the archive per target
   #   rake beni:clean           — remove mruby build trees (keeps source)
   #   rake beni:config          — generate the upstream default build config
-  #   rake beni:vendor:setup    — download & unpack the selected toolchains
-  #   rake beni:vendor:clean    — remove unpacked toolchains (keeps tarball cache)
+  #   rake beni:vendor:setup    — download & unpack the selected dependencies
+  #   rake beni:vendor:clean    — remove unpacked dependencies (keeps tarball cache)
   #   rake beni:vendor:clobber  — remove the vendor tree entirely
   class Tasks < Rake::TaskLib
     # The resolved declarations — exposed so consumers and tests can
@@ -62,12 +62,12 @@ module Beni
       )
     end
 
-    # The selected toolchains as Vendor pipeline values, each carrying
+    # The selected dependencies as Vendor pipeline values, each carrying
     # its resolved version and checksum.
-    def vendor_toolchains
-      @vendor_toolchains ||= configuration.toolchains.map do |selected|
+    def vendor_dependencies
+      @vendor_dependencies ||= configuration.dependencies.map do |selected|
         Vendor.public_send(
-          Vendor::TOOLCHAIN_FACTORIES.fetch(selected.name),
+          Vendor::DEPENDENCY_FACTORIES.fetch(selected.name),
           vendor_dir: configuration.vendor_dir, version: selected.version, sha256: selected.sha256
         )
       end
@@ -84,27 +84,27 @@ module Beni
 
     def define_vendor_namespace
       namespace :vendor do
-        vendor_toolchains.each { |toolchain| define_toolchain_tasks(toolchain) }
+        vendor_dependencies.each { |dependency| define_dependency_tasks(dependency) }
         define_vendor_setup_task
         define_vendor_clean_tasks
       end
     end
 
     def define_vendor_setup_task
-      desc "Fetch and unpack the selected vendor toolchains (#{vendor_toolchains.map(&:name).join(" + ")})"
-      task setup: vendor_toolchains.map { |toolchain| "setup:#{toolchain.task_name}" } do
+      desc "Fetch and unpack the selected vendor dependencies (#{vendor_dependencies.map(&:name).join(" + ")})"
+      task setup: vendor_dependencies.map { |dependency| "setup:#{dependency.task_name}" } do
         Vendor.stage_wasi_toolchain_file(vendor_dir: configuration.vendor_dir) if wasi_sdk_selected?
       end
     end
 
     def wasi_sdk_selected?
-      configuration.toolchains.any? { |toolchain| toolchain.name == "wasi-sdk" }
+      configuration.dependencies.any? { |dependency| dependency.name == "wasi-sdk" }
     end
 
     def define_vendor_clean_tasks
-      desc "Remove unpacked vendor toolchains (keeps cached tarballs)"
+      desc "Remove unpacked vendor dependencies (keeps cached tarballs)"
       task :clean do
-        Vendor::TOOLCHAIN_FACTORIES.each_key do |name|
+        Vendor::DEPENDENCY_FACTORIES.each_key do |name|
           FileUtils.rm_rf(File.join(configuration.vendor_dir, Vendor.staged_dir(name)))
         end
       end
@@ -115,25 +115,25 @@ module Beni
       end
     end
 
-    def define_toolchain_tasks(toolchain)
-      file toolchain.tarball_path do
-        toolchain.fetch
+    def define_dependency_tasks(dependency)
+      file dependency.tarball_path do
+        dependency.fetch
       end
 
       namespace :setup do
-        desc "Download and unpack #{toolchain.name} #{toolchain.version_label} into #{toolchain.final_dir}"
-        task toolchain.task_name => [*enclosing_setup_tasks(toolchain), toolchain.tarball_path] do
-          toolchain.install
+        desc "Download and unpack #{dependency.name} #{dependency.version_label} into #{dependency.final_dir}"
+        task dependency.task_name => [*enclosing_setup_tasks(dependency), dependency.tarball_path] do
+          dependency.install
         end
       end
     end
 
-    # A toolchain staged inside another's tree unpacks only once that
+    # A dependency staged inside another's tree unpacks only once that
     # tree is in place: unpacking the enclosing one replaces everything
     # beneath it.
-    def enclosing_setup_tasks(toolchain)
-      vendor_toolchains
-        .select { |other| toolchain.final_dir.start_with?("#{other.final_dir}/") }
+    def enclosing_setup_tasks(dependency)
+      vendor_dependencies
+        .select { |other| dependency.final_dir.start_with?("#{other.final_dir}/") }
         .map { |other| other.task_name.to_s }
     end
 

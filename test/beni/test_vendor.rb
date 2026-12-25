@@ -11,14 +11,14 @@ module Beni
     VENDOR_DIR = "/tmp/beni-vendor-test"
 
     def test_factories_anchor_on_vendor_dir
-      toolchains = [Vendor.mruby(vendor_dir: VENDOR_DIR), Vendor.wasi_sdk(vendor_dir: VENDOR_DIR),
-                    Vendor.prism(vendor_dir: VENDOR_DIR, version: "abc123", sha256: "cafe")]
+      dependencies = [Vendor.mruby(vendor_dir: VENDOR_DIR), Vendor.wasi_sdk(vendor_dir: VENDOR_DIR),
+                      Vendor.prism(vendor_dir: VENDOR_DIR, version: "abc123", sha256: "cafe")]
 
-      assert(toolchains.all? { |t| t.final_dir.start_with?(VENDOR_DIR) })
+      assert(dependencies.all? { |t| t.final_dir.start_with?(VENDOR_DIR) })
     end
 
-    def test_built_in_pairs_cover_every_toolchain_outside_the_mruby_source
-      paired = Vendor::TOOLCHAIN_FACTORIES.keys - Vendor::MRUBY_SOURCE_PARTS
+    def test_built_in_pairs_cover_every_dependency_outside_the_mruby_source
+      paired = Vendor::DEPENDENCY_FACTORIES.keys - Vendor::MRUBY_SOURCE_PARTS
 
       assert_equal paired.sort, Vendor::BUILT_IN_PAIRS.keys.sort
       assert_equal Vendor::MRUBY_SOURCE_PARTS.sort, Vendor::MRUBY_SOURCE_PAIRS.keys.sort
@@ -36,11 +36,11 @@ module Beni
     end
 
     def test_prism_stages_where_the_compiler_gem_reads_its_submodule_from
-      toolchain = Vendor.prism(vendor_dir: VENDOR_DIR, version: "abc123", sha256: "cafe")
+      dependency = Vendor.prism(vendor_dir: VENDOR_DIR, version: "abc123", sha256: "cafe")
 
-      assert_equal File.join(VENDOR_DIR, "mruby", "mrbgems", "mruby-compiler", "lib", "prism"), toolchain.final_dir
-      assert_equal "https://github.com/ruby/prism/archive/abc123.tar.gz", toolchain.url
-      assert_equal "cafe", toolchain.expected_sha256
+      assert_equal File.join(VENDOR_DIR, "mruby", "mrbgems", "mruby-compiler", "lib", "prism"), dependency.final_dir
+      assert_equal "https://github.com/ruby/prism/archive/abc123.tar.gz", dependency.url
+      assert_equal "cafe", dependency.expected_sha256
     end
 
     def test_wasi_sdk_vendors_a_checksum_per_tarball_of_its_built_in_pair
@@ -62,7 +62,7 @@ module Beni
       assert_equal "arm64-windows", Vendor.build_platform("aarch64-mingw-ucrt")
     end
 
-    def test_build_platform_names_a_host_no_toolchain_vendors_a_tarball_for
+    def test_build_platform_names_a_host_no_dependency_vendors_a_tarball_for
       assert_equal "riscv64-linux", Vendor.build_platform("riscv64-linux")
       assert_equal "x86_64-freebsd14", Vendor.build_platform("x86_64-freebsd14")
     end
@@ -88,41 +88,41 @@ module Beni
     end
 
     def test_dependencies_registry_implies_mruby_for_wasi_sdk
-      assert_equal %w[mruby], Vendor::DEPENDENCIES.fetch("wasi-sdk")
+      assert_equal %w[mruby], Vendor::TRANSITIVE_DEPENDENCIES.fetch("wasi-sdk")
     end
 
     def test_mruby_defaults_to_its_built_in_pair
-      toolchain = Vendor.mruby(vendor_dir: VENDOR_DIR)
+      dependency = Vendor.mruby(vendor_dir: VENDOR_DIR)
       pair = Vendor::BUILT_IN_PAIRS.fetch("mruby")
 
-      assert_equal "#{pair.fetch(:version)}.tar.gz", toolchain.tarball_name
-      assert_equal "mruby-#{pair.fetch(:version)}", toolchain.top_level_dir
-      assert_equal pair.fetch(:sha256), toolchain.expected_sha256
+      assert_equal "#{pair.fetch(:version)}.tar.gz", dependency.tarball_name
+      assert_equal "mruby-#{pair.fetch(:version)}", dependency.top_level_dir
+      assert_equal pair.fetch(:sha256), dependency.expected_sha256
     end
 
     def test_mruby_at_a_non_default_version_falls_to_tofu_pinning
-      toolchain = Vendor.mruby(vendor_dir: VENDOR_DIR, version: "4.0.1")
+      dependency = Vendor.mruby(vendor_dir: VENDOR_DIR, version: "4.0.1")
 
-      assert_equal "4.0.1.tar.gz", toolchain.tarball_name
-      assert_equal "mruby-4.0.1", toolchain.top_level_dir
-      assert_nil toolchain.expected_sha256
+      assert_equal "4.0.1.tar.gz", dependency.tarball_name
+      assert_equal "mruby-4.0.1", dependency.top_level_dir
+      assert_nil dependency.expected_sha256
     end
 
     def test_wasi_sdk_defaults_to_the_build_platform_entry_of_its_built_in_pair
-      toolchain = Vendor.wasi_sdk(vendor_dir: VENDOR_DIR)
+      dependency = Vendor.wasi_sdk(vendor_dir: VENDOR_DIR)
       pair = Vendor::BUILT_IN_PAIRS.fetch("wasi-sdk")
 
-      assert_includes toolchain.tarball_name, pair.fetch(:version)
-      assert_includes toolchain.tarball_name, Vendor::BUILD_PLATFORM
-      assert_equal pair.fetch(:sha256).fetch(Vendor::BUILD_PLATFORM), toolchain.expected_sha256
+      assert_includes dependency.tarball_name, pair.fetch(:version)
+      assert_includes dependency.tarball_name, Vendor::BUILD_PLATFORM
+      assert_equal pair.fetch(:sha256).fetch(Vendor::BUILD_PLATFORM), dependency.expected_sha256
     end
 
     def test_wasi_sdk_override_replaces_version_and_checksum_together
-      toolchain = Vendor.wasi_sdk(vendor_dir: VENDOR_DIR, version: "30.0", sha256: "cafe")
+      dependency = Vendor.wasi_sdk(vendor_dir: VENDOR_DIR, version: "30.0", sha256: "cafe")
 
-      assert_equal "wasi-sdk-30.0-#{Vendor::BUILD_PLATFORM}.tar.gz", toolchain.tarball_name
-      assert_includes toolchain.url, "/wasi-sdk-30/"
-      assert_equal "cafe", toolchain.expected_sha256
+      assert_equal "wasi-sdk-30.0-#{Vendor::BUILD_PLATFORM}.tar.gz", dependency.tarball_name
+      assert_includes dependency.url, "/wasi-sdk-30/"
+      assert_equal "cafe", dependency.expected_sha256
     end
 
     def test_base_url_for_strips_trailing_slash_from_override

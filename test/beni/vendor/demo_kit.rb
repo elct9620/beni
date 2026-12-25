@@ -2,7 +2,7 @@
 
 module Beni
   module Vendor
-    # The toolchain the vendor tests stage: every field but where it
+    # The dependency the vendor tests stage: every field but where it
     # unpacks and the checksum it is held to.
     DEMO_KIT = {
       name: "demo-kit",

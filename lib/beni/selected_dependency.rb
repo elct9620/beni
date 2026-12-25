@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Beni
-  # One selected toolchain with its resolved +(version, sha256)+ pair.
+  # One selected dependency with its resolved +(version, sha256)+ pair.
   # +sha256+ is concrete at resolution time — a definition's declared
   # value or the built-in checksum +Beni::Vendor+ resolves. +nil+ has
   # exactly one reachable meaning: mruby at a non-default version, where
@@ -9,6 +9,6 @@ module Beni
   # +Vendor::UnvendoredChecksum+ stands for a per-platform built-in pair
   # or definition lacking the build platform's checksum, which setup
   # refuses.
-  class SelectedToolchain < Data.define(:name, :version, :sha256)
+  class SelectedDependency < Data.define(:name, :version, :sha256)
   end
 end

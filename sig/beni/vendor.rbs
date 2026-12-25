@@ -1,16 +1,16 @@
 module Beni
   module Vendor
-    DEPENDENCIES: Hash[String, Array[String]]
-    TOOLCHAIN_FACTORIES: Hash[String, Symbol]
+    TRANSITIVE_DEPENDENCIES: Hash[String, Array[String]]
+    DEPENDENCY_FACTORIES: Hash[String, Symbol]
     WASI_TOOLCHAIN_MARK: String
     STAGED_DIRS: Hash[String, String]
     MRUBY_SOURCE_PARTS: Array[String]
 
-    def self?.wasi_sdk: (vendor_dir: String, ?version: String?, ?sha256: (String | UnvendoredChecksum)?) -> Toolchain
+    def self?.wasi_sdk: (vendor_dir: String, ?version: String?, ?sha256: (String | UnvendoredChecksum)?) -> Dependency
 
-    def self?.mruby: (vendor_dir: String, ?version: String?, ?sha256: (String | UnvendoredChecksum)?) -> Toolchain
+    def self?.mruby: (vendor_dir: String, ?version: String?, ?sha256: (String | UnvendoredChecksum)?) -> Dependency
 
-    def self?.prism: (vendor_dir: String, version: String, sha256: String | UnvendoredChecksum) -> Toolchain
+    def self?.prism: (vendor_dir: String, version: String, sha256: String | UnvendoredChecksum) -> Dependency
 
     def self?.base_url_for: (String default) -> String
 

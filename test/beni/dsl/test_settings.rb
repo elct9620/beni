@@ -30,7 +30,7 @@ module Beni
 
       def test_version_selects_mruby_and_a_non_default_version_falls_to_tofu
         configuration = configure { version "4.0.1" }
-        mruby = configuration.toolchains.find { |toolchain| toolchain.name == "mruby" }
+        mruby = configuration.dependencies.find { |dependency| dependency.name == "mruby" }
 
         assert_equal "4.0.1", mruby.version
         assert_nil mruby.sha256
