@@ -368,7 +368,7 @@ impl RHash {
     {
         let scope = mrb.arena_scope();
         match self.visit_snapshot(mrb, snapshot, visit) {
-            Err(Error::Exception(exc)) => Err(Error::Exception(scope.keep(exc))),
+            Err(Error::Exception(exc)) => Err(Error::Exception(scope.escape(exc))),
             walked => walked,
         }
     }

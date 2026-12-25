@@ -208,9 +208,9 @@ typed:
   mrb_funcall_argv: "`ReprValue::funcall` — the symbol-or-name key reaches this dispatch whether the caller holds a name or an already-interned `Id` or `Symbol`"
   mrb_funcall_with_block: "`ReprValue::funcall_with_block` — dispatch passing an explicit typed `Proc` block"
   mrb_gc_add_region: "`Mrb::gc_add_region` — hand the collector a caller-owned buffer to carve into heap pages, answering the page count (zero when it holds none); the `&'static mut [u8]` taken by move encodes both invariants the C API leaves to the caller — the buffer outlives the interpreter, and no caller reaches it again"
-  mrb_gc_arena_restore: "`ArenaScope::keep`/`drop` (see ArenaScope extension)"
+  mrb_gc_arena_restore: "`ArenaScope::escape`/`drop` (see ArenaScope extension)"
   mrb_gc_arena_save: "`Mrb::arena_scope` (see ArenaScope extension)"
-  mrb_gc_protect: "`ArenaScope::keep` (see ArenaScope extension)"
+  mrb_gc_protect: "`ArenaScope::escape` (see ArenaScope extension)"
   mrb_gc_register: "`Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the BoxValue extension)"
   mrb_gc_scheduler_driven:
     mruby: ">= 4.1"

@@ -114,11 +114,11 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_funcall_id` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form taking a pre-interned `mrb_sym`; the symbol-or-name key already reaches it, and the argument slice carries `argc` |
 | `mrb_funcall_with_block` | fn | ✅ | ✅ | `ReprValue::funcall_with_block` — dispatch passing an explicit typed `Proc` block |
 | `mrb_garbage_collect` | fn | ✅ | ✅ | subsumed: `Mrb::gc_start` — the body is `mrb_full_gc(mrb);` and nothing else (`mrb_garbage_collect`, `vendor/mruby/src/gc.c`), so the two calls are one collection |
-| `mrb_gc_arena_restore` | macro | ✅ | ✅ | `ArenaScope::keep`/`drop` (see ArenaScope extension) |
+| `mrb_gc_arena_restore` | macro | ✅ | ✅ | `ArenaScope::escape`/`drop` (see ArenaScope extension) |
 | `mrb_gc_arena_save` | macro | ✅ | ✅ | `Mrb::arena_scope` (see ArenaScope extension) |
 | `mrb_gc_mark` | fn | ✅ | 🚫 | declined: marks one object during the collector's mark phase — mruby's `mrb_data_type` carries only `struct_name` and `dfree` (`mrb_data_type`, `vendor/mruby/include/mruby/data.h`), so an embedder has no mark hook to write and no typed caller reaches it (contrast magnus's `gc::Marker`, which exists because CRuby's `rb_data_type_t` has `dmark`) |
 | `mrb_gc_mark_value` | macro | ❌ | 🚫 | declined: the `mrb_value` form of `mrb_gc_mark` — see `mrb_gc_mark` |
-| `mrb_gc_protect` | fn | ✅ | ✅ | `ArenaScope::keep` (see ArenaScope extension) |
+| `mrb_gc_protect` | fn | ✅ | ✅ | `ArenaScope::escape` (see ArenaScope extension) |
 | `mrb_gc_register` | fn | ✅ | ✅ | `Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the BoxValue extension) |
 | `mrb_gc_unregister` | fn | ✅ | 🚫 | declined: 4.0 only · removes a root by value, so it drops every registration of that value at once (mruby 4.0's `mrb_gc_unregister`, `vendor/mruby/src/gc.c`) — no typed shape can release one holder's root without releasing another's; the releasable root there is the BoxValue extension's slot table |
 | `mrb_get_arg1` | fn | ✅ | ✅ | `Mrb::arg1` — the single required argument, or the keyword hash when the call passed keywords alone; any other count comes back as the `ArgumentError` `Err` |

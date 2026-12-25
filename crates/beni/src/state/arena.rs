@@ -9,7 +9,7 @@
 //!
 //! The safety contract is the spec's GC validity rule: a value that
 //! crossed out to Rust inside an arena scope is not used after that
-//! scope ends, and a survivor carried out through `ArenaScope::keep`
+//! scope ends, and a survivor carried out through `ArenaScope::escape`
 //! counts as crossing out where the scope was opened. The type system
 //! does not enforce the rule; the consumer upholds it.
 
@@ -18,7 +18,7 @@ use beni_sys as sys;
 
 /// RAII guard over a GC arena region. Dropping it restores the
 /// arena index recorded at `Mrb::arena_scope`, releasing arena
-/// protection for every value created inside; `keep` instead
+/// protection for every value created inside; `escape` instead
 /// carries one surviving value out still protected. Scopes end in any
 /// order: one ending after a scope opened before it releases nothing
 /// more.
@@ -60,11 +60,11 @@ impl Mrb {
 }
 
 impl ArenaScope<'_> {
-    /// End the scope keeping `v`: restore the arena index, then
+    /// End the scope letting `v` escape it: restore the arena index, then
     /// re-protect `v` so it stays alive past the scope — restoring
     /// first is what frees the slot the survivor is re-protected
     /// into.
-    pub fn keep<T: ReprValue>(self, v: T) -> T {
+    pub fn escape<T: ReprValue>(self, v: T) -> T {
         let mrb = self.mrb;
         let idx = self.idx;
         // The release below replaces the one Drop would run.

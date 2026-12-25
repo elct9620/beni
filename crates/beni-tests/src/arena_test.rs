@@ -33,18 +33,18 @@ fn scope_drop_restores_the_arena_index() {
 }
 
 #[test]
-fn keep_restores_the_arena_and_protects_the_survivor() {
+fn escape_restores_the_arena_and_protects_the_survivor() {
     let mrb = open_mrb();
     let before = arena_index(&mrb);
 
     let scope = mrb.arena_scope();
     let _noise = mrb.str_new(b"released with the scope").unwrap();
-    let survivor = scope.keep(mrb.str_new(b"survivor").unwrap().as_value());
+    let survivor = scope.escape(mrb.str_new(b"survivor").unwrap().as_value());
 
     assert_eq!(
         arena_index(&mrb),
         before + 1,
-        "keep must restore the arena and re-protect exactly one slot"
+        "escape must restore the arena and re-protect exactly one slot"
     );
 
     // The re-protected slot keeps the survivor alive across a
@@ -57,7 +57,7 @@ fn keep_restores_the_arena_and_protects_the_survivor() {
 }
 
 #[test]
-fn keep_survivor_counts_as_created_in_the_opening_context() {
+fn an_escaped_survivor_counts_as_created_in_the_opening_context() {
     let mrb = open_mrb();
     let before = arena_index(&mrb);
 
@@ -66,7 +66,7 @@ fn keep_survivor_counts_as_created_in_the_opening_context() {
     // where its scope was opened".
     let outer = mrb.arena_scope();
     let inner = mrb.arena_scope();
-    let _survivor = inner.keep(mrb.str_new(b"outer-owned").unwrap().as_value());
+    let _survivor = inner.escape(mrb.str_new(b"outer-owned").unwrap().as_value());
     drop(outer);
 
     assert_eq!(
@@ -95,7 +95,7 @@ fn a_scope_ending_after_an_earlier_one_releases_nothing_more() {
 }
 
 #[test]
-fn keep_after_an_earlier_scope_ended_protects_only_its_survivor() {
+fn escape_after_an_earlier_scope_ended_protects_only_its_survivor() {
     let mrb = open_mrb();
     let before = arena_index(&mrb);
 
@@ -104,12 +104,12 @@ fn keep_after_an_earlier_scope_ended_protects_only_its_survivor() {
     let inner = mrb.arena_scope();
     drop(outer);
     let made = arena_index(&mrb);
-    let survivor = inner.keep(mrb.str_new(b"survivor").unwrap().as_value());
+    let survivor = inner.escape(mrb.str_new(b"survivor").unwrap().as_value());
 
     assert_eq!(made, before, "the earlier end must lower the index");
     assert!(
         arena_index(&mrb) <= made + 2,
-        "keep must protect nothing beyond its survivor"
+        "escape must protect nothing beyond its survivor"
     );
     // SAFETY: `mrb` is alive.
     unsafe { beni::sys::mrb_full_gc(mrb.as_ptr()) };

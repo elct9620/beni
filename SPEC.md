@@ -1904,11 +1904,11 @@ Arenas and roots govern which values stay reachable. Collection timing governs w
 
 ##### Arena scopes
 
-`Mrb::arena_scope` bounds GC arena growth across a region of Rust code. Values that cross out to Rust inside the scope stay reachable until the scope ends. The scope's end releases the arena protection taken inside it. Scopes end in any order: a scope ending after one opened before it finds its region already released, so its end releases nothing more, and only a `keep` survivor is protected again.
+`Mrb::arena_scope` bounds GC arena growth across a region of Rust code. Values that cross out to Rust inside the scope stay reachable until the scope ends. The scope's end releases the arena protection taken inside it. Scopes end in any order: a scope ending after one opened before it finds its region already released, so its end releases nothing more, and only the value `escape` names is protected again.
 
 | Scope ends by | Survivor |
 |---|---|
-| `keep` | the one value it names, re-protected |
+| `escape` | the one value it names, re-protected |
 | dropping the scope | none |
 
 Arena protection reaches only as far as the C frame that opened the scope. A value a Rust caller holds past that frame needs a root.
@@ -2344,7 +2344,7 @@ The safe API cannot cause undefined behavior while the consumer upholds two
 rules the type system does not enforce. They are the GC validity rule and the
 interpreter pairing the Thread Contract states. Under the GC validity rule, a
 value that crossed out to Rust — created or read — is not used after either
-end below. A survivor carried out through `keep` counts as crossing
+end below. A survivor carried out through `escape` counts as crossing
 out where its scope was opened.
 
 | End | Reached when |

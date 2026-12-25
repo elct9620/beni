@@ -46,7 +46,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::gv_set::<&core::ffi::CStr, Value>;
     let _ = Mrb::gv_get::<&core::ffi::CStr, Value>;
     let _ = Mrb::arena_scope;
-    let _ = ArenaScope::keep::<Value>;
+    let _ = ArenaScope::escape::<Value>;
     let _ = Mrb::str_new;
     let _ = Mrb::str_from_c_str;
     let _ = Mrb::str_buf_new;
