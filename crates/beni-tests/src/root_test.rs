@@ -359,3 +359,48 @@ fn a_root_past_the_registrys_array_limit_answers_err() {
         err.message(&mrb)
     );
 }
+
+#[cfg(mruby_lt_4_1)]
+static REFUSED_DROPS: AtomicUsize = AtomicUsize::new(0);
+
+#[cfg(mruby_lt_4_1)]
+#[beni::wrap(class = "BeniRefusedHolder", name = "BeniRefusedProbe")]
+struct RefusedProbe;
+#[cfg(mruby_lt_4_1)]
+impl Drop for RefusedProbe {
+    fn drop(&mut self) {
+        REFUSED_DROPS.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[cfg(mruby_lt_4_1)]
+#[test]
+fn a_guard_past_the_record_limit_roots_its_value_for_good() {
+    REFUSED_DROPS.store(0, Ordering::SeqCst);
+    let mrb = open_mrb();
+    let class = carrier::<RefusedProbe>(&mrb, c"BeniRefusedHolder");
+    // As many guards as the Array recording them could ever hold
+    // (`MRB_ARY_LENGTH_MAX`), so the next one is refused.
+    let _held: Vec<_> = (0..131072)
+        .map(|_| BoxValue::new(&mrb, beni::value::qnil()))
+        .collect();
+
+    let root = {
+        let _scope = mrb.arena_scope();
+        BoxValue::new(&mrb, mrb.wrap_as(RefusedProbe, class).as_value())
+    };
+    mrb.gc_start();
+    assert_eq!(
+        REFUSED_DROPS.load(Ordering::SeqCst),
+        0,
+        "a guard mruby refuses to record must still hold its value"
+    );
+
+    drop(root);
+    mrb.gc_start();
+    assert_eq!(
+        REFUSED_DROPS.load(Ordering::SeqCst),
+        0,
+        "a root mruby refused to record stays for the interpreter's lifetime"
+    );
+}

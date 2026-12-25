@@ -74,25 +74,31 @@ mod tests {
     use crate::{RString, ReprValue};
 
     #[test]
-    fn a_released_slot_is_reused_by_the_next_root() {
+    fn released_slots_are_reused_before_the_table_grows() {
         let mrb = Mrb::open().expect("Mrb::open needs a staged mruby archive");
-        let first = mrb.str_new(b"first").unwrap().as_value();
-        let second = mrb.str_new(b"second").unwrap().as_value();
+        let root = |text: &[u8]| claim(&mrb, mrb.str_new(text).unwrap().as_value());
+        let released = [root(b"a"), root(b"b"), root(b"c")];
+        for slot in released {
+            release(&mrb, slot);
+        }
 
-        let slot = claim(&mrb, first);
-        release(&mrb, slot);
-        let reused = claim(&mrb, second);
+        let texts: [&[u8]; 3] = [b"d", b"e", b"f"];
+        let reused = texts.map(root);
 
+        let mut slots = reused;
+        slots.sort_unstable();
         assert_eq!(
-            reused, slot,
-            "a released slot must be reused rather than left to grow the table"
+            slots, released,
+            "every released slot must be reused rather than left to grow the table"
         );
         let table = mrb.get_inner(&TABLE);
-        assert_eq!(
-            RString::from_value(table.entry_value(&mrb, reused as isize))
-                .expect("the reused slot holds the second value")
-                .copy_bytes(),
-            b"second"
-        );
+        for (slot, text) in reused.into_iter().zip(texts) {
+            assert_eq!(
+                RString::from_value(table.entry_value(&mrb, slot as isize))
+                    .expect("a reused slot holds its new root")
+                    .copy_bytes(),
+                text
+            );
+        }
     }
 }
