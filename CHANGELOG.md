@@ -5,8 +5,8 @@
 
 ### ⚠ BREAKING CHANGES
 
-* **vendor:** the `Beni::Tasks` block declares `dependency "wasi-sdk"` instead of `toolchain "wasi-sdk"`, both as a reference and as a definition. `Beni::Vendor::Toolchain` is `Beni::Vendor::Dependency`, and
-* **beni:** `TypedData::mark_carriers` and
+* **vendor:** `Beni::Vendor::Toolchain` is now `Beni::Vendor::Dependency`, and `Beni::Vendor::TOOLCHAIN_FACTORIES` is now `Beni::Vendor::DEPENDENCY_FACTORIES`. The Rakefile's `toolchain "wasi-sdk"` is unchanged.
+* **beni:** `TypedData::mark_carriers` and `InlineStruct::mark_carriers` are now `register_classes`.
 * **beni:** `ArenaScope::keep` is now `ArenaScope::escape`.
 
 ### Features
@@ -24,11 +24,6 @@
 ### Performance Improvements
 
 * **beni:** rewrite the root table's slots without a protect frame ([314210e](https://github.com/elct9620/beni/commit/314210efcc754203ea36c617b42763e01d33d4fb))
-
-
-### Reverts
-
-* **vendor:** declare a target's toolchain as toolchain ([a367072](https://github.com/elct9620/beni/commit/a36707220f7e5852e26970ee81720f6fdda6def4))
 
 ## [0.31.0](https://github.com/elct9620/beni/compare/v0.30.0...v0.31.0) (2026-12-19)
 
