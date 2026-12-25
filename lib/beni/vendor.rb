@@ -143,8 +143,8 @@ module Beni
 
     # The checksum verifying +name+ at +version+ on +platform+: a single
     # one as given, or +platform+'s entry of a table keyed by build
-    # platform. A table carrying no entry for +platform+ answers an
-    # +UnvendoredChecksum+, which setup refuses, rather than letting
+    # platform. A table carrying no entry for +platform+ returns an
+    # +UnvendoredChecksum+, which setup rejects, rather than letting
     # another platform's checksum stand in.
     def platform_sha256(sha256, name:, version:, platform: BUILD_PLATFORM)
       return sha256 unless sha256.is_a?(Hash)

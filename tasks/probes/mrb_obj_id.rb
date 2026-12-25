@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # `mrb_obj_id`, reached through Kernel#object_id (`mrb_obj_id_m`,
-# `vendor/mruby/src/kernel.c`) on 4.0 and 4.1. Each case answers whether
+# `vendor/mruby/src/kernel.c`) on 4.0 and 4.1. Each case returns whether
 # its values share one id.
 def one_id?(*values)
   values.map(&:object_id).uniq.size == 1

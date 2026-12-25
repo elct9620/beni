@@ -14,8 +14,8 @@
 # offer a narrower set of integer conversions where a 32-bit +mrb_int+
 # has no bigint to fall back on. And it sets +MRB_STR_LENGTH_MAX+ to
 # mruby's 1 MiB, the string length limit mruby builds in where it targets
-# neither Linux, Apple, nor the BSDs, so a host run reaches the refusal
-# those targets meet. Nothing here is a setting to ship — it exists to be
+# neither Linux, Apple, nor the BSDs, so a host run reaches the error
+# those targets raise. Nothing here is a setting to ship — it exists to be
 # verified against.
 #
 # The file is `load`ed by mruby's rake when +MRUBY_CONFIG+ points at it.

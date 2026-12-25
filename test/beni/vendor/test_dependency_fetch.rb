@@ -77,7 +77,7 @@ module Beni
         refute_path_exists dependency.tarball_path
       end
 
-      def test_fetch_refuses_a_missing_platform_checksum_before_downloading
+      def test_fetch_rejects_a_missing_platform_checksum_before_downloading
         missing = UnvendoredChecksum.new(name: "demo-kit", version: "1.0", platform: "x86_64-windows")
         dependency = build_dependency(expected_sha256: missing)
 

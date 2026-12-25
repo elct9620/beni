@@ -4,7 +4,7 @@ module BeniCoverage
   # Renders the scanned inventory and coverage tiers into the
   # +docs/api_coverage.md+ markdown: a per-category summary and one
   # section per header, followed by the +Appendix+ sections that sit
-  # beside the ratio. +coverage+ answers how the measure sees each
+  # beside the ratio. +coverage+ gives how the measure sees each
   # symbol; +manifest+ supplies only what is not keyed by C symbol.
   class Report
     include Appendix

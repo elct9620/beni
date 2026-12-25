@@ -108,7 +108,7 @@ module BeniRust
   end
 
   # Build +config+ into its scratch tree under mruby's own rake, and
-  # answer it. The vendored config is +beni:build+'s to stage.
+  # return it. The vendored config is +beni:build+'s to stage.
   def self.stage(config)
     return config if config.vendored?
 

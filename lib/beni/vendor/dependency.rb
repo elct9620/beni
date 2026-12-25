@@ -40,7 +40,7 @@ module Beni
     #                       by +Beni::Vendor+ from the built-in pair or a
     #                       consumer override); +nil+ falls to TOFU
     #                       sidecar pinning in +Checksum#verify_or_pin+,
-    #                       and an +UnvendoredChecksum+ refuses setup.
+    #                       and an +UnvendoredChecksum+ fails setup.
     class Dependency <
       Data.define(:name, :version_label, :base_url, :tarball_name, :top_level_dir, :vendor_dir, :staged_dir,
                   :expected_sha256)
@@ -50,7 +50,7 @@ module Beni
 
       # Symbol used to identify the +setup:<task_name>+ rake task. Dashes
       # in +name+ are not valid in rake task identifiers, so we map them
-      # to underscores at this single seam.
+      # to underscores in this one place.
       def task_name
         name.tr("-", "_").to_sym
       end
@@ -75,7 +75,7 @@ module Beni
       # Download the tarball into +tarball_path+ and verify its SHA256.
       # Intended as the body of the +file tarball_path+ rake task; the
       # task's mtime-based caching avoids re-downloading on a cache hit.
-      # A dependency with no checksum for the build platform is refused
+      # A dependency with no checksum for the build platform is rejected
       # before anything downloads.
       def fetch
         expected_checksum

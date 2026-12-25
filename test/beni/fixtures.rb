@@ -18,7 +18,7 @@ module Beni
     end
 
     # Writes +files+ (relative path => content) under +root/top_level_dir+
-    # and packs that directory into the gzipped +tarball+, answering its
+    # and packs that directory into the gzipped +tarball+, returning its
     # path.
     def pack_tarball(tarball, root, top_level_dir, files)
       FileUtils.mkdir_p(File.join(root, top_level_dir))

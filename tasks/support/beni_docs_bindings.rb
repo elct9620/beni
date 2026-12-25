@@ -52,7 +52,7 @@ module BeniDocsBindings
     TARGET
   end
 
-  # Refuse to package bindings shaped by a host other than the one that
+  # Abort rather than package bindings shaped by a host other than the one that
   # will read them. Only a release has to care: a local build generates
   # its own and reads it on the same machine, while the copy a published
   # package carries is read on the documentation host alone.

@@ -9,7 +9,7 @@ module BeniSurface
   # that feature's body, so a reference sitting in the wrong body reads
   # as missing rather than passing. A body some other +#[cfg]+ makes
   # build-specific compiles in only some builds, so it stands for no
-  # axis and answers no entry.
+  # axis and matches no entry.
   class SurfaceTest
     # The key of the bodies no expectation reads.
     BUILD_SPECIFIC = :build_specific

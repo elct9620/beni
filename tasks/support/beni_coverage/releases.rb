@@ -54,7 +54,7 @@ module BeniCoverage
     end
 
     # Unpack +dependency+ under +tmp/+, downloading its tarball only when
-    # none is cached, and answer where it landed.
+    # none is cached, and return where it landed.
     def self.stage(dependency)
       dependency.fetch unless File.exist?(dependency.tarball_path)
       dependency.install

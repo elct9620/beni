@@ -21,7 +21,7 @@ class TestCoverageSupportedReleases < Minitest::Test
     end
   end
 
-  def test_a_series_outside_the_supported_list_is_refused
+  def test_a_series_outside_the_supported_list_is_rejected
     error = assert_raises(KeyError) { BeniCoverage::Releases.of_series("3.4") }
 
     assert_match(/3\.4/, error.message)

@@ -5,7 +5,7 @@ module BeniCoverage
   # definition between two releases: where a new release changed the code
   # under beni's feet, for a reader to weigh before beni supports it.
   # Every variant a name has, one per boxing mode, is compared together.
-  # A held definition still answers differently when what it calls
+  # An unchanged definition still behaves differently when what it calls
   # changed, so each one is listed with its changed callees, one level
   # deep: an mruby function, static or not, or a macro. A name no tree
   # defines is counted apart and listed. The shims and helpers beni-sys
@@ -77,8 +77,8 @@ module BeniCoverage
     # +names+ split into those no release defines, those every release
     # defines alike, and the rest.
     def classify(names, found)
-      undefined, held = names.partition { |name| found.none? { |defined| defined.key?(name) } }
-      [undefined, *held.partition { |name| unchanged?(name, found) }]
+      undefined, known = names.partition { |name| found.none? { |defined| defined.key?(name) } }
+      [undefined, *known.partition { |name| unchanged?(name, found) }]
     end
 
     def unchanged?(name, found)

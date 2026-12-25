@@ -77,7 +77,7 @@ module Beni
       assert_includes checksum.message, "x86_64-windows"
     end
 
-    def test_platform_sha256_answers_a_single_checksum_on_every_platform
+    def test_platform_sha256_returns_a_single_checksum_on_every_platform
       assert_equal "cafe", Vendor.platform_sha256("cafe", name: "demo-kit", version: "1.0", platform: "riscv64-linux")
     end
 

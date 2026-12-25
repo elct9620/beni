@@ -2,7 +2,7 @@
 
 module BeniCoverage
   # The same definitions ReleaseDiff finds whose callees changed: a body
-  # that reads the same between two releases still answers differently
+  # that reads the same between two releases still behaves differently
   # when a function or macro it calls does. One level deep, so each name
   # listed is read where it is defined. A callee the caller's own file
   # defines is that file's definition, since a static name another file

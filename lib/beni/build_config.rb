@@ -13,8 +13,8 @@ module Beni
 
     # Copy the staged source's default config to +dest+, creating
     # missing parent directories. Requires +version+'s mruby source
-    # staged under +mruby_dir+ and refuses to clobber an existing
-    # (likely hand-tuned) config. Returns +dest+.
+    # staged under +mruby_dir+ and raises rather than overwrite an
+    # existing (likely hand-tuned) config. Returns +dest+.
     def generate(dest, mruby_dir:, version:)
       raise Error, "[beni] #{dest} already exists — delete it first to regenerate" if File.exist?(dest)
 

@@ -2,7 +2,7 @@
 
 module BeniCoverage
   # Orders the symbols still owed into a worklist — a separate concern
-  # from the coverage report, which answers what is covered rather than
+  # from the coverage report, which shows what is covered rather than
   # what to graduate next.
   #
   # The order comes from the two downstream populations +Frequency+

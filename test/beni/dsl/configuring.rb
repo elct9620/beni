@@ -2,7 +2,7 @@
 
 module Beni
   module DSL
-    # Runs a block through the DSL as +Beni::Tasks.new+ does and answers
+    # Runs a block through the DSL as +Beni::Tasks.new+ does and returns
     # the resolved Configuration.
     module Configuring
       private

@@ -59,7 +59,7 @@ jobs:
             || { git status --porcelain; echo 'refusing to publish from a dirty tree'; exit 1; }
       # The documentation bindings the package carries and git does not.
       # A release is the one case where the host that writes them has to
-      # be the host that will read them, and the task refuses anywhere
+      # be the host that will read them, and the task fails anywhere
       # else — this runner is that host.
       - name: Generate the documentation bindings
         run: bundle exec rake docs:bindings:release

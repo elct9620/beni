@@ -167,7 +167,7 @@ namespace :api do
   end
 end
 
-# What a changed definition answers on each supported release, read
+# What a changed definition returns on each supported release, read
 # through the probes — leads for a reader, so it gates nothing.
 namespace :api do
   desc "Run the Ruby probes of C functions beni calls on every supported mruby release"

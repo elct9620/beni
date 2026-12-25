@@ -138,7 +138,7 @@ end
 
 To vendor another wasi-sdk release, define the dependency with one
 checksum per build platform, keyed as wasi-sdk names its tarballs. A
-platform the table leaves out refuses setup:
+platform the table leaves out fails setup:
 
 ```ruby
 dependency "wasi-sdk" do

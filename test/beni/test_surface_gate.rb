@@ -70,7 +70,7 @@ class TestSurfaceGate < Minitest::Test
                  verify(crate: crate, surface_test: "").missing.map(&:label)
   end
 
-  def test_refuses_a_gated_inline_module
+  def test_rejects_a_gated_inline_module
     crate = { "lib.rs" => <<~RUST }
       #[cfg(feature = "compiler")]
       mod ccontext {

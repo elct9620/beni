@@ -28,7 +28,7 @@ require_relative "beni_surface/macros"
 # build script reads from the archive (+mrb_debug_hook+) is an axis the
 # same way. An item two axes gate is expected in a surface test fn
 # gated on both. A fn carrying some other +#[cfg]+ is build-specific and stays
-# out of the expectation, and a surface test fn behind one answers no entry.
+# out of the expectation, and a surface test fn behind one matches no entry.
 module BeniSurface
   ROOT = File.expand_path("../..", __dir__)
   CRATE_SRC = File.join(ROOT, "crates", "beni", "src")

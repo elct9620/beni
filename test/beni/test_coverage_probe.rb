@@ -36,12 +36,12 @@ class TestCoverageProbe < Minitest::Test
     assert_equal %w[mrb_cmp], names
   end
 
-  def test_a_request_for_a_function_without_a_probe_is_refused
+  def test_a_request_for_a_function_without_a_probe_is_rejected
     error = assert_raises(ArgumentError) { Probe.scope(%w[mrb_absent], [], %w[mrb_cmp]) }
     assert_match "mrb_absent", error.message
   end
 
-  def test_only_cases_answering_differently_across_releases_are_reported
+  def test_only_cases_whose_answers_differ_across_releases_are_reported
     cases = Probe.differing(
       "4.0.0" => { "kept" => "1", "moved" => "0", "dropped" => "nil" },
       "4.1.0" => { "kept" => "1", "moved" => "nil" }
@@ -53,14 +53,14 @@ class TestCoverageProbe < Minitest::Test
     ], cases
   end
 
-  def test_each_release_answers_through_its_own_interpreter
+  def test_each_release_runs_through_its_own_interpreter
     interpreters = { "4.0.0" => interpreter("case\\told"), "4.1.0" => interpreter("case\\tnew") }
     outputs = Probe.run("mrb_equal", interpreters, @dir)
 
     assert_equal({ "4.0.0" => { "case" => "old" }, "4.1.0" => { "case" => "new" } }, outputs)
   end
 
-  def test_a_probe_that_aborts_answers_its_exit_status
+  def test_a_probe_that_aborts_reports_its_exit_status
     outputs = Probe.run("mrb_equal", { "4.0.0" => interpreter("case\\tnil", status: 3) }, @dir)
 
     assert_equal({ "case" => "nil", "the probe itself" => "exit 3" }, outputs.fetch("4.0.0"))

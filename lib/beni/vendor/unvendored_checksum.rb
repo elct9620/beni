@@ -4,7 +4,7 @@ module Beni
   module Vendor
     # The checksum a platform-keyed built-in pair or dependency definition
     # lacks for the build platform. It stands in for the checksum until
-    # setup, which refuses it before anything downloads, so the tasks
+    # setup, which rejects it before anything downloads, so the tasks
     # still load there.
     class UnvendoredChecksum < Data.define(:name, :version, :platform)
       def message

@@ -8,7 +8,7 @@ module Beni
   # verification falls to the TOFU sidecar path. A
   # +Vendor::UnvendoredChecksum+ stands for a per-platform built-in pair
   # or definition lacking the build platform's checksum, which setup
-  # refuses.
+  # rejects.
   class SelectedDependency < Data.define(:name, :version, :sha256)
   end
 end

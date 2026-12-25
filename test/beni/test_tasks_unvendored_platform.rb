@@ -9,7 +9,7 @@ require_relative "fresh_rake_application"
 module Beni
   # The tasks on a build platform a selected dependency's built-in pair
   # vendors no tarball for: they load, and only setting that dependency
-  # up is refused, before anything downloads.
+  # up fails, before anything downloads.
   class TestTasksUnvendoredPlatform < Minitest::Test
     include FreshRakeApplication
 
@@ -43,7 +43,7 @@ module Beni
       end
     end
 
-    def test_a_per_platform_definition_without_the_platform_refuses_setup_alike
+    def test_a_per_platform_definition_without_the_platform_fails_setup_alike
       on_unvendored_platform(PER_PLATFORM_DEFINITION) do |dir|
         error = assert_raises(Error) { capture_io { Rake::Task["beni:vendor:setup:wasi_sdk"].invoke } }
 

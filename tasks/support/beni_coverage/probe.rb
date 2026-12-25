@@ -3,7 +3,7 @@
 require "open3"
 
 module BeniCoverage
-  # What the C functions beni calls answer on each supported release,
+  # What the C functions beni calls return on each supported release,
   # read by running Ruby code that reaches them: +ReleaseDiff+ says a
   # definition changed, a probe says whether its answers did. Each probe
   # under +tasks/probes/+ is named for one C function and reaches it
@@ -76,7 +76,7 @@ module BeniCoverage
     end
 
     # The cases of one probe whose answer is not the same on every
-    # release in +outputs+; a case a release never reached answers there
+    # release in +outputs+; a case a release never reached reads there
     # as missing.
     def differing(outputs)
       labels = outputs.values.flat_map(&:keys).uniq

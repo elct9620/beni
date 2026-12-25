@@ -20,7 +20,7 @@ module Beni
       end
     end
 
-    def test_generate_refuses_to_overwrite_an_existing_config
+    def test_generate_does_not_overwrite_an_existing_config
       with_staged_mruby_source do |dir, mruby_dir|
         dest = File.join(dir, "mruby.rb")
         File.write(dest, "# hand-tuned")

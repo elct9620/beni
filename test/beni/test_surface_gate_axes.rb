@@ -5,7 +5,7 @@ require_relative "surface_harness"
 
 # The surface test's axes past one gate each: an item two axes gate is
 # expected where both gate the surface test, and a surface test fn only some builds
-# compile answers for no axis.
+# compile stands for no axis.
 class TestSurfaceGateAxes < Minitest::Test
   include SurfaceHarness
 
