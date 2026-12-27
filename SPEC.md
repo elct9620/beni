@@ -1904,12 +1904,23 @@ Arenas and roots govern which values stay reachable. Collection timing governs w
 
 ##### Arena scopes
 
-`Mrb::arena_scope` bounds GC arena growth across a region of Rust code. Values handed to Rust inside the scope stay reachable until the scope ends. The scope's end releases the arena protection taken inside it. Scopes end in any order: a scope ending after one opened before it finds its region already released, so its end releases nothing more, and only the value `escape` names is protected again.
+`Mrb::arena_scope` bounds GC arena growth across a region of Rust code. Values handed to Rust inside the scope stay reachable until the scope ends. The scope's end releases the arena protection taken inside it. Scopes end in any order. A scope ending after one opened before it finds its region already released, so its end releases nothing more. Only what `escape` carries is then protected again.
 
 | Scope ends by | Survivor |
 |---|---|
-| `escape` | the one value it names, re-protected |
+| `escape` | what it carries, re-protected |
 | dropping the scope | none |
+
+`escape` returns what it is given.
+
+| Given | Carries |
+|---|---|
+| a value | that value |
+| an `Error` | the exception inside it, or nothing where it holds none |
+| `()` | nothing |
+| a `Result` over any of the above | what the variant it holds carries |
+
+An `Err` that `?` returns out of an open scope drops that scope, so its exception is not a survivor. A caller that passes the error on hands it to `escape` first.
 
 Arena protection reaches only as far as the C frame that opened the scope. A value a Rust caller holds past that frame needs a root.
 

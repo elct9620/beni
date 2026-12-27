@@ -1,7 +1,7 @@
 use crate::support::open_mrb;
 use crate::support::OwnedBytes;
 use beni::prelude::*;
-use beni::{FromValue, Mrb, RString};
+use beni::{Error, FromValue, Mrb, RString, Value};
 
 /// Current arena index — mruby's save helper only reads it.
 fn arena_index(mrb: &Mrb) -> core::ffi::c_int {
@@ -115,4 +115,64 @@ fn escape_after_an_earlier_scope_ended_protects_only_its_survivor() {
     unsafe { beni::sys::mrb_full_gc(mrb.as_ptr()) };
     let survived = RString::from_value(survivor).expect("the survivor is String-tagged");
     assert_eq!(survived.owned_bytes(&mrb), b"survivor");
+}
+
+/// Collect, then allocate enough to reuse every slot the collection freed.
+fn reuse_freed_slots(mrb: &Mrb) {
+    mrb.gc_start();
+    for _ in 0..50 {
+        mrb.str_new(b"unrelated").unwrap();
+    }
+}
+
+#[test]
+fn an_escaped_error_keeps_its_exception() {
+    let mrb = open_mrb();
+    let before = arena_index(&mrb);
+
+    let scope = mrb.arena_scope();
+    let _noise = mrb.str_new(b"released with the scope").unwrap();
+    let err = scope.escape(Error::new(
+        &mrb,
+        mrb.exception_runtime_error().unwrap(),
+        "kept",
+    ));
+
+    assert_eq!(arena_index(&mrb), before + 1);
+    reuse_freed_slots(&mrb);
+    assert_eq!(err.message(&mrb), "kept");
+}
+
+#[test]
+fn an_escaped_result_keeps_whichever_variant_it_holds() {
+    let mrb = open_mrb();
+
+    let scope = mrb.arena_scope();
+    let ok: Result<RString, Error> = scope.escape(mrb.str_new(b"value"));
+    let scope = mrb.arena_scope();
+    let err: Result<Value, Error> = scope.escape(Err(Error::new(
+        &mrb,
+        mrb.exception_runtime_error().unwrap(),
+        "error",
+    )));
+
+    reuse_freed_slots(&mrb);
+    assert_eq!(ok.unwrap().owned_bytes(&mrb), b"value");
+    assert_eq!(err.unwrap_err().message(&mrb), "error");
+}
+
+#[test]
+fn escaping_what_holds_no_value_protects_nothing() {
+    let mrb = open_mrb();
+    let before = arena_index(&mrb);
+
+    let scope = mrb.arena_scope();
+    let _noise = mrb.str_new(b"released with the scope").unwrap();
+    let done: Result<(), Error> = scope.escape(Ok(()));
+    assert!(done.is_ok());
+    mrb.arena_scope().escape(());
+    mrb.arena_scope()
+        .escape(Error::Panic("no exception".into()));
+
+    assert_eq!(arena_index(&mrb), before);
 }

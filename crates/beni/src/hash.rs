@@ -367,10 +367,7 @@ impl RHash {
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
         let scope = mrb.arena_scope();
-        match self.visit_snapshot(mrb, snapshot, visit) {
-            Err(Error::Exception(exc)) => Err(Error::Exception(scope.escape(exc))),
-            walked => walked,
-        }
+        scope.escape(self.visit_snapshot(mrb, snapshot, visit))
     }
 
     /// Run `visit` over the copy of the pairs `snapshot` takes.

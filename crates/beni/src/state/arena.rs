@@ -13,13 +13,13 @@
 //! counts as handed out where the scope was opened. The type system
 //! does not enforce the rule; the consumer upholds it.
 
-use crate::{sys::AsRawValue, Mrb, ReprValue, Value};
+use crate::{sys::AsRawValue, Mrb, Value};
 use beni_sys as sys;
 
 /// RAII guard over a GC arena region. Dropping it restores the
 /// arena index recorded at `Mrb::arena_scope`, releasing arena
 /// protection for every value created inside; `escape` instead
-/// carries one surviving value out still protected. Scopes end in any
+/// carries a survivor out still protected. Scopes end in any
 /// order: one ending after a scope opened before it releases nothing
 /// more.
 ///
@@ -61,19 +61,74 @@ impl Mrb {
 
 impl ArenaScope<'_> {
     /// End the scope letting `v` escape it: restore the arena index, then
-    /// re-protect `v` so it stays alive past the scope — restoring
-    /// first is what frees the slot the survivor is re-protected
-    /// into.
-    pub fn escape<T: ReprValue>(self, v: T) -> T {
+    /// re-protect what `v` carries so it stays alive past the scope —
+    /// restoring first is what frees the slot the survivor is
+    /// re-protected into.
+    ///
+    /// `v` is a value, an `Error`, `()`, or a `Result` of these. A `?`
+    /// inside the region drops the scope with the error still in hand,
+    /// releasing the exception it carries, so gather the region's
+    /// `Result` and let that escape:
+    ///
+    /// ```
+    /// use beni::{prelude::*, Error, IntoValue, Mrb, Value};
+    ///
+    /// fn inspect_length(mrb: &Mrb, value: Value) -> Result<Value, Error> {
+    ///     let scope = mrb.arena_scope();
+    ///     let length = value
+    ///         .funcall::<_, _, Value>(mrb, c"inspect", ())
+    ///         .and_then(|text| text.funcall(mrb, c"length", ()));
+    ///     scope.escape(length)
+    /// }
+    /// # let mrb = Mrb::open().unwrap();
+    /// # let length = inspect_length(&mrb, 12i32.into_value(&mrb)).unwrap();
+    /// # assert_eq!(length.inspect(&mrb), "2");
+    /// ```
+    pub fn escape<T: private::Escape>(self, v: T) -> T {
         let mrb = self.mrb;
         let idx = self.idx;
         // The release below replaces the one Drop would run.
         core::mem::forget(self);
         release_to(mrb, idx);
-        // SAFETY: `v` originates from the same VM; the arena has
-        // a free slot after the restore.
-        unsafe { sys::mrb_gc_protect(mrb.as_ptr(), v.as_value().as_raw()) };
+        v.protect(mrb);
         v
+    }
+}
+
+mod private {
+    use crate::{Error, Mrb, ReprValue};
+
+    /// What `ArenaScope::escape` carries out of a scope.
+    pub trait Escape {
+        /// Protect the value this carries, if any, in the open arena.
+        fn protect(&self, mrb: &Mrb);
+    }
+
+    impl<T: ReprValue> Escape for T {
+        fn protect(&self, mrb: &Mrb) {
+            mrb.gc_protect(self.as_value());
+        }
+    }
+
+    impl Escape for () {
+        fn protect(&self, _mrb: &Mrb) {}
+    }
+
+    impl Escape for Error {
+        fn protect(&self, mrb: &Mrb) {
+            if let Error::Exception(exc) = self {
+                mrb.gc_protect(*exc);
+            }
+        }
+    }
+
+    impl<T: Escape> Escape for Result<T, Error> {
+        fn protect(&self, mrb: &Mrb) {
+            match self {
+                Ok(v) => v.protect(mrb),
+                Err(err) => err.protect(mrb),
+            }
+        }
     }
 }
 
