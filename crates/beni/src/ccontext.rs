@@ -32,8 +32,8 @@ use core::cell::RefCell;
 /// made it:
 ///
 /// ```compile_fail
-/// fn carried<T: Send>() {}
-/// carried::<beni::Ccontext<'static>>();
+/// fn assert_send<T: Send>() {}
+/// assert_send::<beni::Ccontext<'static>>();
 /// ```
 pub struct Ccontext<'mrb> {
     mrb: &'mrb Mrb,

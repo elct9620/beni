@@ -24,9 +24,9 @@ use core::num::{
 /// nearest `f32`:
 ///
 /// ```
-/// fn converts<T: beni::TryConvert>() {}
-/// converts::<f32>();
-/// converts::<f64>();
+/// fn assert_try_convert<T: beni::TryConvert>() {}
+/// assert_try_convert::<f32>();
+/// assert_try_convert::<f64>();
 /// ```
 pub trait TryConvert: Sized {
     fn try_convert(val: Value, mrb: &Mrb) -> Result<Self, Error>;
@@ -45,21 +45,21 @@ pub trait TryConvert: Sized {
 /// array element would go unprotected.
 ///
 /// ```compile_fail
-/// fn owned<T: beni::TryConvertOwned>() {}
-/// owned::<Vec<beni::Value>>();
+/// fn assert_try_convert_owned<T: beni::TryConvertOwned>() {}
+/// assert_try_convert_owned::<Vec<beni::Value>>();
 /// ```
 ///
 /// ```compile_fail
-/// fn owned<T: beni::TryConvertOwned>() {}
-/// owned::<[beni::RString; 2]>();
+/// fn assert_try_convert_owned<T: beni::TryConvertOwned>() {}
+/// assert_try_convert_owned::<[beni::RString; 2]>();
 /// ```
 ///
 /// A `Fixnum` is not owned, where magnus's is: word boxing allocates an
 /// integer beyond the inline range as a collectable object.
 ///
 /// ```compile_fail
-/// fn owned<T: beni::TryConvertOwned>() {}
-/// owned::<Vec<beni::Fixnum>>();
+/// fn assert_try_convert_owned<T: beni::TryConvertOwned>() {}
+/// assert_try_convert_owned::<Vec<beni::Fixnum>>();
 /// ```
 ///
 /// # Safety

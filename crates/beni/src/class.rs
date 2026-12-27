@@ -44,8 +44,8 @@ use beni_sys as sys;
 /// A class handle stays on the thread that made it, as every handle does:
 ///
 /// ```compile_fail
-/// fn carried<T: Send>() {}
-/// carried::<beni::RClass>();
+/// fn assert_send<T: Send>() {}
+/// assert_send::<beni::RClass>();
 /// ```
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug)]

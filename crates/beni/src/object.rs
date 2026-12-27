@@ -17,13 +17,13 @@ use beni_sys as sys;
 /// A handle outside that set does not implement the trait:
 ///
 /// ```compile_fail
-/// fn holder<T: beni::Object>() {}
-/// holder::<beni::RString>();
+/// fn assert_object<T: beni::Object>() {}
+/// assert_object::<beni::RString>();
 /// ```
 ///
 /// ```compile_fail
-/// fn holder<T: beni::Object>() {}
-/// holder::<beni::Value>();
+/// fn assert_object<T: beni::Object>() {}
+/// assert_object::<beni::Value>();
 /// ```
 pub trait Object: ReprValue {
     /// `mrb_define_singleton_method_id(mrb, self, name, func, aspec)` —

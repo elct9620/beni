@@ -57,8 +57,8 @@ impl TryConvert for NumericValue {
 /// `Numeric` in, a `TryConvert` out.
 ///
 /// ```compile_fail
-/// fn numeric<T: beni::Numeric>() {}
-/// numeric::<beni::Value>();
+/// fn assert_numeric<T: beni::Numeric>() {}
+/// assert_numeric::<beni::Value>();
 /// ```
 ///
 /// A value of another kind is no operand:

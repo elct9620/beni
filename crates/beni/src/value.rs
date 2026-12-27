@@ -88,13 +88,13 @@ impl Immediates {
 /// boxing ABI gives the payload:
 ///
 /// ```compile_fail
-/// fn carried<T: Send>() {}
-/// carried::<beni::Value>();
+/// fn assert_send<T: Send>() {}
+/// assert_send::<beni::Value>();
 /// ```
 ///
 /// ```compile_fail
-/// fn shared<T: Sync>() {}
-/// shared::<beni::RString>();
+/// fn assert_sync<T: Sync>() {}
+/// assert_sync::<beni::RString>();
 /// ```
 #[repr(transparent)]
 #[derive(Copy, Clone)]

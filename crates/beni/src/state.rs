@@ -77,8 +77,8 @@ use core::ptr::NonNull;
 /// An interpreter is carried between threads:
 ///
 /// ```
-/// fn carried<T: Send>() {}
-/// carried::<beni::Mrb>();
+/// fn assert_send<T: Send>() {}
+/// assert_send::<beni::Mrb>();
 /// ```
 ///
 /// It is never reached from two at once, so sharing one across threads
@@ -86,8 +86,8 @@ use core::ptr::NonNull;
 /// offers:
 ///
 /// ```compile_fail
-/// fn shared<T: Sync>() {}
-/// shared::<beni::Mrb>();
+/// fn assert_sync<T: Sync>() {}
+/// assert_sync::<beni::Mrb>();
 /// ```
 #[repr(transparent)]
 pub struct Mrb {

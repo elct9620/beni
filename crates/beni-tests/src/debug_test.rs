@@ -390,9 +390,9 @@ fn an_err_at_a_methods_first_instruction_lands_there() {
 
 #[test]
 fn the_hook_views_copy_as_magnuss_do() {
-    fn copied<T: Copy>() {}
-    copied::<beni::debug::TraceArg<'static>>();
-    copied::<beni::debug::DebugInspector<'static>>();
+    fn assert_copy<T: Copy>() {}
+    assert_copy::<beni::debug::TraceArg<'static>>();
+    assert_copy::<beni::debug::DebugInspector<'static>>();
 }
 
 /// Run `source` with a hook that returns `read` once, at the first

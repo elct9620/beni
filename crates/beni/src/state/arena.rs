@@ -27,8 +27,8 @@ use beni_sys as sys;
 /// made it:
 ///
 /// ```compile_fail
-/// fn carried<T: Send>() {}
-/// carried::<beni::ArenaScope<'static>>();
+/// fn assert_send<T: Send>() {}
+/// assert_send::<beni::ArenaScope<'static>>();
 /// ```
 pub struct ArenaScope<'mrb> {
     mrb: &'mrb Mrb,

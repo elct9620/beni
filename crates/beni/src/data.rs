@@ -230,7 +230,7 @@ mod tests {
         // The descriptor carries no `T`, so it is `Send` even where the
         // payload it names could not. A field of its own would end
         // that, and end it here.
-        fn crosses<T: Send + Sync>() {}
-        crosses::<crate::DataType<*const ()>>();
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<crate::DataType<*const ()>>();
     }
 }

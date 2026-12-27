@@ -31,50 +31,50 @@ use crate::{sys, sys::AsRawValue, Error, Mrb, ReprValue, Value};
 /// a 64-bit bigint archive.
 ///
 /// ```
-/// fn converts<T: beni::IntoValue>() {}
-/// converts::<i8>();
-/// converts::<i16>();
-/// converts::<i32>();
-/// converts::<u8>();
-/// converts::<u16>();
+/// fn assert_into_value<T: beni::IntoValue>() {}
+/// assert_into_value::<i8>();
+/// assert_into_value::<i16>();
+/// assert_into_value::<i32>();
+/// assert_into_value::<u8>();
+/// assert_into_value::<u16>();
 /// #[cfg(any(mrb_int64, mrb_bigint))]
 /// {
-///     converts::<u32>();
-///     converts::<i64>();
-///     converts::<isize>();
+///     assert_into_value::<u32>();
+///     assert_into_value::<i64>();
+///     assert_into_value::<isize>();
 /// }
 /// #[cfg(mrb_bigint)]
 /// {
-///     converts::<u64>();
-///     converts::<usize>();
-///     converts::<i128>();
-///     converts::<u128>();
+///     assert_into_value::<u64>();
+///     assert_into_value::<usize>();
+///     assert_into_value::<i128>();
+///     assert_into_value::<u128>();
 /// }
 /// ```
 ///
 /// A 32-bit width without a bigint archive does not hold every `i64`:
 ///
 /// ```compile_fail
-/// fn converts<T: beni::IntoValue>() {}
+/// fn assert_into_value<T: beni::IntoValue>() {}
 /// #[cfg(any(mrb_int64, mrb_bigint))]
 /// compile_error!("a 64-bit width or a bigint archive holds every i64");
-/// converts::<i64>();
+/// assert_into_value::<i64>();
 /// ```
 ///
 /// No width alone holds every `u64`, `usize`, `i128`, or `u128`:
 ///
 /// ```compile_fail
-/// fn converts<T: beni::IntoValue>() {}
+/// fn assert_into_value<T: beni::IntoValue>() {}
 /// #[cfg(mrb_bigint)]
 /// compile_error!("a bigint archive holds every u64");
-/// converts::<u64>();
+/// assert_into_value::<u64>();
 /// ```
 ///
 /// ```compile_fail
-/// fn converts<T: beni::IntoValue>() {}
+/// fn assert_into_value<T: beni::IntoValue>() {}
 /// #[cfg(mrb_bigint)]
 /// compile_error!("a bigint archive holds every i128");
-/// converts::<i128>();
+/// assert_into_value::<i128>();
 /// ```
 ///
 /// A Rust float converts by the same rule against the configured float
@@ -82,19 +82,19 @@ use crate::{sys, sys::AsRawValue, Error, Mrb, ReprValue, Value};
 /// documentation shows the 64-bit set.
 ///
 /// ```
-/// fn converts<T: beni::IntoValue>() {}
-/// converts::<f32>();
+/// fn assert_into_value<T: beni::IntoValue>() {}
+/// assert_into_value::<f32>();
 /// #[cfg(not(mrb_float32))]
-/// converts::<f64>();
+/// assert_into_value::<f64>();
 /// ```
 ///
 /// A 32-bit float width does not hold every `f64`:
 ///
 /// ```compile_fail
-/// fn converts<T: beni::IntoValue>() {}
+/// fn assert_into_value<T: beni::IntoValue>() {}
 /// #[cfg(not(mrb_float32))]
 /// compile_error!("a 64-bit float width holds every f64");
-/// converts::<f64>();
+/// assert_into_value::<f64>();
 /// ```
 pub trait IntoValue {
     fn into_value(self, mrb: &Mrb) -> Value;
@@ -113,8 +113,8 @@ pub trait IntoValue {
 /// value fails to convert where magnus's cannot:
 ///
 /// ```compile_fail
-/// fn converts<T: beni::IntoValue>() {}
-/// converts::<Vec<i32>>();
+/// fn assert_into_value<T: beni::IntoValue>() {}
+/// assert_into_value::<Vec<i32>>();
 /// ```
 pub trait TryIntoValue {
     fn try_into_value(self, mrb: &Mrb) -> Result<Value, Error>;
@@ -135,8 +135,8 @@ impl<T: IntoValue> TryIntoValue for T {
 /// `TryConvert`, which returns mruby's exception instead.
 ///
 /// ```compile_fail
-/// fn downcasts<T: beni::FromValue>() {}
-/// downcasts::<i32>();
+/// fn assert_from_value<T: beni::FromValue>() {}
+/// assert_from_value::<i32>();
 /// ```
 pub trait FromValue: Sized {
     fn from_value(value: Value) -> Option<Self>;
@@ -341,8 +341,8 @@ impl<T: TryIntoValue> TryIntoValue for Option<T> {
 /// may carry as `Value`s.
 ///
 /// ```compile_fail
-/// fn native<T: beni::IntoValueFromNative>() {}
-/// native::<Vec<beni::Value>>();
+/// fn assert_into_value_from_native<T: beni::IntoValueFromNative>() {}
+/// assert_into_value_from_native::<Vec<beni::Value>>();
 /// ```
 ///
 /// # Safety

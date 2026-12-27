@@ -72,8 +72,8 @@ impl Mrb {
 /// made it:
 ///
 /// ```compile_fail
-/// fn carried<T: Send>() {}
-/// carried::<beni::value::BoxValue<'static, beni::Value>>();
+/// fn assert_send<T: Send>() {}
+/// assert_send::<beni::value::BoxValue<'static, beni::Value>>();
 /// ```
 pub struct BoxValue<'mrb, T: ReprValue> {
     mrb: &'mrb Mrb,
