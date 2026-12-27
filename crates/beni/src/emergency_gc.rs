@@ -72,13 +72,13 @@ fn release_each_kept(mrb: &Mrb) {
     if is_collecting(mrb.as_ptr()) || RELEASING.get() == mrb.as_ptr() {
         return;
     }
-    let outside = RELEASING.replace(mrb.as_ptr());
+    let prev_releasing = RELEASING.replace(mrb.as_ptr());
     while let Some(kept) = take_kept(mrb.as_ptr()) {
         // SAFETY: `keep` recorded `release` beside the payload, now taken
         // off the list.
         unsafe { ((*kept).release)(kept, mrb) };
     }
-    RELEASING.set(outside);
+    RELEASING.set(prev_releasing);
 }
 
 /// Take the newest payload kept for `mrb` off the list.
@@ -178,9 +178,9 @@ fn collect() -> bool {
     // SAFETY: a named interpreter is alive: `with_emergency_gc` borrows it
     // while it is named, and `forget` ends a name that outlasts the borrow.
     let mrb = unsafe { Mrb::borrow_raw(&mrb) };
-    let outside = COLLECTING.replace(mrb.as_ptr());
+    let prev_collecting = COLLECTING.replace(mrb.as_ptr());
     mrb.gc_start();
-    COLLECTING.set(outside);
+    COLLECTING.set(prev_collecting);
     true
 }
 
@@ -205,10 +205,9 @@ impl Mrb {
     /// An allocation may stand anywhere in `f`, under a lock too, so a
     /// payload with a `Drop` is kept rather than dropped there. It is
     /// dropped once `f` ends, or sooner as another is wrapped or
-    /// `Mrb::gc_start` runs.
-    /// `DataType::free_immediately` declares a type not to wait. A
-    /// collector disabled or busy ignores the request, as it does
-    /// `Mrb::gc_start`.
+    /// `Mrb::gc_start` runs. `DataType::free_immediately` declares a type
+    /// not to wait. A collector disabled or busy ignores the request, as it
+    /// does `Mrb::gc_start`.
     ///
     /// The value `f` returns, a panic in it, and an exception it leaves to
     /// mruby all continue to the caller. Where another interpreter's
@@ -220,7 +219,7 @@ impl Mrb {
         // such a frame, so nothing in it needs dropping when it raises.
         let mut ended = ManuallyDrop::new(None);
         let mut arena = 0;
-        let outside = COLLECTED.replace(self.as_ptr());
+        let prev_collected = COLLECTED.replace(self.as_ptr());
         // Neither a raise nor a panic leaves this frame, so what was named
         // outside is named again however `f` ends.
         let raised = match self.protect_unit(|mrb| {
@@ -231,7 +230,7 @@ impl Mrb {
             Err(Error::Exception(exc)) => Some(exc),
             _ => None,
         };
-        COLLECTED.set(outside);
+        COLLECTED.set(prev_collected);
         if let Some(exc) = raised {
             release_kept(self);
             // SAFETY: `exc` is the exception `f` left to the frame outside
