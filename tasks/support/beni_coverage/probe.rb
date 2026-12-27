@@ -47,15 +47,15 @@ module BeniCoverage
       mruby = File.join(tree, "bin", "mruby")
       return mruby if File.executable?(mruby)
 
-      stage_source_parts(release, File.dirname(tree))
+      stage_submodules(release, File.dirname(tree))
       system({ "MRUBY_CONFIG" => "default" }, "rake", "-j", "all", chdir: tree, exception: true)
       mruby
     end
 
-    # The source a release's tarball leaves out, such as the Prism
-    # submodule its compiler gem builds from.
-    def stage_source_parts(release, vendor_dir)
-      pair = Beni::Vendor.source_part_pair("prism", release)
+    # The submodules a release's tarball leaves out, such as the Prism its
+    # compiler gem builds from.
+    def stage_submodules(release, vendor_dir)
+      pair = Beni::Vendor.submodule_pair("prism", release)
       return unless pair
 
       Releases.stage(Beni::Vendor.prism(vendor_dir:, version: pair[:version], sha256: pair[:sha256]))

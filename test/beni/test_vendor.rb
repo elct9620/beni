@@ -17,22 +17,22 @@ module Beni
       assert(dependencies.all? { |t| t.final_dir.start_with?(VENDOR_DIR) })
     end
 
-    def test_built_in_pairs_cover_every_dependency_outside_the_mruby_source
-      paired = Vendor::DEPENDENCY_FACTORIES.keys - Vendor::MRUBY_SOURCE_PARTS
+    def test_built_in_pairs_cover_every_dependency_but_the_mruby_submodules
+      paired = Vendor::DEPENDENCY_FACTORIES.keys - Vendor::MRUBY_SUBMODULES
 
       assert_equal paired.sort, Vendor::BUILT_IN_PAIRS.keys.sort
-      assert_equal Vendor::MRUBY_SOURCE_PARTS.sort, Vendor::MRUBY_SOURCE_PAIRS.keys.sort
+      assert_equal Vendor::MRUBY_SUBMODULES.sort, Vendor::MRUBY_SUBMODULE_PAIRS.keys.sort
     end
 
     def test_every_release_of_the_4_1_series_has_the_prism_pair_its_compiler_needs
-      pairs = %w[4.1.0-rc2 4.1.0 4.1.1].map { |version| Vendor.source_part_pair("prism", version) }
+      pairs = %w[4.1.0-rc2 4.1.0 4.1.1].map { |version| Vendor.submodule_pair("prism", version) }
 
       assert_equal ["c0e37816e97e23e92524a4070e1b99a4025bc63f"], pairs.map { |pair| pair.fetch(:version) }.uniq
     end
 
-    def test_a_version_vendoring_no_source_part_has_no_pair
-      assert_nil Vendor.source_part_pair("prism", "4.0.0")
-      assert_nil Vendor.source_part_pair("wasi-sdk", "4.1.0")
+    def test_a_version_without_a_submodule_has_no_pair
+      assert_nil Vendor.submodule_pair("prism", "4.0.0")
+      assert_nil Vendor.submodule_pair("wasi-sdk", "4.1.0")
     end
 
     def test_prism_stages_where_the_compiler_gem_reads_its_submodule_from

@@ -4,7 +4,7 @@
 #
 # A consumer adds `Beni::Tasks.new` to its Rakefile with no settings:
 # the default release's mruby source is vendored, completed by any
-# source part that release needs, the build runs mruby's untouched
+# submodule that release needs, the build runs mruby's untouched
 # upstream build_config/default.rb, and the single `host` target is
 # produced.
 # Run from this directory so the default vendor_dir resolves here,

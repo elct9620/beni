@@ -3,6 +3,6 @@ module Beni
     type built_in_pair = { version: String, sha256: String | Hash[String, String] }
 
     BUILT_IN_PAIRS: Hash[String, built_in_pair]
-    MRUBY_SOURCE_PAIRS: Hash[String, Hash[String, { version: String, sha256: String }]]
+    MRUBY_SUBMODULE_PAIRS: Hash[String, Hash[String, { version: String, sha256: String }]]
   end
 end

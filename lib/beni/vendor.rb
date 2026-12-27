@@ -24,10 +24,10 @@ module Beni
     # task-definition time: referencing wasi-sdk implies mruby.
     TRANSITIVE_DEPENDENCIES = { "wasi-sdk" => %w[mruby] }.freeze
 
-    # Dependencies completing the mruby source rather than serving a target.
-    # No reference selects one: a top-level definition does, or a built-in
+    # mruby's own submodules, which its release tarball leaves out. No
+    # reference selects one: a top-level definition does, or a built-in
     # pair the selected mruby version's release series has.
-    MRUBY_SOURCE_PARTS = %w[prism].freeze
+    MRUBY_SUBMODULES = %w[prism].freeze
 
     # Known dependency names mapped to their factory methods — the name
     # domain the DSL validates against and +Beni::Tasks+ dispatches on.
@@ -109,10 +109,10 @@ module Beni
       BUILT_IN_PAIRS.fetch(name).fetch(:version)
     end
 
-    # The built-in pair completing +mruby_version+'s source as +name+:
-    # the one its release series ships, or +nil+ when the series has none.
-    def source_part_pair(name, mruby_version)
-      MRUBY_SOURCE_PAIRS[name]&.fetch(release_series(mruby_version), nil)
+    # The built-in pair of +mruby_version+'s submodule +name+: the one its
+    # release series ships, or +nil+ when the series has none.
+    def submodule_pair(name, mruby_version)
+      MRUBY_SUBMODULE_PAIRS[name]&.fetch(release_series(mruby_version), nil)
     end
 
     # The release series +mruby_version+ belongs to: its major and minor

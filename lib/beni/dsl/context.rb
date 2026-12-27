@@ -86,24 +86,24 @@ module Beni
       end
 
       # References plus their transitive dependencies, and the mruby
-      # source parts a definition or the mruby version's built-in pair
+      # submodules a definition or the mruby version's built-in pair
       # selects; +mruby+ is always selected and leads the set so it stages
       # first.
       def selected_names
         references = @targets.values.flat_map(&:references)
         dependencies = references.flat_map { |name| Vendor::TRANSITIVE_DEPENDENCIES.fetch(name, []) }
-        parts = Vendor::MRUBY_SOURCE_PARTS.select do |name|
-          @definitions.key?(name) || Vendor.source_part_pair(name, mruby_version)
+        submodules = Vendor::MRUBY_SUBMODULES.select do |name|
+          @definitions.key?(name) || Vendor.submodule_pair(name, mruby_version)
         end
-        (%w[mruby] + references + dependencies + parts).uniq
+        (%w[mruby] + references + dependencies + submodules).uniq
       end
 
       def selected_dependency(name)
         definition = @definitions[name]
         return definition_dependency(definition) if definition
 
-        part = Vendor.source_part_pair(name, mruby_version)
-        return SelectedDependency.new(name: name, **part) if part
+        pair = Vendor.submodule_pair(name, mruby_version)
+        return SelectedDependency.new(name: name, **pair) if pair
 
         version = name == "mruby" ? mruby_version : Vendor.built_in_version(name)
         SelectedDependency.new(name: name, version: version, sha256: Vendor.built_in_sha256(name, version))

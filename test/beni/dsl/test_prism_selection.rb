@@ -6,14 +6,14 @@ require_relative "configuring"
 
 module Beni
   module DSL
-    # prism completes the mruby source: the release series' built-in pair
+    # prism is an mruby submodule: the release series' built-in pair
     # or a top-level definition selects it, and no reference reaches it.
     class TestPrismSelection < Minitest::Test
       include Configuring
 
       def test_a_version_with_a_built_in_prism_pair_selects_prism_with_it
         configuration = configure { version "4.1.1" }
-        pair = Vendor.source_part_pair("prism", "4.1.1")
+        pair = Vendor.submodule_pair("prism", "4.1.1")
 
         assert_equal %w[mruby prism], configuration.dependencies.map(&:name)
         assert_equal [pair.fetch(:version), pair.fetch(:sha256)], pair_of(configuration)

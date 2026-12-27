@@ -12,7 +12,7 @@ module Beni
     #
     # A new tarball-based dependency is a factory method in +Beni::Vendor+
     # registered in +DEPENDENCY_FACTORIES+, with a built-in pair or a place
-    # in +MRUBY_SOURCE_PARTS+; the rake DSL loop in +Beni::Tasks+
+    # in +MRUBY_SUBMODULES+; the rake DSL loop in +Beni::Tasks+
     # picks it up automatically.
     #
     # Fields:
