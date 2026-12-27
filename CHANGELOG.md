@@ -5,7 +5,8 @@
 
 ### ⚠ BREAKING CHANGES
 
-* **beni:** `RArray::entries` is `RArray::iter`, and
+* **beni:** `RArray::entries` is now `RArray::iter`, and `beni::array::Entries` is now `beni::array::Iter`.
+* **vendor:** `Beni::Vendor::UnvendoredChecksum` is now `Beni::Vendor::MissingChecksum`, `MRUBY_SOURCE_PARTS` is now `MRUBY_SUBMODULES`, `MRUBY_SOURCE_PAIRS` is now `MRUBY_SUBMODULE_PAIRS`, and `source_part_pair` is now `submodule_pair`. The Rakefile's `toolchain` declarations are unchanged.
 
 ### Features
 
