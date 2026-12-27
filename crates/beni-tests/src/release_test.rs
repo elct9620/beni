@@ -108,6 +108,21 @@ fn a_raise_or_a_panic_stays_inside_its_release() {
 }
 
 #[test]
+fn a_raise_ending_a_release_leaves_the_arena_as_it_was() {
+    let (mrb, class) = open_releasing();
+    unreachable_payloads(mrb, class, PAYLOADS, raise);
+    // SAFETY: `mrb` is alive; the helper only reads the arena index.
+    let arena = || unsafe { beni::sys::mrb_gc_arena_save_func(mrb.as_ptr()) };
+    let before = arena();
+
+    mrb.gc_start();
+
+    assert_eq!(RELEASES.get(), PAYLOADS);
+    assert_eq!(arena(), before);
+    RELEASING.set(None);
+}
+
+#[test]
 fn a_release_leaves_the_exception_being_raised() {
     let (mrb, class) = open_releasing();
     unreachable_payloads(mrb, class, 1, |mrb| {
