@@ -1910,6 +1910,7 @@ Arenas and roots govern which values stay reachable. Collection timing governs w
 | Root | `Mrb::gc_register_mark_object`, `BoxValue` |
 | Lazy value | `Lazy`, `Mrb::get_inner` |
 | Collection timing | `Mrb::gc_start`, `Mrb::incremental_gc`, `Mrb::gc_step`, `Mrb::gc_scheduler_driven`, `Mrb::is_gc_scheduler_pending` |
+| Emergency collection | `EmergencyGcAllocator`, `Mrb::with_emergency_gc` |
 | Heap region | `Mrb::gc_add_region` |
 
 ##### Arena scopes
@@ -2017,6 +2018,45 @@ Where the release provides a collector handover, `Mrb::gc_step`, `Mrb::gc_schedu
 | `is_gc_scheduler_pending` | whether a step has work to do once collection is handed over; `false` while the allocation path steps it |
 
 Handing collection over while the collector is disabled or an `ObjectSpace` walk runs returns an `Err` carrying `RuntimeError`, the mode unchanged.
+
+##### Emergency collection
+
+mruby collects and tries again when an allocation of its own finds no memory. A Rust allocation asks no collector, so it fails while unreachable payloads still hold memory it could use. `EmergencyGcAllocator` gives Rust allocations the same second try.
+
+| Item | Contract |
+|---|---|
+| `EmergencyGcAllocator::new` | a const constructor taking the allocator that serves every request, the wrapped allocator below |
+| `Mrb::with_emergency_gc` | runs a closure, during which a failed allocation on its thread collects this interpreter |
+
+The consumer installs the allocator as the process's global one; beni installs none. Where it is not installed, `with_emergency_gc` runs the closure and collects nothing. Allocations mruby makes itself keep the running release's behavior.
+
+| The wrapped allocator has no memory for a request | Outcome |
+|---|---|
+| inside the closure | one complete collection cycle, then the wrapped allocator's second result, a failure included |
+| inside the closure, the collector ignoring requests | the wrapped allocator's second result, nothing collected |
+| inside nested closures | the innermost closure's interpreter is the one collected |
+| outside every closure, or on another thread | the request fails, nothing collected |
+
+The collector ignores requests while it is disabled, while an `ObjectSpace` walk runs, and while it releases a payload.
+
+##### Emergency collection closures
+
+However the closure ends, its interpreter is no longer the one collected. A later failed allocation on that thread collects the enclosing closure's interpreter, or none.
+
+| Closure ends by | `with_emergency_gc` |
+|---|---|
+| returning | returns the value |
+| panicking | continues the panic to its caller |
+| an exception of its interpreter that nothing inside rescues | raises the exception to the nearest mruby frame outside |
+
+A value handed to Rust inside the closure counts as handed over where `with_emergency_gc` was called.
+
+The consumer upholds two rules, as any allocation in the closure may release payloads.
+
+| Rule | Otherwise |
+|---|---|
+| no code in the closure allocates while holding a lock that a payload's `Drop` takes | the thread deadlocks |
+| after another interpreter's exception leaves the closure, this one is closed on the same thread | undefined behavior on that thread's next failed allocation |
 
 ##### Heap regions
 
@@ -2361,9 +2401,10 @@ An error returns its backtrace as a list of rendered frames.
 
 ##### GC Validity Rule
 
-The safe API cannot cause undefined behavior while the consumer upholds two
-rules the type system does not enforce. They are the GC validity rule and the
-interpreter pairing the Thread Contract states. Under the GC validity rule, a
+The safe API cannot cause undefined behavior while the consumer upholds three
+rules the type system does not enforce. They are the GC validity rule, the
+interpreter pairing the Thread Contract states, and the closing rule Emergency
+collection closures states. Under the GC validity rule, a
 value handed to Rust — created or read — is not used after either
 end below. A survivor carried out through `escape` counts as handed
 to Rust where its scope was opened.
