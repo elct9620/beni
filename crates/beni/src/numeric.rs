@@ -79,7 +79,7 @@ pub trait Numeric: ReprValue + Copy {
     /// subclass of `Numeric` raises `TypeError`, and an integer result past
     /// the configured width raises `RangeError` — against a bigint archive
     /// it is an arbitrary-width Integer instead; both raises run under
-    /// exception protection, surfacing as `Err` rather than long-jumping.
+    /// exception protection, returned as `Err` rather than long-jumping.
     /// The obsolete macro `mrb_num_plus` aliases `mrb_num_add`.
     #[inline]
     fn add<T: Numeric, U: TryConvert>(self, mrb: &Mrb, other: T) -> Result<U, Error> {

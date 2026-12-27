@@ -67,9 +67,9 @@ impl RArray {
     }
 
     /// `mrb_ary_push(mrb, self, val)` — append `val`, the way Ruby's
-    /// `Array#push` extends its receiver. Appending to a frozen array
-    /// raises `FrozenError`; the call runs under exception protection, so that
-    /// surfaces as `Err` rather than long-jumping. Mirrors magnus's
+    /// `Array#push` extends its receiver. Appending to a frozen array raises
+    /// `FrozenError`; the call runs under exception protection, so that raise
+    /// is returned as `Err` rather than long-jumping. Mirrors magnus's
     /// `RArray::push`.
     #[inline]
     pub fn push<T: TryIntoValue>(self, mrb: &Mrb, val: T) -> Result<(), Error> {
@@ -90,7 +90,7 @@ impl RArray {
     /// behaviour; an `idx` beyond the archive's `mrb_int` width
     /// cannot address an element, so it is out of range by
     /// definition. The element converts to `T`, a value `T` rejects
-    /// surfacing as `Err`. Mirrors magnus's `RArray::entry`.
+    /// returned as `Err`. Mirrors magnus's `RArray::entry`.
     #[inline]
     pub fn entry<T: TryConvert>(self, mrb: &Mrb, idx: isize) -> Result<T, Error> {
         T::try_convert(self.entry_value(mrb, idx), mrb)
@@ -132,7 +132,7 @@ impl RArray {
     /// following Ruby's `ary[idx] = val`: a positive index past the end
     /// grows the array with `nil`, and a negative index counts from the
     /// tail. An index that reaches past the beginning, or one too large,
-    /// raises `IndexError`, surfaced here as `Err`. Mirrors magnus's
+    /// raises `IndexError`, returned here as `Err`. Mirrors magnus's
     /// `RArray::store`.
     #[inline]
     pub fn store<T: TryIntoValue>(self, mrb: &Mrb, idx: isize, val: T) -> Result<(), Error> {
@@ -153,10 +153,10 @@ impl RArray {
         })
     }
 
-    /// `mrb_ary_resize(mrb, self, new_len)` — set the array's length:
-    /// grow with `nil` to reach a longer length, or truncate to a shorter
-    /// one. Resizing a frozen array raises `FrozenError`; the call runs
-    /// under exception protection, so that surfaces as `Err`. `new_len`
+    /// `mrb_ary_resize(mrb, self, new_len)` — set the array's length: grow
+    /// with `nil` to reach a longer length, or truncate to a shorter one.
+    /// Resizing a frozen array raises `FrozenError`; the call runs under
+    /// exception protection, so that raise is returned as `Err`. `new_len`
     /// saturates to the archive's `mrb_int` width.
     #[inline]
     pub fn resize(self, mrb: &Mrb, new_len: usize) -> Result<(), Error> {
@@ -173,7 +173,7 @@ impl RArray {
 
     /// `mrb_ary_pop(mrb, self)` — remove and return the last element,
     /// Ruby's `Array#pop`, or `nil` when the array is empty. Popping a
-    /// frozen array raises `FrozenError`, surfaced here as `Err`, as is an
+    /// frozen array raises `FrozenError`, returned here as `Err`, as is an
     /// element `T` rejects. Mirrors magnus's `RArray::pop`.
     #[inline]
     pub fn pop<T: TryConvert>(self, mrb: &Mrb) -> Result<T, Error> {
@@ -189,7 +189,7 @@ impl RArray {
 
     /// `mrb_ary_shift(mrb, self)` — remove and return the first element,
     /// Ruby's `Array#shift`, or `nil` when the array is empty. Shifting a
-    /// frozen array raises `FrozenError`, surfaced as `Err`, as is an
+    /// frozen array raises `FrozenError`, returned as `Err`, as is an
     /// element `T` rejects. Mirrors magnus's `RArray::shift`.
     #[inline]
     pub fn shift<T: TryConvert>(self, mrb: &Mrb) -> Result<T, Error> {
@@ -203,7 +203,7 @@ impl RArray {
 
     /// `mrb_ary_unshift(mrb, self, val)` — prepend `val`, Ruby's
     /// `Array#unshift`. Prepending to a frozen array raises `FrozenError`,
-    /// surfaced as `Err`. Mirrors magnus's `RArray::unshift`.
+    /// returned as `Err`. Mirrors magnus's `RArray::unshift`.
     #[inline]
     pub fn unshift<T: TryIntoValue>(self, mrb: &Mrb, val: T) -> Result<(), Error> {
         let val = val.try_into_value(mrb)?;
@@ -216,7 +216,7 @@ impl RArray {
 
     /// `mrb_ary_concat(mrb, self, other)` — append `other`'s elements,
     /// Ruby's `Array#concat`. Concatenating into a frozen array raises
-    /// `FrozenError`, surfaced as `Err`.
+    /// `FrozenError`, returned as `Err`.
     #[inline]
     pub fn concat(self, mrb: &Mrb, other: RArray) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -229,7 +229,7 @@ impl RArray {
 
     /// `mrb_ary_replace(mrb, self, other)` — make the receiver's contents
     /// a copy of `other`'s, in place, Ruby's `Array#replace`. A frozen
-    /// receiver raises `FrozenError`, surfaced as `Err`.
+    /// receiver raises `FrozenError`, returned as `Err`.
     #[inline]
     pub fn replace(self, mrb: &Mrb, other: RArray) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -241,20 +241,19 @@ impl RArray {
     }
 
     /// `mrb_ary_splice(mrb, self, head, len, rpl)` — replace the `len`
-    /// elements starting at `head` with `rpl`, in place, Ruby's
-    /// `ary[head, len] = rpl`: the primitive behind indexed assignment,
-    /// insertion, and deletion. An Array `rpl` splices in its elements;
-    /// any other value is inserted as the single element it is — pass an
-    /// empty array to delete without inserting. A `head` past the end
-    /// grows the array with `nil` to reach it; a negative `head` counts
-    /// from the tail, and a `len` overshooting the tail removes only the
-    /// run that exists. A frozen receiver, a `head` past the beginning,
-    /// or a `head` and `len` that together pass the maximum array size
-    /// raise, surfaced here as `Err`, as does a replacement failing to
-    /// convert through `TryIntoValue`. `head` and
-    /// `len` saturate to the archive's `mrb_int` width, so an
-    /// out-of-width value keeps mruby's range check raising rather than
-    /// a truncated one hitting the wrong slot.
+    /// elements starting at `head` with `rpl`, in place, Ruby's `ary[head,
+    /// len] = rpl`: the primitive behind indexed assignment, insertion, and
+    /// deletion. An Array `rpl` splices in its elements; any other value is
+    /// inserted as the single element it is — pass an empty array to delete
+    /// without inserting. A `head` past the end grows the array with `nil` to
+    /// reach it; a negative `head` counts from the tail, and a `len`
+    /// overshooting the tail removes only the run that exists. A frozen
+    /// receiver, a `head` past the beginning, or a `head` and `len` that
+    /// together pass the maximum array size raise, returned here as `Err`, as
+    /// is a replacement failing to convert through `TryIntoValue`. `head` and
+    /// `len` saturate to the archive's `mrb_int` width, so an out-of-width
+    /// value keeps mruby's range check raising rather than a truncated one
+    /// hitting the wrong slot.
     #[inline]
     pub fn splice<T: TryIntoValue>(
         self,
@@ -281,7 +280,7 @@ impl RArray {
 
     /// `mrb_ary_clear(mrb, self)` — remove all elements, Ruby's
     /// `Array#clear`. Clearing a frozen array raises `FrozenError`,
-    /// surfaced as `Err`.
+    /// returned as `Err`.
     #[inline]
     pub fn clear(self, mrb: &Mrb) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -294,7 +293,7 @@ impl RArray {
     /// `mrb_ary_join(mrb, self, sep)` — render the elements into one
     /// string with `sep` between them, Ruby's `Array#join`, mirroring
     /// magnus's `RArray::join`. Each element's `to_s` runs, so a raise
-    /// inside it surfaces as `Err`; the call runs under exception
+    /// inside it is returned as `Err`; the call runs under exception
     /// protection.
     ///
     /// From mruby 4.1 the walk keeps the array it is in only in a C local,

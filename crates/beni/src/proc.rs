@@ -44,7 +44,7 @@ impl Proc {
     /// Yield to this block with `args` under exception protection.
     /// The block's normal return is `Ok(value)`; any non-local exit —
     /// a raised exception, or a `break` / `return` object the block
-    /// throws — surfaces as `Err` instead of unwinding across FFI,
+    /// throws — is returned as `Err` instead of unwinding across FFI,
     /// mirroring `magnus::block::Proc::call`.
     ///
     /// Interpreting a non-local exit (a real `break` versus a `return`
@@ -54,8 +54,8 @@ impl Proc {
     /// break from a return-past-frame are VM internals reached through
     /// the unsafe `beni::sys` escape hatch.
     ///
-    /// The block's value converts to `T`, a value `T` rejects surfacing as
-    /// `Err`. magnus's `call` takes an `RArrayArgList` because CRuby's
+    /// The block's value converts to `T`, or returns an `Err` for a value
+    /// `T` rejects. magnus's `call` takes an `RArrayArgList` because CRuby's
     /// proc call reads an Array; mruby's reads the values in place, so this
     /// takes an `ArgList`.
     #[inline]

@@ -14,7 +14,7 @@ impl Mrb {
     /// context, yielding the program's result converted to `T`. Mirrors
     /// magnus's `Ruby::eval`.
     ///
-    /// A failure surfaces exactly as it does under a caller's context:
+    /// A failure is returned exactly as it is under a caller's context:
     /// source that does not parse comes back `Err(Error::Syntax)`
     /// carrying the compiler's diagnostic, and a codegen failure or a
     /// raise comes back `Err(Error::Exception)` with the pending

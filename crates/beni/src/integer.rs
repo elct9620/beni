@@ -73,7 +73,7 @@ impl Integer {
         }
     }
 
-    /// The integer as an `i8`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i8`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_i8`.
     pub fn to_i8(self, mrb: &Mrb) -> Result<i8, Error> {
         match self.integer_type() {
@@ -83,7 +83,7 @@ impl Integer {
         }
     }
 
-    /// The integer as an `i16`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i16`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_i16`.
     pub fn to_i16(self, mrb: &Mrb) -> Result<i16, Error> {
         match self.integer_type() {
@@ -93,7 +93,7 @@ impl Integer {
         }
     }
 
-    /// The integer as an `i32`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i32`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_i32`.
     pub fn to_i32(self, mrb: &Mrb) -> Result<i32, Error> {
         match self.integer_type() {
@@ -103,7 +103,7 @@ impl Integer {
         }
     }
 
-    /// The integer as an `i64`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i64`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_i64`.
     pub fn to_i64(self, mrb: &Mrb) -> Result<i64, Error> {
         // Only the arbitrary-width read reaches the VM.
@@ -116,7 +116,7 @@ impl Integer {
         }
     }
 
-    /// The integer as an `i128`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i128`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_i128`.
     pub fn to_i128(self, mrb: &Mrb) -> Result<i128, Error> {
         // Only the arbitrary-width read reaches the VM.
@@ -129,7 +129,7 @@ impl Integer {
         }
     }
 
-    /// The integer as an `isize`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `isize`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_isize`.
     pub fn to_isize(self, mrb: &Mrb) -> Result<isize, Error> {
         match self.integer_type() {
@@ -139,7 +139,7 @@ impl Integer {
         }
     }
 
-    /// The integer as a `u8`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u8`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_u8`.
     pub fn to_u8(self, mrb: &Mrb) -> Result<u8, Error> {
         match self.integer_type() {
@@ -149,7 +149,7 @@ impl Integer {
         }
     }
 
-    /// The integer as a `u16`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u16`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_u16`.
     pub fn to_u16(self, mrb: &Mrb) -> Result<u16, Error> {
         match self.integer_type() {
@@ -159,7 +159,7 @@ impl Integer {
         }
     }
 
-    /// The integer as a `u32`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u32`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_u32`.
     pub fn to_u32(self, mrb: &Mrb) -> Result<u32, Error> {
         match self.integer_type() {
@@ -169,7 +169,7 @@ impl Integer {
         }
     }
 
-    /// The integer as a `u64`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u64`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_u64`.
     pub fn to_u64(self, mrb: &Mrb) -> Result<u64, Error> {
         match self.integer_type() {
@@ -179,7 +179,7 @@ impl Integer {
         }
     }
 
-    /// The integer as a `u128`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u128`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_u128`.
     pub fn to_u128(self, mrb: &Mrb) -> Result<u128, Error> {
         match self.integer_type() {
@@ -189,7 +189,7 @@ impl Integer {
         }
     }
 
-    /// The integer as a `usize`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `usize`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Integer::to_usize`.
     pub fn to_usize(self, mrb: &Mrb) -> Result<usize, Error> {
         match self.integer_type() {
@@ -222,13 +222,13 @@ impl Integer {
 }
 
 /// The `RangeError` a fixed-width Integer outside a Rust target's range
-/// surfaces, naming the value in its inspected form.
+/// returns, naming the value in its inspected form.
 fn fixnum_out_of_range(mrb: &Mrb, n: i64) -> Error {
     core_error(mrb, c"RangeError", &format!("{n} out of range"))
 }
 
 /// The `RangeError` an arbitrary-width Integer outside a Rust target's
-/// range surfaces, as mruby's own conversions word it.
+/// range returns, as mruby's own conversions word it.
 #[cfg(mrb_bigint)]
 fn bignum_out_of_range(mrb: &Mrb) -> Error {
     core_error(mrb, c"RangeError", "integer out of range")
@@ -247,28 +247,28 @@ impl Fixnum {
         i128::from(self.to_i64())
     }
 
-    /// The integer as an `i8`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i8`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_i8`.
     pub fn to_i8(self, mrb: &Mrb) -> Result<i8, Error> {
         let n = self.to_i64();
         i8::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as an `i16`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i16`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_i16`.
     pub fn to_i16(self, mrb: &Mrb) -> Result<i16, Error> {
         let n = self.to_i64();
         i16::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as an `i32`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i32`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_i32`.
     pub fn to_i32(self, mrb: &Mrb) -> Result<i32, Error> {
         let n = self.to_i64();
         i32::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as an `isize`, surfacing an `Err` carrying a
+    /// The integer as an `isize`, returning an `Err` carrying a
     /// `RangeError` outside its range. magnus's `Fixnum::to_isize` cannot
     /// fail, but a 64-bit configured integer width on a 32-bit target holds
     /// values no `isize` does.
@@ -277,42 +277,42 @@ impl Fixnum {
         isize::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as a `u8`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u8`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_u8`.
     pub fn to_u8(self, mrb: &Mrb) -> Result<u8, Error> {
         let n = self.to_i64();
         u8::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as a `u16`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u16`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_u16`.
     pub fn to_u16(self, mrb: &Mrb) -> Result<u16, Error> {
         let n = self.to_i64();
         u16::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as a `u32`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u32`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_u32`.
     pub fn to_u32(self, mrb: &Mrb) -> Result<u32, Error> {
         let n = self.to_i64();
         u32::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as a `u64`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u64`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_u64`.
     pub fn to_u64(self, mrb: &Mrb) -> Result<u64, Error> {
         let n = self.to_i64();
         u64::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as a `u128`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u128`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_u128`.
     pub fn to_u128(self, mrb: &Mrb) -> Result<u128, Error> {
         let n = self.to_i64();
         u128::try_from(n).map_err(|_| fixnum_out_of_range(mrb, n))
     }
 
-    /// The integer as a `usize`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `usize`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `Fixnum::to_usize`.
     pub fn to_usize(self, mrb: &Mrb) -> Result<usize, Error> {
         let n = self.to_i64();
@@ -322,7 +322,7 @@ impl Fixnum {
 
 #[cfg(mrb_bigint)]
 impl RBignum {
-    /// The integer as an `i64`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i64`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `RBignum::to_i64`.
     pub fn to_i64(self, mrb: &Mrb) -> Result<i64, Error> {
         // mruby's 64-bit read bounds a negative magnitude by the positive
@@ -362,7 +362,7 @@ impl RBignum {
         Ok(n)
     }
 
-    /// The integer as a `u64`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u64`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `RBignum::to_u64`.
     pub fn to_u64(self, mrb: &Mrb) -> Result<u64, Error> {
         let mut n = 0;
@@ -376,14 +376,14 @@ impl RBignum {
         Ok(n)
     }
 
-    /// The integer as an `i128`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i128`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `RBignum::to_i128`.
     pub fn to_i128(self, mrb: &Mrb) -> Result<i128, Error> {
         let digits = self.hex(mrb)?;
         i128::from_str_radix(&digits, 16).map_err(|_| bignum_out_of_range(mrb))
     }
 
-    /// The integer as a `u128`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u128`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `RBignum::to_u128`.
     pub fn to_u128(self, mrb: &Mrb) -> Result<u128, Error> {
         let digits = self.hex(mrb)?;
@@ -397,28 +397,28 @@ impl RBignum {
         self.as_integer().to_r_string_radix(mrb, 16)?.to_string(mrb)
     }
 
-    /// The integer as an `i32`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `i32`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `RBignum::to_i32`.
     pub fn to_i32(self, mrb: &Mrb) -> Result<i32, Error> {
         let n = self.to_i64(mrb)?;
         i32::try_from(n).map_err(|_| bignum_out_of_range(mrb))
     }
 
-    /// The integer as an `isize`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as an `isize`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `RBignum::to_isize`.
     pub fn to_isize(self, mrb: &Mrb) -> Result<isize, Error> {
         let n = self.to_i64(mrb)?;
         isize::try_from(n).map_err(|_| bignum_out_of_range(mrb))
     }
 
-    /// The integer as a `u32`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `u32`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `RBignum::to_u32`.
     pub fn to_u32(self, mrb: &Mrb) -> Result<u32, Error> {
         let n = self.to_u64(mrb)?;
         u32::try_from(n).map_err(|_| bignum_out_of_range(mrb))
     }
 
-    /// The integer as a `usize`, surfacing an `Err` carrying a `RangeError`
+    /// The integer as a `usize`, returning an `Err` carrying a `RangeError`
     /// outside its range. Mirrors magnus's `RBignum::to_usize`.
     pub fn to_usize(self, mrb: &Mrb) -> Result<usize, Error> {
         let n = self.to_u64(mrb)?;

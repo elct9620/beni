@@ -115,7 +115,7 @@ impl Id {
     }
 }
 
-/// The `RangeError` a name read surfaces for an id the interpreter holds no
+/// The `RangeError` a name read returns for an id the interpreter holds no
 /// name for — one past its symbol table, which only an id breaking the
 /// interpreter pairing is (`sym2name_len`, `vendor/mruby/src/symbol.c`).
 fn symbol_out_of_range(mrb: &Mrb) -> Error {
@@ -206,7 +206,7 @@ impl Symbol {
     }
 
     /// Intern `name` and symbolize it. Mirrors magnus's `Symbol::new`,
-    /// surfacing the intern's `Err` for a name too long to be a symbol,
+    /// returning the intern's `Err` for a name too long to be a symbol,
     /// a limit CRuby does not have.
     #[inline]
     pub fn new<T: AsRef<str>>(mrb: &Mrb, name: T) -> Result<Self, Error> {
@@ -254,7 +254,7 @@ impl Symbol {
 /// CRuby keeps it out of every name table.
 pub trait IntoId {
     /// Resolve this key to its `Id` against `mrb`, or the `Err` its
-    /// intern surfaced.
+    /// intern returned.
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error>;
 
     /// Resolve this key as `id_type`, rejecting a name it does not allow.
@@ -272,7 +272,7 @@ pub trait IntoId {
 
 impl IntoId for &core::ffi::CStr {
     /// Interns the bytes before the first NUL, so a name too long to be
-    /// a symbol surfaces as `Err`.
+    /// a symbol returns an `Err`.
     #[inline]
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error> {
         mrb.intern(self.to_bytes())
@@ -286,7 +286,7 @@ impl IntoId for &core::ffi::CStr {
 
 impl IntoId for &str {
     /// Interns all of the key's bytes, an embedded NUL included, so a
-    /// name too long to be a symbol surfaces as `Err`.
+    /// name too long to be a symbol returns an `Err`.
     #[inline]
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error> {
         mrb.intern(self.as_bytes())

@@ -86,7 +86,7 @@ impl Mrb {
     /// and return its result; with no Ruby call running, the
     /// inspector finds no frames. Mirrors magnus's
     /// `Ruby::debug_inspector_open`, except that a panic in `func`
-    /// unwinds to the caller where magnus's surfaces as an `Err`: magnus
+    /// unwinds to the caller where magnus's is returned as an `Err`: magnus
     /// runs the closure inside CRuby's `rb_debug_inspector_open` callback,
     /// a C frame no panic may cross, and mruby has no inspector API, so
     /// the closure runs on the caller's own frame.

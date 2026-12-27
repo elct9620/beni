@@ -1,7 +1,7 @@
 //! `TryConvert`, the conversion a method's receiver and arguments go
 //! through — magnus's `TryConvert` in mruby's terms.
 //!
-//! A mismatch surfaces the exception mruby raises for the same mismatch,
+//! A mismatch returns the exception mruby raises for the same mismatch,
 //! worded as mruby words it. Where CRuby dispatches an implicit
 //! conversion (`to_str`, `to_ary`, `to_proc`, `to_path`) mruby has none,
 //! so a handle converts on its type tag alone.

@@ -28,7 +28,7 @@ impl Mrb {
     /// `mrb_str_new(mrb, p, len)` — construct an mruby `String` from
     /// `bytes`. The buffer is copied into the mruby heap; the slice
     /// only has to live for the duration of the call. A slice past the
-    /// archive's string length limit surfaces as `Err` carrying mruby's
+    /// archive's string length limit returns an `Err` carrying mruby's
     /// `ArgumentError`.
     ///
     /// Takes bytes where magnus's `Ruby::str_new` takes `&str`: CRuby fixes
@@ -55,11 +55,10 @@ impl Mrb {
         })
     }
 
-    /// `mrb_str_new_cstr(mrb, s)` — construct an mruby `String` from
-    /// a NUL-terminated C string. The `&CStr` borrow guarantees the
-    /// terminator. A string past the archive's length limit surfaces as
-    /// `Err`, as `str_new`'s does. Mirrors magnus's
-    /// `Ruby::str_from_c_str`.
+    /// `mrb_str_new_cstr(mrb, s)` — construct an mruby `String` from a
+    /// NUL-terminated C string. The `&CStr` borrow guarantees the terminator.
+    /// A string past the archive's length limit returns an `Err`, as
+    /// `str_new`'s does. Mirrors magnus's `Ruby::str_from_c_str`.
     #[inline]
     pub fn str_from_c_str(&self, s: &core::ffi::CStr) -> Result<RString, Error> {
         self.protect(|mrb| {
@@ -81,7 +80,7 @@ impl Mrb {
     /// reallocs a run of `cat` onto a fresh string would otherwise
     /// trigger (Ruby's `String.new(capacity:)`). The string starts empty;
     /// `capa` is a hint, not content. A capacity past the archive's
-    /// string length limit surfaces as `Err`. Mirrors magnus's
+    /// string length limit returns an `Err`. Mirrors magnus's
     /// `Ruby::str_buf_new`.
     #[inline]
     pub fn str_buf_new(&self, capa: usize) -> Result<RString, Error> {
@@ -139,7 +138,7 @@ impl Mrb {
     /// `mrb_ary_new_capa(mrb, capa)` — construct an empty mruby `Array`
     /// with room preallocated for `capa` elements, sparing the reallocs
     /// a run of `push` onto a fresh array would otherwise trigger. A
-    /// capacity past the archive's array length limit surfaces as `Err`
+    /// capacity past the archive's array length limit returns an `Err`
     /// carrying mruby's `ArgumentError`. Mirrors magnus's
     /// `Ruby::ary_new_capa`.
     #[inline]
@@ -210,7 +209,7 @@ impl Mrb {
     /// `mrb_hash_new_capa(mrb, capa)` — construct an empty mruby `Hash`
     /// with room preallocated for `capa` entries, sparing the reallocs
     /// a run of `set` onto a fresh hash would otherwise trigger. A
-    /// capacity past what mruby's table holds surfaces as `Err` carrying
+    /// capacity past what mruby's table holds returns an `Err` carrying
     /// the `ArgumentError` "hash too big" (`mrb_hash_new_capa`,
     /// `vendor/mruby/src/hash.c`). Mirrors magnus's `Ruby::hash_new_capa`.
     #[inline]
@@ -243,7 +242,7 @@ impl Mrb {
     /// `mrb_assoc_new(mrb, car, cdr)` — construct the two-element mruby
     /// `Array` `[car, cdr]`. The allocation copies the two values into a
     /// fresh array and never raises; only converting `car` or `cdr` may
-    /// fail, surfacing that conversion's `Err`.
+    /// fail, returning that conversion's `Err`.
     #[inline]
     pub fn assoc_new<T: TryIntoValue, U: TryIntoValue>(
         &self,
@@ -265,13 +264,12 @@ impl Mrb {
     }
 
     /// `mrb_range_new(mrb, begin, end, exclusive)` — construct an mruby
-    /// `Range` from a begin value, an end value, and an exclusive-end
-    /// flag, Ruby's `Range.new(begin, end, exclusive)`. mruby compares
-    /// the two bounds and raises `ArgumentError` ("bad value for range")
-    /// when they cannot be compared; the call runs under exception protection,
-    /// so that surfaces as `Err` rather than long-jumping. `nil` bounds
-    /// and a numeric pair always succeed. Mirrors magnus's
-    /// `Ruby::range_new`.
+    /// `Range` from a begin value, an end value, and an exclusive-end flag,
+    /// Ruby's `Range.new(begin, end, exclusive)`. mruby compares the two
+    /// bounds and raises `ArgumentError` ("bad value for range") when they
+    /// cannot be compared; the call runs under exception protection, so that
+    /// raise is returned as `Err` rather than long-jumping. `nil` bounds and
+    /// a numeric pair always succeed. Mirrors magnus's `Ruby::range_new`.
     #[inline]
     pub fn range_new<T: TryIntoValue, U: TryIntoValue>(
         &self,

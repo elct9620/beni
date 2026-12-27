@@ -56,7 +56,7 @@ pub trait Object: ReprValue {
     /// Undefine a singleton method on this object, through its singleton
     /// class: the per-object counterpart of `Module::undef_method`. The
     /// name is a symbol-or-name key (`IntoId`); undefining a name absent
-    /// from the object surfaces as `Err(Error::Exception)` (mruby's
+    /// from the object returns `Err(Error::Exception)` (mruby's
     /// `NameError`).
     fn undef_singleton_method<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
         let sym = name.into_id(mrb)?.to_raw();

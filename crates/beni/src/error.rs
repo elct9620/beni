@@ -1,4 +1,4 @@
-//! The `Error` type surfaced across the mruby boundary.
+//! The `Error` type a fallible operation returns.
 //!
 //! Mirrors the role of `magnus::Error`: every safe operation that
 //! mruby can reject — class/module definition, method registration,
@@ -9,7 +9,7 @@
 use crate::{ExceptionClass, Module, Mrb, ParseMessage, ReprValue, Value};
 use beni_sys as sys;
 
-/// Error surfaced to Rust callers when mruby rejects an operation or
+/// Error returned to Rust callers when mruby rejects an operation or
 /// a wrapped closure panics.
 #[derive(Debug, Clone)]
 pub enum Error {
@@ -177,11 +177,11 @@ pub(crate) fn core_exception(mrb: &Mrb, class_name: &core::ffi::CStr, msg: &str)
     match mrb.exc_get(class_name) {
         Ok(class) => class.exc_new(mrb, msg),
         Err(Error::Exception(exc)) => exc,
-        Err(_) => unreachable!("the lookup surfaces only an exception"),
+        Err(_) => unreachable!("the lookup returns only an exception"),
     }
 }
 
-/// As `core_exception`, as the `Err` a typed operation surfaces.
+/// As `core_exception`, as the `Err` a typed operation returns.
 pub(crate) fn core_error(mrb: &Mrb, class_name: &core::ffi::CStr, msg: &str) -> Error {
     Error::Exception(core_exception(mrb, class_name, msg))
 }

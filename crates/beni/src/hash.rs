@@ -52,10 +52,10 @@ impl RHash {
         Self(v)
     }
 
-    /// `mrb_hash_set(mrb, self, key, val)` — assign `key => val`.
-    /// Assigning into a frozen hash raises `FrozenError`, and storing a
-    /// key runs its Ruby `hash`/`eql?` which may raise; the call runs
-    /// under exception protection, so either surfaces as `Err` rather than
+    /// `mrb_hash_set(mrb, self, key, val)` — assign `key => val`. Assigning
+    /// into a frozen hash raises `FrozenError`, and storing a key runs its
+    /// Ruby `hash`/`eql?` which may raise; the call runs under exception
+    /// protection, so either raise is returned as `Err` rather than
     /// long-jumping. Mirrors magnus's `RHash::aset`.
     #[inline]
     pub fn aset<K: TryIntoValue, V: TryIntoValue>(
@@ -81,7 +81,7 @@ impl RHash {
     /// hash's default when absent, converted to `U`. The lookup runs the
     /// key's `hash`/`eql?`, and an absent key runs the hash's `default`;
     /// either may raise, so the call runs under exception protection and
-    /// surfaces that as `Err`, as does a value `U` rejects. Mirrors
+    /// returns that as `Err`, as does a value `U` rejects. Mirrors
     /// magnus's `RHash::aref`.
     #[inline]
     pub fn aref<K: TryIntoValue, U: TryConvert>(self, mrb: &Mrb, key: K) -> Result<U, Error> {
@@ -99,7 +99,7 @@ impl RHash {
 
     /// `mrb_hash_keys(mrb, self)` — the keys as a typed `RArray`, Ruby's
     /// `Hash#keys`. It dispatches nothing; a hash holding more pairs than
-    /// the archive's array length limit admits surfaces as `Err` carrying
+    /// the archive's array length limit admits returns an `Err` carrying
     /// mruby's `ArgumentError`.
     #[inline]
     pub fn keys(self, mrb: &Mrb) -> Result<RArray, Error> {
@@ -151,7 +151,7 @@ impl RHash {
     /// `mrb_hash_key_p(mrb, self, key)` — whether `key` is present,
     /// Ruby's `Hash#has_key?`, the method `mrb_hash_has_key` implements.
     /// Testing a key runs its `hash`/`eql?`, which may raise; the call runs
-    /// under exception protection, so that surfaces as `Err`.
+    /// under exception protection, so that raise is returned as `Err`.
     #[inline]
     pub fn has_key<K: TryIntoValue>(self, mrb: &Mrb, key: K) -> Result<bool, Error> {
         let key = key.try_into_value(mrb)?;
@@ -167,12 +167,11 @@ impl RHash {
         .map(|v| v.to_bool())
     }
 
-    /// `mrb_hash_fetch(mrb, self, key, default)` — the value for `key`,
-    /// or `default` when absent, converted to `V`, without running the
-    /// hash's own default. The lookup runs the key's `hash`/`eql?`, which
-    /// may raise; the call runs under exception protection, so that
-    /// surfaces as `Err`, as does a value `V` rejects. Mirrors magnus's
-    /// `RHash::lookup2`.
+    /// `mrb_hash_fetch(mrb, self, key, default)` — the value for `key`, or
+    /// `default` when absent, converted to `V`, without running the hash's
+    /// own default. The lookup runs the key's `hash`/`eql?`, which may raise;
+    /// the call runs under exception protection, so that raise is returned as
+    /// `Err`, as is a value `V` rejects. Mirrors magnus's `RHash::lookup2`.
     #[inline]
     pub fn lookup2<K: TryIntoValue, D: TryIntoValue, V: TryConvert>(
         self,
@@ -200,7 +199,7 @@ impl RHash {
     /// `mrb_hash_delete_key(mrb, self, key)` — remove `key` and return
     /// its former value, or `nil` when absent, Ruby's `Hash#delete`.
     /// Deletion mutates the hash and runs the key's `hash`/`eql?`; a
-    /// frozen receiver or a raising key surfaces as `Err`, as does a
+    /// frozen receiver or a raising key returns an `Err`, as does a
     /// former value `U` rejects. Mirrors magnus's `RHash::delete`.
     #[inline]
     pub fn delete<K: TryIntoValue, U: TryConvert>(self, mrb: &Mrb, key: K) -> Result<U, Error> {
@@ -219,7 +218,7 @@ impl RHash {
     /// `mrb_hash_merge(mrb, self, other)` — fold `other`'s entries into
     /// this hash, Ruby's `Hash#update`. Merging mutates the receiver and
     /// runs each key's `hash`/`eql?`; a frozen receiver or a raising key
-    /// surfaces as `Err`.
+    /// returns an `Err`.
     #[inline]
     pub fn update(self, mrb: &Mrb, other: RHash) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -233,7 +232,7 @@ impl RHash {
 
     /// `mrb_hash_clear(mrb, self)` — remove all entries, Ruby's
     /// `Hash#clear`. Clearing a frozen hash raises `FrozenError`,
-    /// surfaced here as `Err`.
+    /// returned here as `Err`.
     #[inline]
     pub fn clear(self, mrb: &Mrb) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -264,7 +263,7 @@ impl RHash {
     /// `mrb_hash_foreach(mrb, self, …)` — visit each pair in insertion order,
     /// converted through `TryConvert` into the types `func` takes. `func`
     /// returns `ForEach::Continue` to proceed, `ForEach::Stop` to end the
-    /// iteration, or an `Err`, which ends it and surfaces here. Mirrors
+    /// iteration, or an `Err`, which ends it and is returned here. Mirrors
     /// magnus's `RHash::foreach`, without its `Delete`: `mrb_hash_foreach`
     /// has no path to delete the pair it stands on.
     ///
@@ -397,9 +396,10 @@ impl RHash {
     }
 
     /// Run `func` over each pair through `mrb_hash_foreach` under exception
-    /// protection, pushing each pair into `buffer` first when one is given.
-    /// A `func` `Err` or panic is kept and stops the iteration, then surfaces
-    /// once the iteration returns, ahead of whatever mruby's guard raised.
+    /// protection, pushing each pair into `buffer` first when one is given. A
+    /// `func` `Err` or panic is kept and stops the iteration, then is
+    /// returned once the iteration returns, ahead of whatever mruby's guard
+    /// raised.
     fn foreach_live<F>(self, mrb: &Mrb, buffer: Option<RArray>, func: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
@@ -490,7 +490,7 @@ impl RHash {
     }
 }
 
-/// Run `func` on one pair, a panic in it surfacing as an `Err`.
+/// Run `func` on one pair, a panic in it returned as an `Err`.
 fn call_func<F>(func: &mut F, key: Value, val: Value) -> Result<ForEach, Error>
 where
     F: FnMut(Value, Value) -> Result<ForEach, Error>,

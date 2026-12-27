@@ -8,16 +8,15 @@ use beni_sys as sys;
 
 impl Mrb {
     /// `mrb_intern(mrb, name, len)` — intern a borrowed byte slice as an
-    /// `Id`, creating it when absent. The general byte-taking intern:
-    /// it interns the exact bytes the slice spans, so a name that embeds
-    /// a NUL or is not NUL-terminated interns whole. mruby copies the
-    /// bytes, so the borrow need not outlive the call (unlike
-    /// `intern_static`). A name of `UINT16_MAX` bytes or more is too long
-    /// to be a symbol and surfaces as `Err` carrying mruby's
-    /// `ArgumentError`, as for every creating intern. From mruby
-    /// 4.1 a new name is a dynamic symbol the symbol sweep frees once Ruby
-    /// no longer references it, leaving the `Id` naming nothing; a name a
-    /// Rust holder keeps belongs to `intern_static`.
+    /// `Id`, creating it when absent. The general byte-taking intern: it
+    /// interns the exact bytes the slice spans, so a name that embeds a NUL
+    /// or is not NUL-terminated interns whole. mruby copies the bytes, so the
+    /// borrow need not outlive the call (unlike `intern_static`). A name of
+    /// `UINT16_MAX` bytes or more is too long to be a symbol and returns
+    /// an `Err` carrying mruby's `ArgumentError`, as for every creating
+    /// intern. From mruby 4.1 a new name is a dynamic symbol the symbol sweep
+    /// frees once Ruby no longer references it, leaving the `Id` naming
+    /// nothing; a name a Rust holder keeps belongs to `intern_static`.
     ///
     /// Takes bytes where magnus's `Ruby::intern` takes `&str`: CRuby keys
     /// a symbol on its bytes and encoding, so magnus fixes UTF-8, while
@@ -46,7 +45,7 @@ impl Mrb {
     /// must outlive the VM, and reads the byte after the name to find its
     /// NUL; a `'static` C string guarantees both. A `c"..."` literal is a
     /// `&'static CStr`, so this also serves mruby's `mrb_intern_lit`
-    /// convenience. Too long a name surfaces as `Err`, as `Mrb::intern`
+    /// convenience. Too long a name returns an `Err`, as `Mrb::intern`
     /// describes.
     ///
     /// A byte slice carries no terminator, so it does not fit:

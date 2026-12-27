@@ -120,8 +120,8 @@ impl Fiber {
     /// mirroring magnus's `Fiber::resume`. Returns the value the fiber
     /// next yields, or its block's value once the block finishes. A
     /// fiber that has finished, is running or already resumed, was
-    /// transferred to, or was never initialized surfaces `FiberError`;
-    /// an exception the block raises surfaces as the `Err` carrying it.
+    /// transferred to, or was never initialized returns `FiberError`;
+    /// an exception the block raises is returned as the `Err` carrying it.
     pub fn resume<A: crate::ArgList, T: TryConvert>(self, mrb: &Mrb, args: A) -> Result<T, Error> {
         let fiber_raw = self.as_value().as_raw();
         let args = args.into_arg_list_with(mrb)?;

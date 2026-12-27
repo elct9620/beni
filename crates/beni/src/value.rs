@@ -194,7 +194,7 @@ pub trait ReprValue: private::ReprValue {
 
     /// Coerce `self` into a typed `Symbol`: a Symbol value yields its own
     /// id, a String value interns its contents, and any other value
-    /// surfaces an `Err`. It runs no user Ruby — it dispatches no
+    /// returns an `Err`. It runs no user Ruby — it dispatches no
     /// `to_sym` — so the `TypeError` mruby raises for a value that is
     /// neither a symbol nor a string, and the `ArgumentError` for a string
     /// too long to be a symbol, are caught by exception protection into
@@ -286,7 +286,7 @@ pub trait ReprValue: private::ReprValue {
     /// value's own `to_s`, so it is the render `to_r_string` falls back to
     /// and runs no user Ruby. A render whose growing buffer passes the
     /// archive's string length limit (`mrb_str_cat`,
-    /// `vendor/mruby/src/string.c`) surfaces as `Err` carrying mruby's
+    /// `vendor/mruby/src/string.c`) returns an `Err` carrying mruby's
     /// `ArgumentError`, under exception protection.
     #[inline]
     fn any_to_s(self, mrb: &Mrb) -> Result<crate::RString, Error> {
@@ -400,11 +400,11 @@ pub trait ReprValue: private::ReprValue {
         unsafe { sys::mrb_test_func(self.as_value().0) }
     }
 
-    /// View `self` as a typed `Break` when it carries mruby's break
-    /// tag (`MRB_TT_BREAK`), or `None` for any other tag. A break
-    /// surfaces as the value inside the `Err` of a protected
-    /// `Proc::call` when the block exits via a non-local `break` or
-    /// `return`; classifying that exit is the caller's policy.
+    /// View `self` as a typed `Break` when it carries mruby's break tag
+    /// (`MRB_TT_BREAK`), or `None` for any other tag. A break is returned as
+    /// the value inside the `Err` of a protected `Proc::call` when the block
+    /// exits via a non-local `break` or `return`; classifying that exit is
+    /// the caller's policy.
     #[inline]
     fn as_break(self) -> Option<Break> {
         // SAFETY: mrb_break_p_func is a pure predicate over the
@@ -473,7 +473,7 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_check_frozen_value(mrb, self)` — a precondition guard that
-    /// surfaces an `Err` when `self` is frozen, `Ok(())` otherwise. An
+    /// returns an `Err` when `self` is frozen, `Ok(())` otherwise. An
     /// immediate counts as frozen. Runs no user Ruby; the `FrozenError`
     /// it would long-jump is caught by exception protection into the returned
     /// `Err`. The magnus-aligned way a handler rejects a write to a frozen
@@ -794,10 +794,10 @@ impl Value {
     }
 
     /// `mrb_const_get(mrb, self, sym)` — fetch constant `name` from any
-    /// value, so a constant path walked segment by segment surfaces
-    /// mruby's own `TypeError` when a segment is not a class or module.
-    /// Surfaces an `Err` when the name resolves to no constant or its
-    /// `const_missing` hook raises.
+    /// value, so a constant path walked segment by segment returns mruby's
+    /// own `TypeError` when a segment is not a class or module. Returns an
+    /// `Err` when the name resolves to no constant or its `const_missing`
+    /// hook raises.
     #[inline]
     pub(crate) fn fetch_const(self, mrb: &Mrb, name: crate::Id) -> Result<Value, Error> {
         mrb.protect(|mrb| {

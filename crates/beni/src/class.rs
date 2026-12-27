@@ -24,11 +24,10 @@
 //!
 //! ## Error contract
 //!
-//! Every definition, registration, lookup, and instance construction
-//! runs inside exception protection, so an mruby raise (superclass mismatch,
-//! frozen receiver, missing constant, a raising `initialize`, …)
-//! surfaces as `Err(Error::Exception)` instead of long-jumping across
-//! Rust frames.
+//! Every definition, registration, lookup, and instance construction runs
+//! inside exception protection, so an mruby raise (superclass mismatch,
+//! frozen receiver, missing constant, a raising `initialize`, …) returns
+//! `Err(Error::Exception)` instead of long-jumping across Rust frames.
 
 use crate::{
     sys::AsRawValue, Error, FromValue, MethodDef, Mrb, RString, ReprValue, TryConvert, Value,
@@ -331,7 +330,7 @@ impl ExceptionClass {
         });
         match built {
             Ok(exc) | Err(Error::Exception(exc)) => exc,
-            Err(_) => unreachable!("a protected frame surfaces only an exception"),
+            Err(_) => unreachable!("a protected frame returns only an exception"),
         }
     }
 
@@ -388,7 +387,7 @@ fn alloc_instance(mrb: &Mrb, class: RClass) -> Result<Value, Error> {
 
 /// Operations on a class handle that a module handle has no use for —
 /// beni's mirror of `magnus::Class`, implemented by `RClass` and
-/// `ExceptionClass`. An mruby raise surfaces as
+/// `ExceptionClass`. An mruby raise is returned as
 /// `Err(Error::Exception)` and never unwinds across FFI.
 pub trait Class: crate::Module {
     /// The handle an instance of the class comes back as: a `Value` for

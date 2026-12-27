@@ -10,10 +10,10 @@ use beni_sys as sys;
 
 /// Registration and constant surface shared by classes and modules —
 /// beni's mirror of `magnus::Module`. Every raising method runs inside
-/// exception protection, so an mruby raise surfaces as
+/// exception protection, so an mruby raise is returned as
 /// `Err(Error::Exception)` and never unwinds across FFI. A constant or
 /// class-variable key is a name Ruby could write there, or the operation
-/// surfaces mruby's `NameError` for it and a predicate returns `false`.
+/// returns mruby's `NameError` for it and a predicate returns `false`.
 pub trait Module: Object + private::ClassLike {
     /// `mrb_define_class_under_id(mrb, self, name, superclass)` —
     /// define (or fetch) the nested class `self::name` inheriting from
@@ -143,15 +143,14 @@ pub trait Module: Object + private::ClassLike {
         })
     }
 
-    /// `mrb_define_alias_id(mrb, self, new, old)` — bind `new` as a
-    /// second name for the existing method `old` on this class or module,
-    /// so a core method can be preserved before it is overridden. Both
-    /// names are symbol-or-name keys (`IntoId`), each interned to its
-    /// symbol before the `_id` alias call. Runs inside exception protection, so
-    /// aliasing a method that does not exist surfaces as
-    /// `Err(Error::Exception)` (mruby's `NameError`) rather than
-    /// long-jumping — the same contract as the definition methods above.
-    /// Mirrors magnus's `Module::define_alias`.
+    /// `mrb_define_alias_id(mrb, self, new, old)` — bind `new` as a second
+    /// name for the existing method `old` on this class or module, so a core
+    /// method can be preserved before it is overridden. Both names are
+    /// symbol-or-name keys (`IntoId`), each interned to its symbol before the
+    /// `_id` alias call. Runs inside exception protection, so aliasing a
+    /// method that does not exist returns `Err(Error::Exception)`
+    /// (mruby's `NameError`) rather than long-jumping — the same contract as
+    /// the definition methods above. Mirrors magnus's `Module::define_alias`.
     fn define_alias<N: IntoId, O: IntoId>(self, mrb: &Mrb, new: N, old: O) -> Result<(), Error> {
         let new = new.into_id(mrb)?.to_raw();
         let old = old.into_id(mrb)?.to_raw();
@@ -171,7 +170,7 @@ pub trait Module: Object + private::ClassLike {
     /// it. The name is a symbol-or-name key (`IntoId`); both forms
     /// resolve to the same interned id and route through the raising
     /// `_id` C function, so undefining a name absent from the handle and
-    /// its ancestors surfaces as `Err(Error::Exception)` (mruby's
+    /// its ancestors returns `Err(Error::Exception)` (mruby's
     /// `NameError`) rather than long-jumping — the same contract as the
     /// definition methods above.
     fn undef_method<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
@@ -185,13 +184,13 @@ pub trait Module: Object + private::ClassLike {
         })
     }
 
-    /// `mrb_remove_method(mrb, self, name)` — remove a method from this
-    /// class or module, Ruby's `Module#remove_method`: the method's own
-    /// definition is deleted from the handle, so the name reverts to any
-    /// ancestor's method — distinct from `undef_method`, which masks
-    /// ancestor lookups rather than stripping the definition. The name is a
-    /// symbol-or-name key (`IntoId`). Removing a name not defined directly
-    /// on the handle raises `NameError`; under exception protection it surfaces as
+    /// `mrb_remove_method(mrb, self, name)` — remove a method from this class
+    /// or module, Ruby's `Module#remove_method`: the method's own definition
+    /// is deleted from the handle, so the name reverts to any ancestor's
+    /// method — distinct from `undef_method`, which masks ancestor lookups
+    /// rather than stripping the definition. The name is a symbol-or-name key
+    /// (`IntoId`). Removing a name not defined directly on the handle raises
+    /// `NameError`; under exception protection it returns
     /// `Err(Error::Exception)` rather than long-jumping — the same contract
     /// as the definition methods above.
     fn remove_method<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
@@ -208,7 +207,7 @@ pub trait Module: Object + private::ClassLike {
     /// `mrb_include_module(mrb, self, module)` — mix `module` into this
     /// class or module, Ruby's `include`. A frozen receiver raises
     /// `FrozenError` and a cyclic include raises `ArgumentError`; both
-    /// surface as `Err` via exception protection.
+    /// return an `Err` via exception protection.
     fn include_module(self, mrb: &Mrb, module: RModule) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -223,7 +222,7 @@ pub trait Module: Object + private::ClassLike {
     /// class or module ahead of the receiver, Ruby's `prepend`, so the
     /// module's methods override the receiver's own. A frozen receiver
     /// raises `FrozenError` and a cyclic prepend raises `ArgumentError`;
-    /// both surface as `Err` via exception protection.
+    /// both return an `Err` via exception protection.
     fn prepend_module(self, mrb: &Mrb, module: RModule) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -316,7 +315,7 @@ pub trait Module: Object + private::ClassLike {
 
     /// `mrb_const_remove(mrb, self, sym)` — remove constant `name` from
     /// `self`, discarding its former value. An absent constant is a
-    /// no-op; surfaces an `Err` when `self` is frozen.
+    /// no-op; returns an `Err` when `self` is frozen.
     #[inline]
     fn const_remove<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
         let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();

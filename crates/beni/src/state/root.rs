@@ -47,7 +47,7 @@ impl Mrb {
     /// the collector never reclaims. Mirrors magnus's
     /// `Ruby::gc_register_mark_object`, but returns a `Result`: before
     /// mruby 4.1 the registry is an Array, which rejects a root past its
-    /// length limit with an `ArgumentError`, surfaced as `Err`
+    /// length limit with an `ArgumentError`, returned as `Err`
     /// (`mrb_gc_register`, `vendor/mruby/src/gc.c`).
     #[cfg(mruby_lt_4_1)]
     pub fn gc_register_mark_object<T: ReprValue>(&self, value: T) -> Result<(), Error> {

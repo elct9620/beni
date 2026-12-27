@@ -1,12 +1,11 @@
 //! The `Gem` trait — the unit of Ruby surface a Rust crate ships.
 //!
-//! A crate exposing classes, modules, or methods to mruby implements
-//! `Gem` and performs every definition inside `init`. The embedder
-//! installs each gem during interpreter setup through
-//! `Mrb::init_gem`, which owns the panic boundary: a panic inside an
-//! `init` body surfaces as `Err(Error::Panic)` to the embedder
-//! instead of unwinding further, and an `Err` from `init` aborts the
-//! setup by surfacing as-is.
+//! A crate exposing classes, modules, or methods to mruby implements `Gem`
+//! and performs every definition inside `init`. The embedder installs each
+//! gem during interpreter setup through `Mrb::init_gem`, which owns the panic
+//! boundary: a panic inside an `init` body returns `Err(Error::Panic)` to the
+//! embedder instead of unwinding further, and an `Err` from `init` aborts the
+//! setup, returned as it is.
 
 use crate::{Error, Mrb};
 
@@ -23,7 +22,7 @@ use crate::{Error, Mrb};
 pub trait Gem {
     /// Install this gem's Ruby surface. Invoked by the embedder via
     /// `Mrb::init_gem` during interpreter setup; an `Err` aborts the
-    /// setup and surfaces to the embedder.
+    /// setup and returns to the embedder.
     fn init(mrb: &Mrb) -> Result<(), Error>;
 }
 

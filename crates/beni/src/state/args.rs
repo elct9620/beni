@@ -71,7 +71,7 @@ impl Mrb {
     /// yield takes the block as an argument (`mrb_yield_argv`,
     /// `vendor/mruby/src/vm.c`), so this reads it as `block_proc` does,
     /// with that read's `Err` for a call passed none; a raise in the block
-    /// surfaces as `Err`, as from `Proc::call`.
+    /// returns an `Err`, as from `Proc::call`.
     #[inline]
     pub fn yield_value<T: IntoValue, U: TryConvert>(&self, val: T) -> Result<U, Error> {
         self.block_proc()?.call(self, (val,))

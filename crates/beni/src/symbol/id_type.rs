@@ -41,7 +41,7 @@ pub struct Sealed(pub(super) ());
 impl IdType {
     /// The id the name `bytes` spells keys as this id type, interned.
     /// A rejected name is interned too, so the `NameError` can name it,
-    /// and a name too long to intern surfaces that `Err` first.
+    /// and a name too long to intern returns that `Err` first.
     pub(crate) fn intern(self, mrb: &Mrb, bytes: &[u8]) -> Result<Id, Error> {
         if self == Self::Gvar {
             return match bytes.first() {
@@ -188,7 +188,7 @@ checked_key!(
 );
 
 impl IvarId {
-    /// Check `name` as an instance-variable name, surfacing the
+    /// Check `name` as an instance-variable name, returning the
     /// `NameError` an instance-variable operation would.
     #[inline]
     pub fn new<K: IntoId>(mrb: &Mrb, name: K) -> Result<Self, Error> {
@@ -197,7 +197,7 @@ impl IvarId {
 }
 
 impl CvarId {
-    /// Check `name` as a class-variable name, surfacing the `NameError`
+    /// Check `name` as a class-variable name, returning the `NameError`
     /// a class-variable operation would.
     #[inline]
     pub fn new<K: IntoId>(mrb: &Mrb, name: K) -> Result<Self, Error> {
@@ -206,7 +206,7 @@ impl CvarId {
 }
 
 impl ConstId {
-    /// Check `name` as a constant name, surfacing the `NameError` a
+    /// Check `name` as a constant name, returning the `NameError` a
     /// constant operation would.
     #[inline]
     pub fn new<K: IntoId>(mrb: &Mrb, name: K) -> Result<Self, Error> {

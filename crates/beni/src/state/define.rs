@@ -16,17 +16,16 @@
 //!   * `mrb_gv_set` / `mrb_gv_get` — assign or read a Ruby `$global`.
 //!
 //! A constant key is a name Ruby could write as one, or the operation
-//! surfaces mruby's `NameError` for it and a predicate returns `false`;
+//! returns mruby's `NameError` for it and a predicate returns `false`;
 //! a global key without `$` names the global with one.
 //!
-//! Class and module definitions and lookups run inside
-//! exception protection so an mruby raise surfaces as
-//! `Err(Error::Exception)` — the same contract as the `Module`
-//! trait, whose nested-namespace counterparts (`define_class` /
-//! `define_module` / `class_get` on a handle) live on
-//! `crate::RClass` / `crate::RModule`. Global variable access is a
-//! plain table operation that raises nothing; only converting the value
-//! read can fail.
+//! Class and module definitions and lookups run inside exception protection
+//! so an mruby raise is returned as `Err(Error::Exception)` — the same
+//! contract as the `Module` trait, whose nested-namespace counterparts
+//! (`define_class` / `define_module` / `class_get` on a handle) live on
+//! `crate::RClass` / `crate::RModule`. Global variable access is a plain
+//! table operation that raises nothing; only converting the value read can
+//! fail.
 
 use crate::{
     sys::AsRawValue, Class, Error, ExceptionClass, IntoId, Module, Mrb, RClass, RModule, ReprValue,
@@ -164,7 +163,7 @@ impl Mrb {
 
     /// Bind a top-level constant: a constant assignment on `Object`, as
     /// magnus's `define_global_const` binds through CRuby's `rb_const_set`.
-    /// Reachable as `name` and as `Object::name`; surfaces an `Err` when
+    /// Reachable as `name` and as `Object::name`; returns an `Err` when
     /// `Object` is frozen or its `const_added` hook raises.
     #[inline]
     pub fn define_global_const<K: IntoId, U: crate::TryIntoValue>(
@@ -204,12 +203,11 @@ impl Mrb {
 
     /// `mrb_gv_get(mrb, sym)` — read the global variable named by a
     /// symbol-or-name key (`IntoId`), `$` prefixed when it lacks one, as
-    /// CRuby's `rb_gv_get`; an unset global reads as nil, as
-    /// does a key too long to name a symbol. The read happens at call
-    /// time, so a reassigned global yields its current value. The value
-    /// converts to `T`, a value `T` rejects surfacing as `Err`. From
-    /// mruby 4.1 a virtual global is read through its getter, whose
-    /// raise surfaces as `Err` too.
+    /// CRuby's `rb_gv_get`; an unset global reads as nil, as does a key too
+    /// long to name a symbol. The read happens at call time, so a reassigned
+    /// global yields its current value. The value converts to `T`, or returns
+    /// an `Err` for a value `T` rejects. From mruby 4.1 a virtual global is
+    /// read through its getter, whose raise is returned as `Err` too.
     #[inline]
     pub fn gv_get<K: IntoId, T: TryConvert>(&self, name: K) -> Result<T, Error> {
         let v = match crate::symbol::key(self, crate::symbol::IdType::Gvar, name) {

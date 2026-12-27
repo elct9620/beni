@@ -15,7 +15,7 @@
 //! The context also captures the compiler's diagnostics instead of
 //! letting mruby print them: a load hands back the first error as a
 //! `ParseMessage` and the context keeps that load's warnings as more
-//! of them, which is the only place either location surfaces.
+//! of them, which is the only place either location appears.
 
 use crate::{Error, Mrb, ParseMessage, Proc, ReprValue, Value};
 use beni_sys as sys;

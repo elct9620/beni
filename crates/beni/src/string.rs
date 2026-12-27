@@ -42,14 +42,14 @@ impl RString {
         Self(v)
     }
 
-    /// `mrb_str_cat(mrb, self, p, len)` — append `bytes` to this string
-    /// in place, the way Ruby's `String#<<` extends its receiver. The
-    /// backing buffer may reallocate, but `self` keeps naming the same
-    /// `RString`, so it stays usable after the call. An append
-    /// `mrb_str_cat` cannot make raises `FrozenError` for a frozen string and
-    /// `ArgumentError` for a length mruby's integer cannot hold. The call
-    /// runs under exception protection, so either surfaces as `Err` rather
-    /// than long-jumping.
+    /// `mrb_str_cat(mrb, self, p, len)` — append `bytes` to this string in
+    /// place, the way Ruby's `String#<<` extends its receiver. The backing
+    /// buffer may reallocate, but `self` keeps naming the same `RString`, so
+    /// it stays usable after the call. An append `mrb_str_cat` cannot make
+    /// raises `FrozenError` for a frozen string and `ArgumentError` for a
+    /// length mruby's integer cannot hold. The call runs under exception
+    /// protection, so either raise is returned as `Err` rather than
+    /// long-jumping.
     #[inline]
     pub fn cat(self, mrb: &Mrb, bytes: &[u8]) -> Result<(), Error> {
         // mruby before 4.1 narrows the length to `mrb_int` ahead of its own
@@ -81,16 +81,15 @@ impl RString {
         })
     }
 
-    /// `mrb_str_cat_str(mrb, self, other)` — append `other`'s bytes to
-    /// this string in place, the `RString` counterpart of `cat`, the way
-    /// Ruby's `String#<<` extends its receiver with another string. The
-    /// backing buffer may reallocate, but `self` keeps naming the same
-    /// `RString`. An append to a frozen
-    /// string raises `FrozenError`; the call runs under exception
-    /// protection, so that surfaces as `Err` rather than long-jumping.
-    /// Self-append (`s.buf_append(&mrb, s)`) is handled by
-    /// `mrb_str_cat_str`, which snapshots the source before growing.
-    /// Mirrors magnus's `RString::buf_append`.
+    /// `mrb_str_cat_str(mrb, self, other)` — append `other`'s bytes to this
+    /// string in place, the `RString` counterpart of `cat`, the way Ruby's
+    /// `String#<<` extends its receiver with another string. The backing
+    /// buffer may reallocate, but `self` keeps naming the same `RString`. An
+    /// append to a frozen string raises `FrozenError`; the call runs under
+    /// exception protection, so that raise is returned as `Err` rather than
+    /// long-jumping. Self-append (`s.buf_append(&mrb, s)`) is handled by
+    /// `mrb_str_cat_str`, which snapshots the source before growing. Mirrors
+    /// magnus's `RString::buf_append`.
     #[inline]
     pub fn buf_append(self, mrb: &Mrb, other: RString) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -107,11 +106,11 @@ impl RString {
 
     /// `mrb_str_concat(mrb, self, other)` — append `other` coerced to a
     /// String, the dispatching counterpart of `buf_append`, the way Ruby's
-    /// `String#concat` accepts a non-string argument. A non-string
-    /// `other` runs the same coercion as `ReprValue::to_r_string`, which
-    /// may raise, and an append to a frozen receiver then raises
-    /// `FrozenError`. The call runs under exception
-    /// protection, so either surfaces as `Err` rather than long-jumping.
+    /// `String#concat` accepts a non-string argument. A non-string `other`
+    /// runs the same coercion as `ReprValue::to_r_string`, which may raise,
+    /// and an append to a frozen receiver then raises `FrozenError`. The call
+    /// runs under exception protection, so either raise is returned as `Err`
+    /// rather than long-jumping.
     #[inline]
     pub fn concat(self, mrb: &Mrb, other: Value) -> Result<(), Error> {
         mrb.protect_unit(|mrb| {
@@ -127,15 +126,14 @@ impl RString {
         })
     }
 
-    /// `mrb_str_resize(mrb, self, len)` — set this string's byte length
-    /// in place: shrinking drops the tail, growing extends it with zero
-    /// bytes, where mruby leaves them uninitialized, so a safe read never
-    /// reaches uninitialized memory. The same handle keeps naming the
-    /// resized string. Resizing a frozen string raises `FrozenError`,
-    /// and a `len` mruby's integer cannot hold (including a length at its
-    /// maximum) raises `ArgumentError`; the call runs under
-    /// exception protection, so either surfaces as `Err` rather than
-    /// long-jumping.
+    /// `mrb_str_resize(mrb, self, len)` — set this string's byte length in
+    /// place: shrinking drops the tail, growing extends it with zero bytes,
+    /// where mruby leaves them uninitialized, so a safe read never reaches
+    /// uninitialized memory. The same handle keeps naming the resized string.
+    /// Resizing a frozen string raises `FrozenError`, and a `len` mruby's
+    /// integer cannot hold (including a length at its maximum) raises
+    /// `ArgumentError`; the call runs under exception protection, so either
+    /// raise is returned as `Err` rather than long-jumping.
     #[inline]
     pub fn resize(self, mrb: &Mrb, len: usize) -> Result<(), Error> {
         // A `usize` past mruby's integer range is never a valid string
@@ -394,7 +392,7 @@ impl RString {
     /// string and copies the bytes, mutating neither operand — the
     /// non-mutating counterpart of `buf_append`, which grows its receiver in
     /// place. It dispatches nothing; a sum past the archive's string
-    /// length limit surfaces as `Err` carrying mruby's `ArgumentError`.
+    /// length limit returns an `Err` carrying mruby's `ArgumentError`.
     #[inline]
     pub fn plus(self, mrb: &Mrb, other: RString) -> Result<RString, Error> {
         // mruby adds the two lengths as `mrb_int` before checking the sum
@@ -427,7 +425,7 @@ impl RString {
     /// string's own bytes, Ruby's `String#intern`, creating the symbol
     /// when it does not yet exist. It interns the receiver's bytes
     /// directly, dispatching nothing; bytes too long to be a symbol
-    /// surface as `Err`. Distinct from `ReprValue::to_sym`, which coerces
+    /// return an `Err`. Distinct from `ReprValue::to_sym`, which coerces
     /// an arbitrary value.
     #[inline]
     pub fn intern(self, mrb: &Mrb) -> Result<crate::Symbol, crate::Error> {
@@ -463,13 +461,13 @@ impl RString {
     /// `-n` names the radix `n` with prefix detection disabled.
     ///
     /// With `badcheck`, any input that is not a clean integer in the base —
-    /// trailing junk or an empty string — raises `ArgumentError`. Without
-    /// it, the parse reads the way Ruby's `String#to_i` does: the leading
-    /// integer, ignoring trailing characters, and `0` when no integer
-    /// begins the bytes. Either way a `base` naming no radix from 2 through
-    /// 36 raises `ArgumentError`, and an integer beyond the configured integer
-    /// width of an archive without bigint raises `RangeError`. The call
-    /// runs under exception protection, so each surfaces as `Err` rather
+    /// trailing junk or an empty string — raises `ArgumentError`. Without it,
+    /// the parse reads the way Ruby's `String#to_i` does: the leading
+    /// integer, ignoring trailing characters, and `0` when no integer begins
+    /// the bytes. Either way a `base` naming no radix from 2 through 36
+    /// raises `ArgumentError`, and an integer beyond the configured integer
+    /// width of an archive without bigint raises `RangeError`. The call runs
+    /// under exception protection, so each raise is returned as `Err` rather
     /// than long-jumping.
     #[inline]
     pub fn to_integer(self, mrb: &Mrb, base: i32, badcheck: bool) -> Result<crate::Integer, Error> {
@@ -504,7 +502,7 @@ impl RString {
     /// `mrb_str_to_dbl(mrb, self, badcheck)` — parse the bytes to a float.
     /// With `badcheck`, any input that is not a clean float — trailing
     /// junk or bytes with no valid float at all — raises `ArgumentError`,
-    /// surfaced as `Err` by the surrounding exception protection. Without
+    /// returned as `Err` by the surrounding exception protection. Without
     /// it, the parse reads the way Ruby's `String#to_f` does: the leading
     /// float, ignoring trailing characters, and `0.0` when no float begins
     /// the bytes, never an `Err`.

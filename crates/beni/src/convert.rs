@@ -132,7 +132,7 @@ impl<T: IntoValue> TryIntoValue for T {
 /// folded in, so callers no longer pair a predicate with an `unsafe`
 /// unbox. Mirrors magnus's handle `from_value`, gathered into one trait
 /// for the `T::from_value(v)` call shape; a Rust type converts through
-/// `TryConvert`, which surfaces mruby's exception instead.
+/// `TryConvert`, which returns mruby's exception instead.
 ///
 /// ```compile_fail
 /// fn downcasts<T: beni::FromValue>() {}
