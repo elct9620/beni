@@ -12,7 +12,7 @@
 const INTEGER_WIDTH_METADATA: &str = "defines_mrb_int64";
 
 /// Whether the bindings declare a 64-bit `mrb_int`, read from the
-/// `MRB_INT_BIT` constant mruby settles the width into. Bindings that
+/// `MRB_INT_BIT` constant mruby decides the width in. Bindings that
 /// declare no width, or one other than 32 or 64, fail loudly rather than
 /// letting a dependent build pick its conversions against a guess.
 fn declares_mrb_int64(bindings: &Bindings) -> bool {
@@ -46,7 +46,7 @@ fn integer_width_directive(bindings: &Bindings) -> String {
 const FLOAT_WIDTH_METADATA: &str = "defines_mrb_float32";
 
 /// Whether the bindings declare a 32-bit `mrb_float`, read from the type
-/// mruby settles the width into. Bindings that declare no float at all
+/// mruby decides the width in. Bindings that declare no float at all
 /// are an archive built without floating point, which the crates above
 /// do not support: their surface converts floats, so the build stops
 /// here rather than at a missing type deep in the wrapper.

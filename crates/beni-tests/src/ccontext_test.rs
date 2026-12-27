@@ -262,7 +262,7 @@ fn compile_leaves_the_context_running_its_next_load() {
         )
         .ok(),
         Some(3),
-        "stopping before the run is settled per call, never kept on the context"
+        "stopping before the run is decided per call, never kept on the context"
     );
 }
 

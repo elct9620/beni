@@ -91,7 +91,7 @@ module BeniRust
   end
 
   # Whether the wasm target's standard library is installed. The sysroot
-  # prints for any triple rustc knows, installed or not, so what settles
+  # prints for any triple rustc knows, installed or not, so what decides
   # it is the target's own lib directory holding the compiled std.
   def self.wasm_target_installed?(target)
     libdir, status = Open3.capture2("rustc", "--print", "target-libdir", "--target", target)

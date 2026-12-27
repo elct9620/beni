@@ -1,6 +1,6 @@
 //! RAII wrapper around mruby's `mrb_ccontext *`.
 //!
-//! A compiler context given a filename stamps it onto everything compiled
+//! A compiler context given a filename records it in everything compiled
 //! through it, so the produced IREP carries `debug_info` and the
 //! exceptions the program raises have an `Exception#backtrace` (see
 //! `vendor/mruby/src/backtrace.c::pack_backtrace`). One context serves
@@ -9,7 +9,7 @@
 //!
 //! A context compiles source and runs it, or compiles it and stops,
 //! handing back the program as a Proc for a caller who means to dump or
-//! run it later. Which of the two happens is settled for that call
+//! run it later. Which of the two happens is decided for that call
 //! alone; the context keeps no memory of it.
 //!
 //! The context also captures the compiler's diagnostics instead of
@@ -48,7 +48,7 @@ pub struct Ccontext<'mrb> {
 impl<'mrb> Ccontext<'mrb> {
     /// Allocate a fresh compiler context with no filename, so code
     /// compiled through it carries no file name or line numbers until
-    /// `filename` stamps one. Returns `None` when `mrb_ccontext_new`
+    /// `filename` sets one. Returns `None` when `mrb_ccontext_new`
     /// returns NULL.
     pub fn new(mrb: &'mrb Mrb) -> Option<Self> {
         // SAFETY: `mrb` is live by the borrow.
@@ -73,12 +73,12 @@ impl<'mrb> Ccontext<'mrb> {
         })
     }
 
-    /// Stamp `filename` onto every later load and compile under this
+    /// Record `filename` in every later load and compile under this
     /// context, replacing any filename set before it.
     ///
     /// `mrb_ccontext_filename` copies the bytes, so the `&CStr` borrow
     /// only has to outlive this call. Each load interns the copy as the
-    /// symbol it stamps, so a filename of `UINT16_MAX` bytes or more is
+    /// symbol it records, so a filename of `UINT16_MAX` bytes or more is
     /// accepted here and fails every later load and compile under the
     /// context with mruby's `ArgumentError`.
     pub fn filename(&mut self, filename: &core::ffi::CStr) -> &mut Self {
@@ -168,7 +168,7 @@ impl<'mrb> Ccontext<'mrb> {
     }
 
     /// Hand the parser to mruby with this context stopped before it
-    /// runs what it generates. Whether an operation stops is settled
+    /// runs what it generates. Whether an operation stops is decided
     /// for that operation alone, so the flag is cleared on the way out,
     /// a raise included, and no later load reads it. From mruby 4.1 the
     /// generation interns the program's names outside any jump target

@@ -310,13 +310,13 @@ pub trait ReprValue: private::ReprValue {
     /// long-jump across FFI, as is a result `T` rejects. Mirrors magnus's
     /// `funcall`.
     #[inline]
-    fn funcall<M, A, T>(self, mrb: &Mrb, name: M, args: A) -> Result<T, Error>
+    fn funcall<M, A, T>(self, mrb: &Mrb, method: M, args: A) -> Result<T, Error>
     where
         M: crate::IntoId,
         A: crate::ArgList,
         T: crate::TryConvert,
     {
-        let sym = name.into_id(mrb)?.to_raw();
+        let sym = method.into_id(mrb)?.to_raw();
         let args = args.into_arg_list_with(mrb)?;
         let (argc, argv) = crate::state::args::argv_from_slice(args.as_ref());
         let v = mrb.protect(|mrb| {
@@ -332,19 +332,18 @@ pub trait ReprValue: private::ReprValue {
         T::try_convert(v, mrb)
     }
 
-    /// `mrb_funcall_with_block(mrb, self, sym, argc, argv, block)` —
-    /// invoke the method named by `name` with `args`, handing it `block`
-    /// for the method to yield to, under exception protection. The block-passing
-    /// counterpart to `ReprValue::funcall`: a method wanting no block uses
-    /// `funcall` rather than this with a nil block. The
-    /// dispatched method runs arbitrary Ruby and may raise, which `protect`
-    /// catches into `Err` rather than long-jumping across FFI. Mirrors
-    /// magnus's `funcall_with_block`.
+    /// `mrb_funcall_with_block(mrb, self, sym, argc, argv, block)` — invoke
+    /// `method` with `args`, handing it `block` for the method to yield to,
+    /// under exception protection. The block-passing counterpart to
+    /// `ReprValue::funcall`: a method wanting no block uses `funcall` rather
+    /// than this with a nil block. The dispatched method runs arbitrary Ruby
+    /// and may raise, which `protect` catches into `Err` rather than
+    /// long-jumping across FFI. Mirrors magnus's `funcall_with_block`.
     #[inline]
     fn funcall_with_block<M, A, T>(
         self,
         mrb: &Mrb,
-        name: M,
+        method: M,
         args: A,
         block: crate::Proc,
     ) -> Result<T, Error>
@@ -353,7 +352,7 @@ pub trait ReprValue: private::ReprValue {
         A: crate::ArgList,
         T: crate::TryConvert,
     {
-        let sym = name.into_id(mrb)?.to_raw();
+        let sym = method.into_id(mrb)?.to_raw();
         let block_raw = block.as_raw();
         let args = args.into_arg_list_with(mrb)?;
         let (argc, argv) = crate::state::args::argv_from_slice(args.as_ref());
@@ -414,14 +413,13 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_respond_to(mrb, self, mid)` — TRUE when `self` responds to
-    /// the method named by `mid`, private methods included. Takes no
-    /// `include_private` and returns no `Result`, where magnus does both:
-    /// mruby's lookup ignores visibility and dispatches no
-    /// `respond_to_missing?` (`mrb_obj_respond_to`,
-    /// `vendor/mruby/src/class.c`).
+    /// `method`, private methods included. Takes no `include_private` and
+    /// returns no `Result`, where magnus does both: mruby's lookup ignores
+    /// visibility and dispatches no `respond_to_missing?`
+    /// (`mrb_obj_respond_to`, `vendor/mruby/src/class.c`).
     #[inline]
-    fn respond_to<M: crate::IntoId>(self, mrb: &Mrb, name: M) -> bool {
-        let Ok(mid) = name.into_id(mrb).map(crate::Id::to_raw) else {
+    fn respond_to<M: crate::IntoId>(self, mrb: &Mrb, method: M) -> bool {
+        let Ok(mid) = method.into_id(mrb).map(crate::Id::to_raw) else {
             return false;
         };
         // SAFETY: `mrb` is alive by the borrow and `self` shares its VM;

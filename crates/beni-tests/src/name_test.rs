@@ -169,15 +169,13 @@ fn the_lazy_record_survives_its_name_given_to_a_global_operation() {
 }
 
 #[test]
-fn a_typed_id_names_its_id_type_and_converts_into_its_id() {
+fn a_checked_name_reaches_its_operations_and_converts_into_its_id() {
     let mrb = open_mrb();
     let class = mrb.class_object();
     let constant = ConstId::new(&mrb, c"BeniChecked").expect("an uppercase name checks");
     let ivar = IvarId::new(&mrb, c"@checked").expect("an `@` name checks");
     let holder = object(&mrb);
-    holder
-        .ivar_set(&mrb, ivar, 2)
-        .expect("the typed id assigns");
+    holder.ivar_set(&mrb, ivar, 2).expect("the ivar id assigns");
     assert_eq!(
         i32::try_convert(holder.ivar_get(&mrb, ivar).expect("it reads back"), &mrb).ok(),
         Some(2)
@@ -186,7 +184,7 @@ fn a_typed_id_names_its_id_type_and_converts_into_its_id() {
 
     class
         .const_set(&mrb, constant, 1)
-        .expect("the typed id assigns");
+        .expect("the const id assigns");
 
     assert_eq!(
         i32::try_convert(

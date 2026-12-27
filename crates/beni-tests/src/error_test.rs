@@ -33,10 +33,10 @@ fn backtrace_reads_the_frames_a_raise_under_a_context_carries() {
         .expect_err("the raise must surface as Err");
 
     let frames = err.backtrace(&mrb);
-    assert!(!frames.is_empty(), "a stamped filename packs a backtrace");
+    assert!(!frames.is_empty(), "a recorded filename packs a backtrace");
     assert!(
         frames.iter().any(|f| f.contains("backtrace_test.rb")),
-        "the frames name the stamped filename: {frames:?}"
+        "the frames name the recorded filename: {frames:?}"
     );
     assert!(
         frames.iter().any(|f| f.contains("inner")),
@@ -120,7 +120,7 @@ fn a_context_load_error_keeps_its_frames_through_a_collection() {
         err.backtrace(&mrb)
             .iter()
             .any(|frame| frame.contains("collected.rb")),
-        "the stamped frames outlive the collection too"
+        "the recorded frames outlive the collection too"
     );
 }
 

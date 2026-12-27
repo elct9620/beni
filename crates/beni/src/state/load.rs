@@ -25,7 +25,7 @@ impl Mrb {
     /// The load borrows a `Ccontext` with no filename and releases it on the
     /// way out, so it differs from one under a caller's context only
     /// where the context is what carries the difference: no filename
-    /// is stamped, so a raised exception has no source-line backtrace,
+    /// is recorded, so a raised exception has no source-line backtrace,
     /// and the warnings the load produced go with the context a caller
     /// never holds. Reach for a `Ccontext` to keep either.
     #[cfg(feature = "compiler")]

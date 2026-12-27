@@ -130,7 +130,7 @@ fn name_error(mrb: &Mrb, id: Id, message: &CStr) -> Error {
 
 /// An `Id` whose name was checked once for one id type: that type takes it
 /// with no check repeated, and any other as a plain `Id`.
-macro_rules! typed_id {
+macro_rules! id_newtype {
     ($(#[$doc:meta])* $name:ident, $id_type:ident) => {
         $(#[$doc])*
         #[repr(transparent)]
@@ -162,25 +162,25 @@ macro_rules! typed_id {
     };
 }
 
-typed_id!(
+id_newtype!(
     /// An instance-variable name checked once, so the instance-variable
     /// operations taking it repeat no check.
     IvarId,
     Ivar
 );
-typed_id!(
+id_newtype!(
     /// A class-variable name checked once, so the class-variable
     /// operations taking it repeat no check.
     CvarId,
     Cvar
 );
-typed_id!(
+id_newtype!(
     /// A constant name checked once, so the constant operations taking
     /// it repeat no check.
     ConstId,
     Const
 );
-typed_id!(
+id_newtype!(
     /// A global-variable name resolved once to its `$`-prefixed id, so
     /// the global-variable operations taking it repeat no lookup.
     GvarId,

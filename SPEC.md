@@ -1452,11 +1452,11 @@ An instance-variable, class-variable, or constant name its id type does not allo
 
 `NAME` stands for the rejected name.
 
-##### Typed ids
+##### Variable and constant ids
 
-A typed id is an `Id` whose name is already allowed for one id type, so that type's operations repeat no check. Any other operation takes it as it takes the `Id`, and it converts into that `Id`.
+`IvarId`, `CvarId`, `ConstId`, and `GvarId` are each an `Id` whose name is already allowed for one id type, so that type's operations repeat no check. Any other operation takes one as it takes the `Id`, and each converts into that `Id`.
 
-| Typed id | Id type |
+| Id | Id type |
 |---|---|
 | `IvarId` | instance variable |
 | `CvarId` | class variable |
@@ -2359,7 +2359,7 @@ The source is a byte slice carrying its own length, so it needs no terminating N
 | raise while the program runs | the exception |
 | a load's result the target type rejects | that conversion's error |
 
-Every failure that carries the exception clears the pending exception from the handle as it is returned. Only the exception carries a backtrace. The two operations differ in what they produce and in nothing else, the warnings the context returns included. Whether an operation stops before running is settled per operation and is never a state the context keeps. No load's meaning depends on what an earlier call left behind.
+Every failure that carries the exception clears the pending exception from the handle as it is returned. Only the exception carries a backtrace. The two operations differ in what they produce and in nothing else, the warnings the context returns included. Whether an operation stops before running is decided per operation and is never a state the context keeps. No load's meaning depends on what an earlier call left behind.
 
 ##### Compiled programs
 
