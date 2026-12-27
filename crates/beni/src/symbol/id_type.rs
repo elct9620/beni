@@ -1,4 +1,4 @@
-//! What a name key names — an instance, class, or global variable, or a
+//! What a name refers to — an instance, class, or global variable, or a
 //! constant — and the names each allows.
 //!
 //! mruby and beni keep state their code reads back unchecked under names no
@@ -10,12 +10,12 @@
 //! `vendor/mruby/mrbgems/mruby-binding/src/binding.c`), beni's own record of
 //! lazy values, and before mruby 4.1 the global holding the root table
 //! (`_gc_root_`, `vendor/mruby/src/gc.c`). CRuby keeps such state in struct
-//! fields and nameless ids, so magnus's `IntoId` checks nothing; here a key
-//! reaches a variable or constant only under a name its id type allows. The
-//! rules are those mruby's reflection applies (`mrb_iv_name_sym_p`,
-//! `vendor/mruby/src/variable.c`; `cv_name_p`,
+//! fields and nameless ids, so magnus's `IntoId` checks nothing; here an
+//! operation reaches a variable or constant only by a name its id type
+//! allows. The rules are those mruby's reflection applies
+//! (`mrb_iv_name_sym_p`, `vendor/mruby/src/variable.c`; `cv_name_p`,
 //! `vendor/mruby/mrbgems/mruby-metaprog/src/metaprog.c`; `mrb_const_name_p`,
-//! `vendor/mruby/src/class.c`), and a global name without `$` keys the
+//! `vendor/mruby/src/class.c`), and a global name without `$` names the
 //! `$`-prefixed one, as CRuby's `rb_gv_get` does. A data object's instance
 //! variables are the exception: mruby's data type has no mark hook, so its
 //! hidden ones keep what its payload holds, where magnus's payload marks.
@@ -25,7 +25,7 @@ use crate::{Error, Id, Mrb};
 use beni_sys as sys;
 use core::ffi::CStr;
 
-/// What a name key names, as CRuby's `id_type` tells names apart.
+/// What a name refers to, as CRuby's `id_type` tells names apart.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum IdType {
     Ivar,
@@ -35,11 +35,11 @@ pub enum IdType {
 }
 
 /// What only this crate can produce, so `IntoId::into_id_of` has no
-/// override outside it and every key passes its check.
+/// override outside it and every name passes its check.
 pub struct Sealed(pub(super) ());
 
 impl IdType {
-    /// The id the name `bytes` spells keys as this id type, interned.
+    /// The id of the name `bytes` spells, as this id type, interned.
     /// A rejected name is interned too, so the `NameError` can name it,
     /// and a name too long to intern returns that `Err` first.
     pub(crate) fn intern(self, mrb: &Mrb, bytes: &[u8]) -> Result<Id, Error> {
@@ -128,23 +128,23 @@ fn name_error(mrb: &Mrb, id: Id, message: &CStr) -> Error {
     }
 }
 
-/// The id a key checked once for one id type carries, keying that id type
-/// with no check repeating and any other as a plain `Id`.
-macro_rules! checked_key {
-    ($(#[$doc:meta])* $key:ident, $id_type:ident) => {
+/// An `Id` whose name was checked once for one id type: that type takes it
+/// with no check repeated, and any other as a plain `Id`.
+macro_rules! typed_id {
+    ($(#[$doc:meta])* $name:ident, $id_type:ident) => {
         $(#[$doc])*
         #[repr(transparent)]
         #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-        pub struct $key(Id);
+        pub struct $name(Id);
 
-        impl From<$key> for Id {
+        impl From<$name> for Id {
             #[inline]
-            fn from(key: $key) -> Self {
-                key.0
+            fn from(id: $name) -> Self {
+                id.0
             }
         }
 
-        impl IntoId for $key {
+        impl IntoId for $name {
             #[inline]
             fn into_id(self, _mrb: &Mrb) -> Result<Id, Error> {
                 Ok(self.0)
@@ -162,27 +162,27 @@ macro_rules! checked_key {
     };
 }
 
-checked_key!(
+typed_id!(
     /// An instance-variable name checked once, so the instance-variable
-    /// operations it keys repeat no check.
+    /// operations taking it repeat no check.
     IvarId,
     Ivar
 );
-checked_key!(
+typed_id!(
     /// A class-variable name checked once, so the class-variable
-    /// operations it keys repeat no check.
+    /// operations taking it repeat no check.
     CvarId,
     Cvar
 );
-checked_key!(
-    /// A constant name checked once, so the constant operations it keys
-    /// repeat no check.
+typed_id!(
+    /// A constant name checked once, so the constant operations taking
+    /// it repeat no check.
     ConstId,
     Const
 );
-checked_key!(
+typed_id!(
     /// A global-variable name resolved once to its `$`-prefixed id, so
-    /// the global-variable operations it keys repeat no lookup.
+    /// the global-variable operations taking it repeat no lookup.
     GvarId,
     Gvar
 );
@@ -191,8 +191,8 @@ impl IvarId {
     /// Check `name` as an instance-variable name, returning the
     /// `NameError` an instance-variable operation would.
     #[inline]
-    pub fn new<K: IntoId>(mrb: &Mrb, name: K) -> Result<Self, Error> {
-        name.into_id_of(mrb, IdType::Ivar, Sealed(())).map(Self)
+    pub fn new<T: IntoId>(mrb: &Mrb, name: T) -> Result<Self, Error> {
+        id_of(mrb, IdType::Ivar, name).map(Self)
     }
 }
 
@@ -200,8 +200,8 @@ impl CvarId {
     /// Check `name` as a class-variable name, returning the `NameError`
     /// a class-variable operation would.
     #[inline]
-    pub fn new<K: IntoId>(mrb: &Mrb, name: K) -> Result<Self, Error> {
-        name.into_id_of(mrb, IdType::Cvar, Sealed(())).map(Self)
+    pub fn new<T: IntoId>(mrb: &Mrb, name: T) -> Result<Self, Error> {
+        id_of(mrb, IdType::Cvar, name).map(Self)
     }
 }
 
@@ -209,22 +209,22 @@ impl ConstId {
     /// Check `name` as a constant name, returning the `NameError` a
     /// constant operation would.
     #[inline]
-    pub fn new<K: IntoId>(mrb: &Mrb, name: K) -> Result<Self, Error> {
-        name.into_id_of(mrb, IdType::Const, Sealed(())).map(Self)
+    pub fn new<T: IntoId>(mrb: &Mrb, name: T) -> Result<Self, Error> {
+        id_of(mrb, IdType::Const, name).map(Self)
     }
 }
 
 impl GvarId {
-    /// Resolve `name` to the global it keys, `$` prefixed when it lacks
+    /// Resolve `name` to the global it names, `$` prefixed when it lacks
     /// one.
     #[inline]
-    pub fn new<K: IntoId>(mrb: &Mrb, name: K) -> Result<Self, Error> {
-        name.into_id_of(mrb, IdType::Gvar, Sealed(())).map(Self)
+    pub fn new<T: IntoId>(mrb: &Mrb, name: T) -> Result<Self, Error> {
+        id_of(mrb, IdType::Gvar, name).map(Self)
     }
 }
 
-/// The id `name` keys as `id_type`, for the crate's name-keyed operations.
+/// The id `name` converts into as `id_type`.
 #[inline]
-pub(crate) fn key<K: IntoId>(mrb: &Mrb, id_type: IdType, name: K) -> Result<Id, Error> {
+pub(crate) fn id_of<T: IntoId>(mrb: &Mrb, id_type: IdType, name: T) -> Result<Id, Error> {
     name.into_id_of(mrb, id_type, Sealed(()))
 }

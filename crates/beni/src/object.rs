@@ -1,5 +1,5 @@
-//! The `Object` trait, the per-object surface of an instance-variable
-//! holder — beni's mirror of magnus's `Object`.
+//! The `Object` trait, the per-object surface of an object that can have
+//! instance variables — beni's mirror of magnus's `Object`.
 
 use crate::class::protect_register;
 use crate::{
@@ -8,11 +8,11 @@ use crate::{
 };
 use beni_sys as sys;
 
-/// Per-object surface of an instance-variable holder — beni's mirror of
-/// `magnus::Object`: singleton methods, instance variables, and the
-/// singleton class. Implemented only by the handles whose object mruby
-/// lets hold instance variables (`obj_iv_p`), which is narrower than
-/// CRuby's set: a string, array, or other built-in layout carries none.
+/// Per-object surface of an object that can have instance variables — beni's
+/// mirror of `magnus::Object`: singleton methods, instance variables, and the
+/// singleton class. Implemented only by the handles whose object mruby lets
+/// hold instance variables (`obj_iv_p`), which is narrower than CRuby's set:
+/// a string, array, or other built-in layout carries none.
 ///
 /// A handle outside that set does not implement the trait:
 ///
@@ -28,17 +28,17 @@ use beni_sys as sys;
 pub trait Object: ReprValue {
     /// `mrb_define_singleton_method_id(mrb, self, name, func, aspec)` —
     /// register a method on this object's singleton class from a
-    /// `method!`-wrapped Rust function. The name is a symbol-or-name
-    /// key (`IntoId`). A singleton method on a class is its class method.
-    fn define_singleton_method<K: IntoId>(
+    /// `method!`-wrapped Rust function. A singleton method on a class is its
+    /// class method.
+    fn define_singleton_method<T: IntoId>(
         self,
         mrb: &Mrb,
-        name: K,
+        name: T,
         method: MethodDef,
     ) -> Result<(), Error> {
         let sym = name.into_id(mrb)?.to_raw();
         protect_register(mrb, method, |mrb, raw, aspec| {
-            // SAFETY: as `Module::define_method`; every holder is a heap
+            // SAFETY: as `Module::define_method`; every receiver is a heap
             // object, so `mrb_obj_ptr` reads its `RObject *` header,
             // which mruby's singleton-class preparation accepts.
             unsafe {
@@ -54,11 +54,10 @@ pub trait Object: ReprValue {
     }
 
     /// Undefine a singleton method on this object, through its singleton
-    /// class: the per-object counterpart of `Module::undef_method`. The
-    /// name is a symbol-or-name key (`IntoId`); undefining a name absent
-    /// from the object returns `Err(Error::Exception)` (mruby's
-    /// `NameError`).
-    fn undef_singleton_method<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
+    /// class: the per-object counterpart of `Module::undef_method`.
+    /// Undefining a name absent from the object returns
+    /// `Err(Error::Exception)` (mruby's `NameError`).
+    fn undef_singleton_method<T: IntoId>(self, mrb: &Mrb, name: T) -> Result<(), Error> {
         let sym = name.into_id(mrb)?.to_raw();
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -75,11 +74,11 @@ pub trait Object: ReprValue {
 
     /// `mrb_iv_get(mrb, self, sym)` — read instance variable `name` from
     /// `self` through `TryConvert` into `U`; an unset variable reads as
-    /// `nil`. Surfaces only the key's or the conversion's `Err`.
+    /// `nil`. Surfaces only the name's or the conversion's `Err`.
     #[inline]
-    fn ivar_get<K: IntoId, U: TryConvert>(self, mrb: &Mrb, name: K) -> Result<U, Error> {
-        let sym = ivar_key(mrb, self.as_value(), name)?.to_raw();
-        // SAFETY: `mrb` is alive; `self` is a holder of the same VM, and
+    fn ivar_get<T: IntoId, U: TryConvert>(self, mrb: &Mrb, name: T) -> Result<U, Error> {
+        let sym = ivar_id(mrb, self.as_value(), name)?.to_raw();
+        // SAFETY: `mrb` is alive; `self` is an object of the same VM, and
         // `mrb_iv_get` reads its table without dispatching.
         let value = mrb.gc_protect(Value::from_raw_unchecked(unsafe {
             sys::mrb_iv_get(mrb.as_ptr(), self.as_value().0, sym)
@@ -90,13 +89,13 @@ pub trait Object: ReprValue {
     /// `mrb_iv_set(mrb, self, sym, val)` — assign instance variable
     /// `name` on `self` to `val`. Surfaces an `Err` when `self` is frozen.
     #[inline]
-    fn ivar_set<K: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: K, val: U) -> Result<(), Error> {
-        let sym = ivar_key(mrb, self.as_value(), name)?.to_raw();
+    fn ivar_set<T: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: T, val: U) -> Result<(), Error> {
+        let sym = ivar_id(mrb, self.as_value(), name)?.to_raw();
         let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self` and
             // `val` originate from the same VM. `mrb_iv_set` raises
-            // `FrozenError` on a frozen holder — caught by `protect`.
+            // `FrozenError` on a frozen receiver — caught by `protect`.
             unsafe { sys::mrb_iv_set(mrb.as_ptr(), self.as_value().0, sym, val.0) };
         })
     }
@@ -106,11 +105,11 @@ pub trait Object: ReprValue {
     /// false; `mrb_obj_iv_defined`, the raw-`RObject*` form, stays in
     /// `sys`.
     #[inline]
-    fn ivar_defined<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
-        let Ok(sym) = ivar_key(mrb, self.as_value(), name).map(crate::Id::to_raw) else {
+    fn ivar_defined<T: IntoId>(self, mrb: &Mrb, name: T) -> bool {
+        let Ok(sym) = ivar_id(mrb, self.as_value(), name).map(crate::Id::to_raw) else {
             return false;
         };
-        // SAFETY: `mrb` is alive; `self` is a holder of the same VM.
+        // SAFETY: `mrb` is alive; `self` is an object of the same VM.
         unsafe { sys::mrb_iv_defined(mrb.as_ptr(), self.as_value().0, sym) }
     }
 
@@ -121,12 +120,12 @@ pub trait Object: ReprValue {
     /// Surfaces an `Err` when `self` is frozen or the former value does
     /// not convert.
     #[inline]
-    fn ivar_remove<K: IntoId, U: TryConvert>(self, mrb: &Mrb, name: K) -> Result<Option<U>, Error> {
-        let sym = ivar_key(mrb, self.as_value(), name)?.to_raw();
+    fn ivar_remove<T: IntoId, U: TryConvert>(self, mrb: &Mrb, name: T) -> Result<Option<U>, Error> {
+        let sym = ivar_id(mrb, self.as_value(), name)?.to_raw();
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // originates from the same VM. `mrb_iv_remove` raises
-            // `FrozenError` on a frozen holder — caught by `protect`.
+            // `FrozenError` on a frozen receiver — caught by `protect`.
             Value::from_raw_unchecked(unsafe {
                 sys::mrb_iv_remove(mrb.as_ptr(), self.as_value().0, sym)
             })
@@ -137,18 +136,17 @@ pub trait Object: ReprValue {
         })
     }
 
-    /// `mrb_iv_foreach(mrb, self, …)` — visit each instance variable set
-    /// on `self` whose name `self` allows, in iv-table order, handing its
-    /// name as a typed `Symbol` and its value to `body`. Returning `ForEach::Stop` ends the
-    /// iteration before the remaining variables; `ForEach::Continue`
-    /// proceeds. The iteration visits the variables and the values they
-    /// held when it began: `body` reassigning, removing, or adding the
-    /// holder's instance variables changes the holder but never the
-    /// visited set, and each visited value holds arena protection as if
-    /// created here, staying valid across `body`'s own mutations and
-    /// collections. The iteration dispatches no Ruby and so never raises;
-    /// magnus binds no ivar foreach, so this anchors on mruby's own
-    /// `mrb_iv_foreach`.
+    /// `mrb_iv_foreach(mrb, self, …)` — visit each instance variable set on
+    /// `self` whose name `self` allows, in iv-table order, handing its name
+    /// as a typed `Symbol` and its value to `body`. Returning `ForEach::Stop`
+    /// ends the iteration before the remaining variables; `ForEach::Continue`
+    /// proceeds. The iteration visits the variables and the values they held
+    /// when it began: `body` reassigning, removing, or adding the receiver's
+    /// instance variables changes the receiver but never the visited set, and
+    /// each visited value holds arena protection as if created here, staying
+    /// valid across `body`'s own mutations and collections. The iteration
+    /// dispatches no Ruby and so never raises; magnus binds no ivar foreach,
+    /// so this anchors on mruby's own `mrb_iv_foreach`.
     ///
     /// A panic in `body` ends the iteration and propagates; `body` runs
     /// after `mrb_iv_foreach` has finished, so the panic never crosses
@@ -162,7 +160,7 @@ pub trait Object: ReprValue {
         // runs: `mrb_iv_foreach` reads the live iv table, which `body`
         // re-entering the VM could free and reallocate meanwhile, so
         // `body` only ever runs against this collected copy. Each
-        // value is arena-protected as it is collected — the holder
+        // value is arena-protected as it is collected — the receiver
         // stops referencing a value `body` removes, and the snapshot
         // must outlive any collection `body` triggers.
         unsafe extern "C" fn collect(
@@ -211,7 +209,7 @@ pub trait Object: ReprValue {
         }
     }
 
-    /// `mrb_singleton_class(mrb, self)` — the holder's own singleton
+    /// `mrb_singleton_class(mrb, self)` — the receiver's own singleton
     /// class, Ruby's `singleton_class`: the per-instance eigenclass that
     /// holds methods defined on that one object, distinct from the
     /// regular class `ReprValue::class` returns. Created on first read
@@ -247,13 +245,13 @@ impl Object for crate::RTypedData {}
 impl<T: crate::TypedData> Object for crate::typed_data::Obj<T> {}
 impl Object for crate::Exception {}
 
-/// The id `name` keys among `holder`'s instance variables: any name on a
-/// data object, whose hidden ones keep what its payload holds, and only
-/// a name Ruby could write on any other holder.
-fn ivar_key<K: IntoId>(mrb: &Mrb, holder: Value, name: K) -> Result<crate::Id, Error> {
-    if holder.tag() == sys::MRB_TT_CDATA {
+/// The id `name` converts into for an instance variable of `receiver`: any
+/// name on a data object, whose hidden ones keep what its payload holds, and
+/// only a name Ruby could write on any other receiver.
+fn ivar_id<T: IntoId>(mrb: &Mrb, receiver: Value, name: T) -> Result<crate::Id, Error> {
+    if receiver.tag() == sys::MRB_TT_CDATA {
         name.into_id(mrb)
     } else {
-        crate::symbol::key(mrb, crate::symbol::IdType::Ivar, name)
+        crate::symbol::id_of(mrb, crate::symbol::IdType::Ivar, name)
     }
 }

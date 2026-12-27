@@ -9,7 +9,7 @@
 //! Never releasing is what makes it safe on every release: before mruby
 //! 4.1 the registry is keyed by value rather than by registration, so a
 //! removal drops every root over that value, and a shape that never
-//! removes cannot drop another holder's.
+//! removes cannot drop another caller's.
 //!
 //! `BoxValue` is the releasable shape. From mruby 4.1 the registry counts
 //! registrations, so each guard registers once and removes once. Before

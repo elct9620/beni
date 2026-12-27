@@ -16,7 +16,7 @@ impl Mrb {
     /// an `Err` carrying mruby's `ArgumentError`, as for every creating
     /// intern. From mruby 4.1 a new name is a dynamic symbol the symbol sweep
     /// frees once Ruby no longer references it, leaving the `Id` naming
-    /// nothing; a name a Rust holder keeps belongs to `intern_static`.
+    /// nothing; a name Rust code stores belongs to `intern_static`.
     ///
     /// Takes bytes where magnus's `Ruby::intern` takes `&str`: CRuby keys
     /// a symbol on its bytes and encoding, so magnus fixes UTF-8, while

@@ -15,7 +15,7 @@ use beni_sys as sys;
 mod id_type;
 
 use id_type::Sealed;
-pub(crate) use id_type::{key, IdType};
+pub(crate) use id_type::{id_of, IdType};
 pub use id_type::{ConstId, CvarId, GvarId, IvarId};
 
 /// An interned symbol id — magnus's `Id`. Compares and hashes by the id,
@@ -237,27 +237,26 @@ impl Symbol {
     }
 }
 
-/// A name keying an operation — beni's mirror of `magnus`'s `IntoId`.
-/// Every key resolves to the `Id` it names: a string key by interning, an
-/// `Id` or `Symbol` as the id it already is. The typed surface accepts
-/// any `IntoId` wherever an operation is keyed by a name, routing every
-/// key through mruby's `_id`-suffixed C variant, and hands a key that
-/// cannot resolve back as its own `Err` before it acts.
+/// The name an operation takes — beni's mirror of `magnus`'s `IntoId`.
+/// A string converts into an `Id` by interning, an `Id` or `Symbol` as the
+/// id it already is. The typed surface accepts any `IntoId` wherever an
+/// operation takes a name, passing its id to mruby's `_id`-suffixed C
+/// variant, and returns the `Err` of a name that does not convert before
+/// it acts.
 ///
-/// The string keys differ in what an embedded NUL does: a `&CStr` key
-/// names the bytes before its first NUL, a Rust string key names all of
-/// its bytes.
+/// The strings differ in what an embedded NUL does: a `&CStr` interns the
+/// bytes before its first NUL, a Rust string all of its bytes.
 ///
-/// A variable or constant operation keys only a name its id type
+/// A variable or constant operation takes only a name its id type
 /// allows, which magnus's `IntoId` never checks: mruby keeps state its C
 /// code reads back unchecked under names no Ruby program can write, where
 /// CRuby keeps it out of every name table.
 pub trait IntoId {
-    /// Resolve this key to its `Id` against `mrb`, or the `Err` its
-    /// intern returned.
+    /// Convert this name into its `Id` against `mrb`, or return the `Err`
+    /// of its intern.
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error>;
 
-    /// Resolve this key as `id_type`, rejecting a name it does not allow.
+    /// Convert this name as `id_type`, rejecting a name it does not allow.
     /// `Sealed` keeps it from being overridden outside this crate.
     #[doc(hidden)]
     #[inline]
@@ -285,7 +284,7 @@ impl IntoId for &core::ffi::CStr {
 }
 
 impl IntoId for &str {
-    /// Interns all of the key's bytes, an embedded NUL included, so a
+    /// Interns all of the string's bytes, an embedded NUL included, so a
     /// name too long to be a symbol returns an `Err`.
     #[inline]
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error> {
@@ -299,7 +298,7 @@ impl IntoId for &str {
 }
 
 impl IntoId for String {
-    /// Interns as the `&str` key does, for a name a caller owns.
+    /// Interns as a `&str` does, for a name a caller owns.
     #[inline]
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error> {
         self.as_str().into_id(mrb)

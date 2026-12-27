@@ -16,32 +16,32 @@ fn answer_nine(_mrb: &Mrb, _self: Value) -> i32 {
 }
 
 #[test]
-fn symbol_key_reaches_the_same_definition_as_the_name() {
+fn a_symbol_reaches_the_same_definition_as_the_string() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
     // Defining with an already-interned Symbol must reach the same
-    // definition path as a name key: the class is then fetchable by
-    // its plain name, and a method registered under a Symbol key is
+    // definition path as a string: the class is then fetchable by
+    // its plain name, and a method registered under a Symbol is
     // callable.
     let name = beni::Symbol::new(&mrb, "BeniSymKeyed").expect("the name interns");
     let class = mrb
         .define_class(name, object)
-        .expect("defining the class under a Symbol key must succeed");
+        .expect("defining the class under a Symbol must succeed");
     class
         .define_method(
             &mrb,
             beni::Symbol::new(&mrb, "answer").expect("the name interns"),
             beni::method!(answer_seven, 0),
         )
-        .expect("registering a method under a Symbol key must succeed");
+        .expect("registering a method under a Symbol must succeed");
     class
         .const_set(
             &mrb,
             beni::Symbol::new(&mrb, "ANSWER").expect("the name interns"),
             7i32.into_value(&mrb),
         )
-        .expect("binding a constant under a Symbol key must succeed");
+        .expect("binding a constant under a Symbol must succeed");
 
     // Fetch by Symbol key resolves to the class defined above.
     let fetched = mrb
@@ -49,24 +49,24 @@ fn symbol_key_reaches_the_same_definition_as_the_name() {
         .expect("fetching by a Symbol key must reach the defined class");
     assert_eq!(fetched.name(&mrb), "BeniSymKeyed");
 
-    // The method and constant keyed by Symbol read back through the
+    // The method and constant named by Symbol read back through the
     // equivalent name — both keys resolve to the same interned sym.
     let receiver = fetched
         .new_instance(&mrb, ())
         .expect("the receiver constructs without raising");
     let got = receiver
         .funcall(&mrb, c"answer", ())
-        .expect("the Symbol-keyed method must be callable by name");
+        .expect("the Symbol-named method must be callable by name");
     assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
 
     let const_val: Value = fetched
         .const_get(&mrb, mrb.intern(b"ANSWER").expect("the name interns"))
-        .expect("the Symbol-keyed constant must read by name");
+        .expect("the Symbol-named constant must read by name");
     assert_eq!(i64::try_convert(const_val, &mrb).expect("an Integer"), 7);
 }
 
 #[test]
-fn symbol_key_and_name_key_are_interchangeable_for_lookup() {
+fn a_symbol_and_a_string_are_interchangeable_for_lookup() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -98,14 +98,14 @@ fn symbol_key_registers_private_singleton_and_module_function() {
             beni::Symbol::new(&mrb, "secret").expect("the name interns"),
             beni::method!(answer_seven, 0),
         )
-        .expect("registering the private method under a Symbol key must succeed");
+        .expect("registering the private method under a Symbol must succeed");
     class
         .define_singleton_method(
             &mrb,
             beni::Symbol::new(&mrb, "klass_answer").expect("the name interns"),
             beni::method!(answer_nine, 0),
         )
-        .expect("registering the singleton method under a Symbol key must succeed");
+        .expect("registering the singleton method under a Symbol must succeed");
 
     let receiver = class
         .new_instance(&mrb, ())
@@ -113,12 +113,12 @@ fn symbol_key_registers_private_singleton_and_module_function() {
     // funcall bypasses visibility, reaching the private body.
     let private = receiver
         .funcall(&mrb, c"secret", ())
-        .expect("the Symbol-keyed private method must be reachable via funcall");
+        .expect("the Symbol-named private method must be reachable via funcall");
     assert_eq!(i64::try_convert(private, &mrb).expect("an Integer"), 7);
     let singleton = class
         .as_value()
         .funcall(&mrb, c"klass_answer", ())
-        .expect("the Symbol-keyed singleton method must be callable");
+        .expect("the Symbol-named singleton method must be callable");
     assert_eq!(i64::try_convert(singleton, &mrb).expect("an Integer"), 9);
 
     let module = mrb
@@ -130,10 +130,10 @@ fn symbol_key_registers_private_singleton_and_module_function() {
             beni::Symbol::new(&mrb, "mod_seven").expect("the name interns"),
             beni::method!(answer_seven, 0),
         )
-        .expect("registering the module function under a Symbol key must succeed");
+        .expect("registering the module function under a Symbol must succeed");
 
     // The module function is callable as a singleton on the module
-    // object — the consumer-visible end of the Symbol-keyed
+    // object — the consumer-visible end of the Symbol-named
     // registration.
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"sym_modfn.rb");
@@ -142,7 +142,7 @@ fn symbol_key_registers_private_singleton_and_module_function() {
         .expect("the test source must compile and run");
     assert!(
         pending_exception(&mrb).is_nil(),
-        "calling the Symbol-keyed module function must not raise: {}",
+        "calling the Symbol-named module function must not raise: {}",
         pending_exception(&mrb).to_string(&mrb)
     );
     assert_eq!(i64::try_convert(got, &mrb).expect("an Integer"), 7);
@@ -156,14 +156,14 @@ fn nested_definition_accepts_a_symbol_key() {
     // The namespaced Module-trait define/get also accept a Symbol key.
     let outer = mrb
         .define_module(beni::Symbol::new(&mrb, "BeniSymNs").expect("the name interns"))
-        .expect("defining the module under a Symbol key must succeed");
+        .expect("defining the module under a Symbol must succeed");
     let nested = outer
         .define_class(
             &mrb,
             beni::Symbol::new(&mrb, "Inner").expect("the name interns"),
             object,
         )
-        .expect("defining the nested class under a Symbol key must succeed");
+        .expect("defining the nested class under a Symbol must succeed");
     assert_eq!(nested.name(&mrb), "BeniSymNs::Inner");
 
     let fetched = outer
@@ -171,7 +171,7 @@ fn nested_definition_accepts_a_symbol_key() {
             &mrb,
             beni::Symbol::new(&mrb, "Inner").expect("the name interns"),
         )
-        .expect("fetching the nested class under a Symbol key must succeed");
+        .expect("fetching the nested class under a Symbol must succeed");
     assert_eq!(fetched.name(&mrb), "BeniSymNs::Inner");
 }
 
@@ -222,7 +222,7 @@ fn module_get_fetches_a_nested_module_by_either_key() {
     let mrb = open_mrb();
 
     // The namespaced module lookup mirrors the nested class_get:
-    // a name key and a Symbol key both route through
+    // a string and a Symbol both route through
     // `mrb_module_get_under_id` and resolve to the same module.
     let outer = mrb
         .define_module(c"BeniModNs")
@@ -403,19 +403,19 @@ fn define_alias_keys_both_names_as_symbol_or_name() {
         .define_method(&mrb, c"answer", beni::method!(answer_seven, 0))
         .expect("registering the original method must succeed");
 
-    // Both names accept a symbol-or-name key independently: alias once
+    // Both names go through `IntoId` independently: alias once
     // with a Symbol new-name against a name old-name, and once with both
-    // as name keys. Each alias must reach the same body as the original.
+    // as strings. Each alias must reach the same body as the original.
     class
         .define_alias(
             &mrb,
             beni::Symbol::new(&mrb, "by_sym").expect("the name interns"),
             c"answer",
         )
-        .expect("aliasing under a Symbol new-name key must succeed");
+        .expect("aliasing under a Symbol new name must succeed");
     class
         .define_alias(&mrb, c"by_name", c"answer")
-        .expect("aliasing under a name key must succeed");
+        .expect("aliasing under a string must succeed");
 
     let receiver = class
         .new_instance(&mrb, ())
@@ -425,10 +425,10 @@ fn define_alias_keys_both_names_as_symbol_or_name() {
         .expect("the original method must be callable");
     let by_sym = receiver
         .funcall(&mrb, c"by_sym", ())
-        .expect("the Symbol-keyed alias must be callable");
+        .expect("the Symbol-named alias must be callable");
     let by_name = receiver
         .funcall(&mrb, c"by_name", ())
-        .expect("the name-keyed alias must be callable");
+        .expect("the string-named alias must be callable");
     assert_eq!(i64::try_convert(original, &mrb).expect("an Integer"), 7);
     assert_eq!(i64::try_convert(by_sym, &mrb).expect("an Integer"), 7);
     assert_eq!(i64::try_convert(by_name, &mrb).expect("an Integer"), 7);
@@ -759,7 +759,7 @@ fn undef_method_returns_name_error_for_absent_method() {
         .define_class(c"BeniUndefMissing", object)
         .expect("defining the class must succeed");
 
-    // The name key routes through the raising `_id` form (the string
+    // The string routes through the raising `_id` form (the string
     // C function does not raise), so undefining a name absent from the
     // handle and its ancestors returns an Err, not a longjmp.
     let err = class
@@ -1281,7 +1281,7 @@ fn exception_class_undefines_its_default_allocator_through_the_class_trait() {
 }
 
 #[test]
-fn a_name_key_too_long_to_intern_returns_the_operations_own_argument_error() {
+fn a_name_too_long_to_intern_returns_the_operations_own_argument_error() {
     let mrb = open_mrb();
     let argument_error = mrb
         .exc_get(c"ArgumentError")
@@ -1348,7 +1348,7 @@ fn a_rust_string_key_reaches_the_same_definition_as_the_c_string_name() {
 fn a_rust_string_key_names_its_bytes_past_an_embedded_nul() {
     let mrb = open_mrb();
 
-    // The two string keys differ exactly here: the C-string form stops
+    // The two strings differ exactly here: the C-string form stops
     // at the first NUL, the Rust-string form carries every byte, so the
     // two name different symbols and the binding reaches only one of
     // them. A global takes any name, so the NUL stays in the key.

@@ -12,22 +12,21 @@ use beni_sys as sys;
 /// beni's mirror of `magnus::Module`. Every raising method runs inside
 /// exception protection, so an mruby raise is returned as
 /// `Err(Error::Exception)` and never unwinds across FFI. A constant or
-/// class-variable key is a name Ruby could write there, or the operation
+/// class-variable name is one Ruby could write there, or the operation
 /// returns mruby's `NameError` for it and a predicate returns `false`.
 pub trait Module: Object + private::ClassLike {
-    /// `mrb_define_class_under_id(mrb, self, name, superclass)` —
-    /// define (or fetch) the nested class `self::name` inheriting from
-    /// `superclass`. The name is a symbol-or-name key (`IntoId`). A
+    /// `mrb_define_class_under_id(mrb, self, name, superclass)` — define (or
+    /// fetch) the nested class `self::name` inheriting from `superclass`. A
     /// name `self` already binds yields that ordinary class itself when
     /// `superclass` is its superclass, prepended modules and all, and a
     /// `TypeError` for anything else bound there.
-    fn define_class<K: IntoId>(
+    fn define_class<T: IntoId>(
         self,
         mrb: &Mrb,
-        name: K,
+        name: T,
         superclass: RClass,
     ) -> Result<RClass, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?;
+        let sym = crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)?;
         if let Some(bound) = reopen_class(mrb, self.raw(), sym, superclass) {
             return bound;
         }
@@ -50,10 +49,10 @@ pub trait Module: Object + private::ClassLike {
     /// descending from `superclass`, yielding it as an `ExceptionClass`.
     /// Mirrors magnus's `Module::define_error`; rejected as
     /// `Module::define_class` is.
-    fn define_error<K: IntoId>(
+    fn define_error<T: IntoId>(
         self,
         mrb: &Mrb,
-        name: K,
+        name: T,
         superclass: ExceptionClass,
     ) -> Result<ExceptionClass, Error> {
         // A class defined or fetched under an exception-class superclass
@@ -63,11 +62,10 @@ pub trait Module: Object + private::ClassLike {
     }
 
     /// `mrb_define_module_under_id(mrb, self, name)` — define (or
-    /// fetch) the nested module `self::name`. The name is a
-    /// symbol-or-name key (`IntoId`). mruby rejects a same-named
+    /// fetch) the nested module `self::name`. mruby rejects a same-named
     /// constant that is not a module.
-    fn define_module<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<RModule, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
+    fn define_module<T: IntoId>(self, mrb: &Mrb, name: T) -> Result<RModule, Error> {
+        let sym = crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         mrb.protect(|mrb| {
             // SAFETY: as `define_class`.
             RModule::from_raw_unchecked(unsafe {
@@ -77,13 +75,12 @@ pub trait Module: Object + private::ClassLike {
     }
 
     /// `mrb_class_get_under_id(mrb, self, name)` — fetch the nested
-    /// class `self::name`. The name is a symbol-or-name key
-    /// (`IntoId`). mruby raises `NameError` when the constant is
+    /// class `self::name`. mruby raises `NameError` when the constant is
     /// missing and `TypeError` when it is not a class
     /// (`mrb_class_get_under_id`, `vendor/mruby/src/class.c`), so the
     /// lookup is fallible by contract.
-    fn class_get<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<RClass, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
+    fn class_get<T: IntoId>(self, mrb: &Mrb, name: T) -> Result<RClass, Error> {
+        let sym = crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         mrb.protect(|mrb| {
             // SAFETY: as `define_class`.
             RClass::from_raw_unchecked(unsafe {
@@ -93,13 +90,12 @@ pub trait Module: Object + private::ClassLike {
     }
 
     /// `mrb_module_get_under_id(mrb, self, name)` — fetch the nested
-    /// module `self::name`. The name is a symbol-or-name key
-    /// (`IntoId`). mruby raises `NameError` when the constant is
+    /// module `self::name`. mruby raises `NameError` when the constant is
     /// missing and `TypeError` when it is not a module
     /// (`mrb_module_get_under_id`, `vendor/mruby/src/class.c`), so the
     /// lookup is fallible by contract.
-    fn module_get<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<RModule, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
+    fn module_get<T: IntoId>(self, mrb: &Mrb, name: T) -> Result<RModule, Error> {
+        let sym = crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         mrb.protect(|mrb| {
             // SAFETY: as `define_class`.
             RModule::from_raw_unchecked(unsafe {
@@ -108,13 +104,12 @@ pub trait Module: Object + private::ClassLike {
         })
     }
 
-    /// `mrb_define_method_id(mrb, self, name, func, aspec)` — register
-    /// an instance method from a `method!`-wrapped Rust function. The
-    /// name is a symbol-or-name key (`IntoId`). The aspec is derived
-    /// from the wrapper's arity (`-1` = any arguments, `0..` = that
-    /// many required positionals). mruby rejects registration on a
-    /// frozen receiver.
-    fn define_method<K: IntoId>(self, mrb: &Mrb, name: K, method: MethodDef) -> Result<(), Error> {
+    /// `mrb_define_method_id(mrb, self, name, func, aspec)` — register an
+    /// instance method from a `method!`-wrapped Rust function. The aspec is
+    /// derived from the wrapper's arity (`-1` = any arguments, `0..` = that
+    /// many required positionals). mruby rejects registration on a frozen
+    /// receiver.
+    fn define_method<T: IntoId>(self, mrb: &Mrb, name: T, method: MethodDef) -> Result<(), Error> {
         let sym = name.into_id(mrb)?.to_raw();
         protect_register(mrb, method, |mrb, raw, aspec| {
             // SAFETY: `mrb` is alive inside the protect frame;
@@ -124,15 +119,14 @@ pub trait Module: Object + private::ClassLike {
         })
     }
 
-    /// `mrb_define_private_method_id(mrb, self, name, func, aspec)` —
-    /// like `define_method`, with private visibility: Ruby-level
-    /// dispatch with an explicit receiver raises `NoMethodError`. The
-    /// name is a symbol-or-name key (`IntoId`). The aspec derivation
-    /// and rejection contract match `define_method`.
-    fn define_private_method<K: IntoId>(
+    /// `mrb_define_private_method_id(mrb, self, name, func, aspec)` — like
+    /// `define_method`, with private visibility: Ruby-level dispatch with an
+    /// explicit receiver raises `NoMethodError`. The aspec derivation and
+    /// rejection contract match `define_method`.
+    fn define_private_method<T: IntoId>(
         self,
         mrb: &Mrb,
-        name: K,
+        name: T,
         method: MethodDef,
     ) -> Result<(), Error> {
         let sym = name.into_id(mrb)?.to_raw();
@@ -145,13 +139,13 @@ pub trait Module: Object + private::ClassLike {
 
     /// `mrb_define_alias_id(mrb, self, new, old)` — bind `new` as a second
     /// name for the existing method `old` on this class or module, so a core
-    /// method can be preserved before it is overridden. Both names are
-    /// symbol-or-name keys (`IntoId`), each interned to its symbol before the
-    /// `_id` alias call. Runs inside exception protection, so aliasing a
-    /// method that does not exist returns `Err(Error::Exception)`
-    /// (mruby's `NameError`) rather than long-jumping — the same contract as
-    /// the definition methods above. Mirrors magnus's `Module::define_alias`.
-    fn define_alias<N: IntoId, O: IntoId>(self, mrb: &Mrb, new: N, old: O) -> Result<(), Error> {
+    /// method can be preserved before it is overridden. Each name is interned
+    /// to its symbol before the `_id` alias call. Runs inside exception
+    /// protection, so aliasing a method that does not exist returns
+    /// `Err(Error::Exception)` (mruby's `NameError`) rather than long-jumping
+    /// — the same contract as the definition methods above. Mirrors magnus's
+    /// `Module::define_alias`.
+    fn define_alias<T: IntoId, U: IntoId>(self, mrb: &Mrb, new: T, old: U) -> Result<(), Error> {
         let new = new.into_id(mrb)?.to_raw();
         let old = old.into_id(mrb)?.to_raw();
         mrb.protect_unit(|mrb| {
@@ -164,16 +158,13 @@ pub trait Module: Object + private::ClassLike {
         })
     }
 
-    /// `mrb_undef_method_id(mrb, self, name)` — undefine a method on
-    /// this class or module, Ruby's `Module#undef_method`: the name is
-    /// marked as not defined on the handle even when an ancestor defines
-    /// it. The name is a symbol-or-name key (`IntoId`); both forms
-    /// resolve to the same interned id and route through the raising
-    /// `_id` C function, so undefining a name absent from the handle and
-    /// its ancestors returns `Err(Error::Exception)` (mruby's
-    /// `NameError`) rather than long-jumping — the same contract as the
-    /// definition methods above.
-    fn undef_method<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
+    /// `mrb_undef_method_id(mrb, self, name)` — undefine a method on this
+    /// class or module, Ruby's `Module#undef_method`: the name is marked as
+    /// not defined on the handle even when an ancestor defines it. Undefining
+    /// a name absent from the handle and its ancestors returns
+    /// `Err(Error::Exception)` (mruby's `NameError`) rather than long-jumping
+    /// — the same contract as the definition methods above.
+    fn undef_method<T: IntoId>(self, mrb: &Mrb, name: T) -> Result<(), Error> {
         let sym = name.into_id(mrb)?.to_raw();
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;
@@ -188,12 +179,11 @@ pub trait Module: Object + private::ClassLike {
     /// or module, Ruby's `Module#remove_method`: the method's own definition
     /// is deleted from the handle, so the name reverts to any ancestor's
     /// method — distinct from `undef_method`, which masks ancestor lookups
-    /// rather than stripping the definition. The name is a symbol-or-name key
-    /// (`IntoId`). Removing a name not defined directly on the handle raises
-    /// `NameError`; under exception protection it returns
-    /// `Err(Error::Exception)` rather than long-jumping — the same contract
-    /// as the definition methods above.
-    fn remove_method<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
+    /// rather than stripping the definition. Removing a name not defined
+    /// directly on the handle raises `NameError`; under exception protection
+    /// it returns `Err(Error::Exception)` rather than long-jumping — the same
+    /// contract as the definition methods above.
+    fn remove_method<T: IntoId>(self, mrb: &Mrb, name: T) -> Result<(), Error> {
         let sym = name.into_id(mrb)?.to_raw();
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;
@@ -258,9 +248,9 @@ pub trait Module: Object + private::ClassLike {
     /// is defined on `self` or an ancestor. A name too long to be a
     /// symbol returns false.
     #[inline]
-    fn const_defined<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
+    fn const_defined<T: IntoId>(self, mrb: &Mrb, name: T) -> bool {
         let Ok(sym) =
-            crate::symbol::key(mrb, crate::symbol::IdType::Const, name).map(crate::Id::to_raw)
+            crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name).map(crate::Id::to_raw)
         else {
             return false;
         };
@@ -274,8 +264,8 @@ pub trait Module: Object + private::ClassLike {
     /// from an ancestor; contrast `const_defined`, which walks the
     /// ancestry. A name too long to be a symbol returns false.
     #[inline]
-    fn const_defined_at<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
-        crate::symbol::key(mrb, crate::symbol::IdType::Const, name)
+    fn const_defined_at<T: IntoId>(self, mrb: &Mrb, name: T) -> bool {
+        crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)
             .is_ok_and(|id| self.as_value().defines_const_at(mrb, id))
     }
 
@@ -284,10 +274,10 @@ pub trait Module: Object + private::ClassLike {
     /// name resolves to no constant, its `const_missing` hook raises, or
     /// the value does not convert.
     #[inline]
-    fn const_get<K: IntoId, U: TryConvert>(self, mrb: &Mrb, name: K) -> Result<U, Error> {
+    fn const_get<T: IntoId, U: TryConvert>(self, mrb: &Mrb, name: T) -> Result<U, Error> {
         let value = self.as_value().fetch_const(
             mrb,
-            crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?,
+            crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)?,
         )?;
         U::try_convert(value, mrb)
     }
@@ -296,13 +286,13 @@ pub trait Module: Object + private::ClassLike {
     /// `self` to `val`. Surfaces an `Err` when `self` is frozen or its
     /// `const_added` hook raises.
     #[inline]
-    fn const_set<K: IntoId, U: TryIntoValue>(
+    fn const_set<T: IntoId, U: TryIntoValue>(
         self,
         mrb: &Mrb,
-        name: K,
+        name: T,
         val: U,
     ) -> Result<(), Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
+        let sym = crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -317,8 +307,8 @@ pub trait Module: Object + private::ClassLike {
     /// `self`, discarding its former value. An absent constant is a
     /// no-op; returns an `Err` when `self` is frozen.
     #[inline]
-    fn const_remove<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
+    fn const_remove<T: IntoId>(self, mrb: &Mrb, name: T) -> Result<(), Error> {
+        let sym = crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // originates from the same VM. `mrb_const_remove` raises
@@ -332,8 +322,8 @@ pub trait Module: Object + private::ClassLike {
     /// Surfaces an `Err` when the name resolves to no class variable or
     /// the value does not convert.
     #[inline]
-    fn cvar_get<K: IntoId, U: TryConvert>(self, mrb: &Mrb, name: K) -> Result<U, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Cvar, name)?.to_raw();
+    fn cvar_get<T: IntoId, U: TryConvert>(self, mrb: &Mrb, name: T) -> Result<U, Error> {
+        let sym = crate::symbol::id_of(mrb, crate::symbol::IdType::Cvar, name)?.to_raw();
         let value = mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // originates from the same VM. `mrb_cv_get` raises
@@ -350,8 +340,8 @@ pub trait Module: Object + private::ClassLike {
     /// on `self` to `val`. Surfaces an `Err` when `self` is frozen;
     /// `mrb_mod_cv_set`, the raw-`RClass*` form, stays in `sys`.
     #[inline]
-    fn cvar_set<K: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: K, val: U) -> Result<(), Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Cvar, name)?.to_raw();
+    fn cvar_set<T: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: T, val: U) -> Result<(), Error> {
+        let sym = crate::symbol::id_of(mrb, crate::symbol::IdType::Cvar, name)?.to_raw();
         let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -366,9 +356,9 @@ pub trait Module: Object + private::ClassLike {
     /// a symbol returns false; `mrb_mod_cv_defined`, the raw-`RClass*`
     /// form, stays in `sys`.
     #[inline]
-    fn cvar_defined<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
+    fn cvar_defined<T: IntoId>(self, mrb: &Mrb, name: T) -> bool {
         let Ok(sym) =
-            crate::symbol::key(mrb, crate::symbol::IdType::Cvar, name).map(crate::Id::to_raw)
+            crate::symbol::id_of(mrb, crate::symbol::IdType::Cvar, name).map(crate::Id::to_raw)
         else {
             return false;
         };
@@ -383,8 +373,7 @@ impl RModule {
     /// register a module function: one call defines both a private
     /// instance method, for a class that mixes the module in, and a
     /// singleton method on the module object, the way Ruby's
-    /// `module_function` exposes `Math.sqrt`. The name is a
-    /// symbol-or-name key (`IntoId`). The aspec derivation and
+    /// `module_function` exposes `Math.sqrt`. The aspec derivation and
     /// rejection contract match `Module::define_method`. Mirrors magnus's
     /// `RModule::define_module_function`: a module's alone, as `Class`
     /// undefines `module_function` (`mrb_init_class`,
@@ -396,10 +385,10 @@ impl RModule {
     ///     let _ = mrb.class_object().define_module_function(mrb, c"helper", f);
     /// }
     /// ```
-    pub fn define_module_function<K: IntoId>(
+    pub fn define_module_function<T: IntoId>(
         self,
         mrb: &Mrb,
-        name: K,
+        name: T,
         method: MethodDef,
     ) -> Result<(), Error> {
         let sym = name.into_id(mrb)?.to_raw();

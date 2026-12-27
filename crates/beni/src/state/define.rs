@@ -15,9 +15,9 @@
 //!   * `define_global_const` — bind a top-level constant.
 //!   * `mrb_gv_set` / `mrb_gv_get` — assign or read a Ruby `$global`.
 //!
-//! A constant key is a name Ruby could write as one, or the operation
-//! returns mruby's `NameError` for it and a predicate returns `false`;
-//! a global key without `$` names the global with one.
+//! A constant name is one Ruby could write, or the operation returns mruby's
+//! `NameError` for it and a predicate returns `false`; a global variable's
+//! name without `$` names the global with one.
 //!
 //! Class and module definitions and lookups run inside exception protection
 //! so an mruby raise is returned as `Err(Error::Exception)` — the same
@@ -34,13 +34,12 @@ use crate::{
 use beni_sys as sys;
 
 impl Mrb {
-    /// `mrb_define_module_id(mrb, name)` — return the module named
-    /// `name`, defining it at top level if not already present. The
-    /// name is a symbol-or-name key (`IntoId`). mruby rejects a
+    /// `mrb_define_module_id(mrb, name)` — return the module named `name`,
+    /// defining it at top level if not already present. mruby rejects a
     /// same-named constant that is not a module.
     #[inline]
-    pub fn define_module<K: IntoId>(&self, name: K) -> Result<RModule, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?.to_raw();
+    pub fn define_module<T: IntoId>(&self, name: T) -> Result<RModule, Error> {
+        let sym = crate::symbol::id_of(self, crate::symbol::IdType::Const, name)?.to_raw();
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;
             // `sym` was interned against the same VM.
@@ -49,14 +48,13 @@ impl Mrb {
     }
 
     /// `mrb_define_class_id(mrb, name, super_)` — define (or fetch) a
-    /// top-level class named `name` inheriting from `super_`. The name is
-    /// a symbol-or-name key (`IntoId`). A name already bound at the top
-    /// level yields that ordinary class itself when `super_` is its
-    /// superclass, prepended modules and all, and a `TypeError` for
+    /// top-level class named `name` inheriting from `super_`. A name already
+    /// bound at the top level yields that ordinary class itself when `super_`
+    /// is its superclass, prepended modules and all, and a `TypeError` for
     /// anything else bound there.
     #[inline]
-    pub fn define_class<K: IntoId>(&self, name: K, super_: RClass) -> Result<RClass, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?;
+    pub fn define_class<T: IntoId>(&self, name: T, super_: RClass) -> Result<RClass, Error> {
+        let sym = crate::symbol::id_of(self, crate::symbol::IdType::Const, name)?;
         if let Some(bound) =
             crate::class::reopen_class(self, self.class_object().as_internal(), sym, super_)
         {
@@ -73,13 +71,12 @@ impl Mrb {
 
     /// Define (or fetch) the top-level exception class named `name`
     /// descending from `superclass`, yielding it as an `ExceptionClass`.
-    /// Mirrors magnus's `define_error`. The name is a symbol-or-name key
-    /// (`IntoId`), and a name already bound resolves as
+    /// Mirrors magnus's `define_error`. A name already bound resolves as
     /// `Mrb::define_class` resolves it.
     #[inline]
-    pub fn define_error<K: IntoId>(
+    pub fn define_error<T: IntoId>(
         &self,
-        name: K,
+        name: T,
         superclass: ExceptionClass,
     ) -> Result<ExceptionClass, Error> {
         // A class defined or fetched under an exception-class superclass
@@ -99,31 +96,28 @@ impl Mrb {
     }
 
     /// `mrb_class_get_id(mrb, name)` — fetch the top-level class named
-    /// `name`. The name is a symbol-or-name key (`IntoId`). mruby
-    /// raises `NameError` when the constant is missing and `TypeError`
-    /// when it is not a class (`mrb_class_get_id`,
+    /// `name`. mruby raises `NameError` when the constant is missing and
+    /// `TypeError` when it is not a class (`mrb_class_get_id`,
     /// `vendor/mruby/src/class.c`), so the lookup is fallible by contract.
     #[inline]
-    pub fn class_get<K: IntoId>(&self, name: K) -> Result<RClass, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?.to_raw();
+    pub fn class_get<T: IntoId>(&self, name: T) -> Result<RClass, Error> {
+        let sym = crate::symbol::id_of(self, crate::symbol::IdType::Const, name)?.to_raw();
         self.protect(|mrb| {
             // SAFETY: as `define_module`.
             RClass::from_raw_unchecked(unsafe { sys::mrb_class_get_id(mrb.as_ptr(), sym) })
         })
     }
 
-    /// `mrb_exc_get_id(mrb, name)` — fetch the built-in exception
-    /// class named `name` as an `ExceptionClass`. The name is a
-    /// symbol-or-name key (`IntoId`). mruby raises when the constant is
-    /// missing, is not a class, or is a class that is not `Exception` or
-    /// a class descending from it (`mrb_exc_get_id`,
+    /// `mrb_exc_get_id(mrb, name)` — fetch the built-in exception class named
+    /// `name` as an `ExceptionClass`. mruby raises when the constant is
+    /// missing, is not a class, or is a class that is not `Exception` or a
+    /// class descending from it (`mrb_exc_get_id`,
     /// `vendor/mruby/src/class.c`), so the lookup is fallible by contract.
-    /// This is the typed path to a built-in exception class —
-    /// `RuntimeError`, `ArgumentError`, `TypeError` — for raising from
-    /// registered code.
+    /// This is the typed path to a built-in exception class — `RuntimeError`,
+    /// `ArgumentError`, `TypeError` — for raising from registered code.
     #[inline]
-    pub fn exc_get<K: IntoId>(&self, name: K) -> Result<ExceptionClass, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?.to_raw();
+    pub fn exc_get<T: IntoId>(&self, name: T) -> Result<ExceptionClass, Error> {
+        let sym = crate::symbol::id_of(self, crate::symbol::IdType::Const, name)?.to_raw();
         self.protect(|mrb| {
             // SAFETY: as `define_module`.
             let class = unsafe { sys::mrb_exc_get_id(mrb.as_ptr(), sym) };
@@ -133,14 +127,13 @@ impl Mrb {
         })
     }
 
-    /// `mrb_module_get_id(mrb, name)` — fetch the top-level module
-    /// named `name`. The name is a symbol-or-name key (`IntoId`).
-    /// mruby raises `NameError` when the constant is missing and
+    /// `mrb_module_get_id(mrb, name)` — fetch the top-level module named
+    /// `name`. mruby raises `NameError` when the constant is missing and
     /// `TypeError` when it is not a module (`mrb_module_get_id`,
     /// `vendor/mruby/src/class.c`), so the lookup is fallible by contract.
     #[inline]
-    pub fn module_get<K: IntoId>(&self, name: K) -> Result<RModule, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?.to_raw();
+    pub fn module_get<T: IntoId>(&self, name: T) -> Result<RModule, Error> {
+        let sym = crate::symbol::id_of(self, crate::symbol::IdType::Const, name)?.to_raw();
         self.protect(|mrb| {
             // SAFETY: as `define_module`.
             RModule::from_raw_unchecked(unsafe { sys::mrb_module_get_id(mrb.as_ptr(), sym) })
@@ -152,9 +145,9 @@ impl Mrb {
     /// `Ruby::define_global_function`; the aspec derivation and rejection
     /// contract match `Module::define_method`.
     #[inline]
-    pub fn define_global_function<K: IntoId>(
+    pub fn define_global_function<T: IntoId>(
         &self,
-        name: K,
+        name: T,
         method: crate::MethodDef,
     ) -> Result<(), Error> {
         self.module_kernel()
@@ -166,23 +159,23 @@ impl Mrb {
     /// Reachable as `name` and as `Object::name`; returns an `Err` when
     /// `Object` is frozen or its `const_added` hook raises.
     #[inline]
-    pub fn define_global_const<K: IntoId, U: crate::TryIntoValue>(
+    pub fn define_global_const<T: IntoId, U: crate::TryIntoValue>(
         &self,
-        name: K,
+        name: T,
         val: U,
     ) -> Result<(), Error> {
         self.class_object().const_set(self, name, val)
     }
 
-    /// `mrb_gv_set(mrb, sym, val)` — assign the global variable named
-    /// by a symbol-or-name key (`IntoId`), `$` prefixed when it lacks
-    /// one, as CRuby's `rb_gv_set`. Its `Err` is the key's, the value's
-    /// conversion's, or, from mruby 4.1, the raise of a virtual global's
-    /// setter, such as mruby-regexp's `$~` rejecting anything but a
-    /// `MatchData` (`mrb_gv_define_virtual`, `vendor/mruby/src/variable.c`).
+    /// `mrb_gv_set(mrb, sym, val)` — assign the global variable `name`, `$`
+    /// prefixed when it lacks one, as CRuby's `rb_gv_set`. Its `Err` is the
+    /// name's, the value's conversion's, or, from mruby 4.1, the raise of a
+    /// virtual global's setter, such as mruby-regexp's `$~` rejecting
+    /// anything but a `MatchData` (`mrb_gv_define_virtual`,
+    /// `vendor/mruby/src/variable.c`).
     #[inline]
-    pub fn gv_set<K: IntoId, T: TryIntoValue>(&self, name: K, val: T) -> Result<(), Error> {
-        let sym = crate::symbol::key(self, crate::symbol::IdType::Gvar, name)?.to_raw();
+    pub fn gv_set<T: IntoId, U: TryIntoValue>(&self, name: T, val: U) -> Result<(), Error> {
+        let sym = crate::symbol::id_of(self, crate::symbol::IdType::Gvar, name)?.to_raw();
         let val = val.try_into_value(self)?;
         // From mruby 4.1 a virtual global's setter may raise, so the
         // assignment runs in a protected frame; before it the assignment
@@ -201,20 +194,20 @@ impl Mrb {
         }
     }
 
-    /// `mrb_gv_get(mrb, sym)` — read the global variable named by a
-    /// symbol-or-name key (`IntoId`), `$` prefixed when it lacks one, as
-    /// CRuby's `rb_gv_get`; an unset global reads as nil, as does a key too
-    /// long to name a symbol. The read happens at call time, so a reassigned
-    /// global yields its current value. The value converts to `T`, or returns
-    /// an `Err` for a value `T` rejects. From mruby 4.1 a virtual global is
-    /// read through its getter, whose raise is returned as `Err` too.
+    /// `mrb_gv_get(mrb, sym)` — read the global variable `name`, `$` prefixed
+    /// when it lacks one, as CRuby's `rb_gv_get`; an unset global reads as
+    /// nil, as does a name too long to name a symbol. The read happens at
+    /// call time, so a reassigned global yields its current value. The value
+    /// converts to `U`, or returns an `Err` for a value `U` rejects. From
+    /// mruby 4.1 a virtual global is read through its getter, whose raise is
+    /// returned as `Err` too.
     #[inline]
-    pub fn gv_get<K: IntoId, T: TryConvert>(&self, name: K) -> Result<T, Error> {
-        let v = match crate::symbol::key(self, crate::symbol::IdType::Gvar, name) {
+    pub fn gv_get<T: IntoId, U: TryConvert>(&self, name: T) -> Result<U, Error> {
+        let v = match crate::symbol::id_of(self, crate::symbol::IdType::Gvar, name) {
             Ok(id) => self.read_global(id)?,
             Err(_) => crate::value::qnil().as_value(),
         };
-        T::try_convert(v, self)
+        U::try_convert(v, self)
     }
 
     #[cfg(mruby_lt_4_1)]
@@ -236,42 +229,39 @@ impl Mrb {
         })
     }
 
-    /// `mrb_gv_define_virtual(mrb, sym, get, set)` — back the global
-    /// variable named by a symbol-or-name key (`IntoId`), `$` prefixed
-    /// when it lacks one, with a getter and a setter, from mruby 4.1:
-    /// every read, Ruby's and `gv_get`'s, goes through the getter, and
-    /// every assignment goes to the setter instead of being stored. It
-    /// replaces any global or virtual global of the name, and `gv_remove`
-    /// removes it. Both are required, mruby calling the setter on every
-    /// assignment, so a read-only global's setter returns `Err`. Its
-    /// `Err` is the key's. magnus offers no counterpart to CRuby's
+    /// `mrb_gv_define_virtual(mrb, sym, get, set)` — back the global variable
+    /// `name`, `$` prefixed when it lacks one, with a getter and a setter,
+    /// from mruby 4.1: every read, Ruby's and `gv_get`'s, goes through the
+    /// getter, and every assignment goes to the setter instead of being
+    /// stored. It replaces any global or virtual global of the name, and
+    /// `gv_remove` removes it. Both are required, mruby calling the setter on
+    /// every assignment, so a read-only global's setter returns `Err`. Its
+    /// `Err` is the name's. magnus offers no counterpart to CRuby's
     /// `rb_define_virtual_variable`.
     #[cfg(mruby_gte_4_1)]
-    pub fn gv_define_virtual<K: IntoId>(
+    pub fn gv_define_virtual<T: IntoId>(
         &self,
-        name: K,
+        name: T,
         getter: crate::method::GvGetter,
         setter: crate::method::GvSetter,
     ) -> Result<(), Error> {
-        let sym = crate::symbol::key(self, crate::symbol::IdType::Gvar, name)?.to_raw();
+        let sym = crate::symbol::id_of(self, crate::symbol::IdType::Gvar, name)?.to_raw();
         // SAFETY: `self` is alive; `sym` was interned against it. The
-        // definition allocates the hook's holder and stores it in the
+        // definition allocates the hook's record and stores it in the
         // globals table, raising nothing but the out-of-memory error
         // every allocation can.
         unsafe { sys::mrb_gv_define_virtual(self.as_ptr(), sym, Some(getter.0), Some(setter.0)) };
         Ok(())
     }
 
-    /// `mrb_gv_remove(mrb, sym)` — remove the global variable named by a
-    /// symbol-or-name key (`IntoId`), `$` prefixed when it lacks one.
-    /// Removing an unset global is a
-    /// no-op, as is a key too long to name a symbol; neither case
-    /// raises. The global reads as nil afterwards, the same as one never
-    /// set.
+    /// `mrb_gv_remove(mrb, sym)` — remove the global variable `name`, `$`
+    /// prefixed when it lacks one. Removing an unset global is a no-op, as is
+    /// a name too long to name a symbol; neither case raises. The global
+    /// reads as nil afterwards, the same as one never set.
     #[inline]
-    pub fn gv_remove<K: IntoId>(&self, name: K) {
+    pub fn gv_remove<T: IntoId>(&self, name: T) {
         let Ok(sym) =
-            crate::symbol::key(self, crate::symbol::IdType::Gvar, name).map(crate::Id::to_raw)
+            crate::symbol::id_of(self, crate::symbol::IdType::Gvar, name).map(crate::Id::to_raw)
         else {
             return;
         };

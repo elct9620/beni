@@ -89,7 +89,7 @@ fn funcall_accepts_a_symbol_key_identical_to_the_name() {
     let recv = 42i32.into_value(&mrb);
     let by_name: String = recv
         .funcall(&mrb, c"to_s", ())
-        .expect("the name key must dispatch");
+        .expect("the string must dispatch");
     let by_sym: String = recv
         .funcall(
             &mrb,
@@ -1199,12 +1199,12 @@ fn ivar_remove_distinguishes_absent_from_a_removed_nil() {
 }
 
 #[test]
-fn ivar_remove_returns_a_frozen_holder_as_err() {
+fn ivar_remove_returns_a_frozen_receiver_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"ivar_remove_frozen_test.rb");
 
-    // A frozen instance-variable holder rejects removal — returned as
+    // A frozen receiver rejects removal — returned as
     // Err instead of unwinding across the call.
     let frozen = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o.freeze; o")
@@ -1763,20 +1763,20 @@ fn a_boxed_c_pointer_converts_into_rcptr_alone() {
     assert!(beni::RCptr::from_value(mrb.class_object().as_value()).is_none());
 }
 
-/// Assign and read back one instance variable through `holder`.
-fn keeps_an_instance_variable<T: beni::Object>(mrb: &Mrb, holder: T) -> Option<i32> {
+/// Assign and read back one instance variable through `object`.
+fn keeps_an_instance_variable<T: beni::Object>(mrb: &Mrb, object: T) -> Option<i32> {
     let name = mrb.intern(b"@kept").expect("the name interns");
-    holder
+    object
         .ivar_set(mrb, name, 5i32)
-        .expect("assigning on an unfrozen holder does not raise");
-    holder.ivar_get::<_, i32>(mrb, name).ok()
+        .expect("assigning on an unfrozen object does not raise");
+    object.ivar_get::<_, i32>(mrb, name).ok()
 }
 
 #[test]
-fn every_instance_variable_holder_keeps_an_instance_variable() {
+fn every_object_that_can_have_instance_variables_keeps_one() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
-    cxt.filename(c"holders.rb");
+    cxt.filename(c"objects.rb");
     let eval = |src: &[u8]| cxt.load_nstring(src).expect("the source evaluates");
 
     let object = RObject::from_value(eval(b"Object.new")).expect("a plain object");

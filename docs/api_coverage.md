@@ -32,7 +32,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_argnum_error` | fn | ✅ | ✅ | `Mrb::check_arity` |
 | `mrb_as_float` | macro | ✅ | ✅ | `TryConvert` for `f64` — the Float coercion read out, `Float::try_convert` then `Float::to_f64`; returns `f64`, which holds every configured float width |
 | `mrb_as_int` | macro | ✅ | ✅ | `TryConvert` for the Rust integers — the narrowed Integer coercion read out, `Integer::try_convert` then `Integer::to_i64` |
-| `mrb_attr_get` | fn | ✅ | ✅ | `Object::ivar_get` — `mrb_attr_get(mrb, obj, id)` is a forwarding wrapper whose body is `return mrb_iv_get(mrb, obj, id)`, reading any symbol's instance slot with no `@`-prefix validation; `ivar_get` takes the same symbol-or-name key with the same absence of validation, so it yields an identical value for every key a typed caller can form and no separate item is needed |
+| `mrb_attr_get` | fn | ✅ | ✅ | `Object::ivar_get` — `mrb_attr_get(mrb, obj, id)` is a forwarding wrapper whose body is `return mrb_iv_get(mrb, obj, id)`, reading any symbol's instance slot with no `@`-prefix validation; `ivar_get` takes the same name with the same absence of validation, so it yields an identical value for every name a typed caller can form and no separate item is needed |
 | `mrb_basic_alloc_func` | fn | ✅ | 🚫 | declined: the default allocator `mrb_open_allocf` installs; `Mrb::open` opens with `mrb_open`, so no typed caller reaches it |
 | `mrb_block_given_p` | fn | ✅ | ✅ | `Mrb::block_given` — whether the current call was passed a block; a total predicate that never raises |
 | `mrb_bug` | fn | ✅ | ✅ | `error::bug` — magnus's process-ending report; a message holding a NUL is written as `panic`, as magnus writes it |
@@ -47,14 +47,14 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_check_intern_str` | fn | ✅ | ✅ | `Mrb::check_symbol` — an mruby String value's bytes pass to the check this convenience wrapper forwards to |
 | `mrb_check_string_type` | fn | ✅ | ✅ | subsumed: `FromValue` -> `RString` — the nil-returning String tag check (`mrb_check_string_type`, `vendor/mruby/src/object.c`), see `mrb_check_array_type` |
 | `mrb_check_type` | fn | ✅ | ✅ | subsumed: the `FromValue` downcasts — the raising assertion over a raw `enum mrb_vtype` (`mrb_check_type`, `vendor/mruby/src/object.c`); every tag a typed caller can name has a downcast whose `None` it raises from, so the assertion tests nothing the typed surface cannot |
-| `mrb_class_defined` | fn | ✅ | ✅ | subsumed: `Module::const_defined` on `Mrb::class_object` — the same constant test on Object, the name key interned first |
+| `mrb_class_defined` | fn | ✅ | ✅ | subsumed: `Module::const_defined` on `Mrb::class_object` — the same constant test on Object, the string interned first |
 | `mrb_class_defined_id` | fn | ✅ | ✅ | subsumed: `Module::const_defined` on `Mrb::class_object` — the same constant test on Object |
-| `mrb_class_defined_under` | fn | ✅ | ✅ | subsumed: `Module::const_defined_at` — the same own-table constant test, the name key interned first |
+| `mrb_class_defined_under` | fn | ✅ | ✅ | subsumed: `Module::const_defined_at` — the same own-table constant test, the string interned first |
 | `mrb_class_defined_under_id` | fn | ✅ | ✅ | subsumed: `Module::const_defined_at` — the same own-table constant test |
-| `mrb_class_get` | fn | ✅ | ✅ | `Mrb::class_get` with a name key — interns and routes through `mrb_class_get_id` |
-| `mrb_class_get_id` | fn | ✅ | ✅ | `Mrb::class_get` with an `Id` key (the symbol-or-name key, magnus `IntoId`) |
-| `mrb_class_get_under` | fn | ✅ | ✅ | `Module::class_get` with a name key — interns and routes through `mrb_class_get_under_id` |
-| `mrb_class_get_under_id` | fn | ✅ | ✅ | `Module::class_get` with an `Id` key (the symbol-or-name key) |
+| `mrb_class_get` | fn | ✅ | ✅ | `Mrb::class_get` with a string — interns and routes through `mrb_class_get_id` |
+| `mrb_class_get_id` | fn | ✅ | ✅ | `Mrb::class_get` with an `Id` |
+| `mrb_class_get_under` | fn | ✅ | ✅ | `Module::class_get` with a string — interns and routes through `mrb_class_get_under_id` |
+| `mrb_class_get_under_id` | fn | ✅ | ✅ | `Module::class_get` with an `Id` |
 | `mrb_class_name` | fn | ✅ | ✅ | `Class::name` — safe and owned where magnus's borrow is `unsafe`: mruby builds the name into a GC-reclaimable temporary with no VM-lifetime storage to borrow from, so copying it out (magnus's `into_owned`, the default here) is the only sound form |
 | `mrb_class_new` | fn | ✅ | ✅ | `Class::new` — create an anonymous class under a given superclass, bound to no constant |
 | `mrb_class_new_instance` | fn | ✅ | ✅ | `Class::new_instance` — the `MRB_INLINE` `mrb_class_new_instance(mrb, argc, argv, c)` is an `@see mrb_obj_new` alias whose body is `return mrb_obj_new(mrb, c, argc, argv)`, differing only in C parameter order; it yields an identical instance for every receiver and argument list a typed caller can form, so no separate item is needed |
@@ -63,29 +63,29 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_cmp` | fn | ✅ | ✅ | `ReprValue::cmp` — Ruby's `<=>` three-way comparison, ranking the values or yielding nothing when incomparable |
 | `mrb_context_run` | macro | ❌ | ❌ |  |
 | `mrb_convert_type` | macro | ❌ | ❌ |  |
-| `mrb_define_alias` | fn | ✅ | ✅ | `Module::define_alias` with name keys — interns and routes through `mrb_define_alias_id` |
-| `mrb_define_alias_id` | fn | ✅ | ✅ | `Module::define_alias` with `Id` keys (the symbol-or-name key, both names keyed independently) |
-| `mrb_define_class` | fn | ✅ | ✅ | `Mrb::define_class` with a name key — interns and routes through `mrb_define_class_id` |
-| `mrb_define_class_id` | fn | ✅ | ✅ | `Mrb::define_class` with an `Id` key (the symbol-or-name key, magnus `IntoId`) — the create path; a name already bound is fetched as the bound class itself, as the `class` keyword fetches it, since for a prepended class this call returns its origin include class |
+| `mrb_define_alias` | fn | ✅ | ✅ | `Module::define_alias` with two strings — interns and routes through `mrb_define_alias_id` |
+| `mrb_define_alias_id` | fn | ✅ | ✅ | `Module::define_alias` with two `Id`s |
+| `mrb_define_class` | fn | ✅ | ✅ | `Mrb::define_class` with a string — interns and routes through `mrb_define_class_id` |
+| `mrb_define_class_id` | fn | ✅ | ✅ | `Mrb::define_class` with an `Id` — the create path; a name already bound is fetched as the bound class itself, as the `class` keyword fetches it, since for a prepended class this call returns its origin include class |
 | `mrb_define_class_method` | fn | ✅ | ✅ | `Object::define_singleton_method` on a class — a class's singleton method is its class method (magnus alignment) |
-| `mrb_define_class_method_id` | fn | ✅ | ✅ | `Object::define_singleton_method` with an `Id` key on a class — a class's singleton method is its class method (magnus alignment) |
-| `mrb_define_class_under` | fn | ✅ | ✅ | `Module::define_class` with a name key — interns and routes through `mrb_define_class_under_id` |
-| `mrb_define_class_under_id` | fn | ✅ | ✅ | `Module::define_class` with an `Id` key (the symbol-or-name key) — the create path; a bound name is fetched as for `mrb_define_class_id` |
-| `mrb_define_const` | fn | ✅ | 🚫 | declined: the C-string-keyed form of `mrb_define_const_id` — see it |
+| `mrb_define_class_method_id` | fn | ✅ | ✅ | `Object::define_singleton_method` with an `Id` on a class — a class's singleton method is its class method (magnus alignment) |
+| `mrb_define_class_under` | fn | ✅ | ✅ | `Module::define_class` with a string — interns and routes through `mrb_define_class_under_id` |
+| `mrb_define_class_under_id` | fn | ✅ | ✅ | `Module::define_class` with an `Id` — the create path; a bound name is fetched as for `mrb_define_class_id` |
+| `mrb_define_const` | fn | ✅ | 🚫 | declined: the C-string form of `mrb_define_const_id` — see it |
 | `mrb_define_const_id` | fn | ✅ | 🚫 | declined: binds a constant without running the receiver's `const_added` hook (`mrb_define_const_id`, `vendor/mruby/src/variable.c`, sets the ivar directly) — the one way it differs from `mrb_const_set`, whose `Module::const_set` is the binding magnus offers; CRuby's `rb_define_const` itself goes through `rb_const_set` |
 | `mrb_define_global_const` | fn | ✅ | 🚫 | declined: `mrb_define_const_id` on `Object` — see it; `Mrb::define_global_const` binds through `mrb_const_set` on `Object`, as magnus's binds through `rb_const_set` |
-| `mrb_define_method` | fn | ✅ | ✅ | `Module::define_method` with a name key — interns and routes through `mrb_define_method_id` |
-| `mrb_define_method_id` | fn | ✅ | ✅ | `Module::define_method` with an `Id` key (the symbol-or-name key) |
-| `mrb_define_module` | fn | ✅ | ✅ | `Mrb::define_module` with a name key — interns and routes through `mrb_define_module_id` |
-| `mrb_define_module_function` | fn | ✅ | ✅ | `RModule::define_module_function` with a name key — interns and routes through `mrb_define_module_function_id` |
-| `mrb_define_module_function_id` | fn | ✅ | ✅ | `RModule::define_module_function` with an `Id` key (the symbol-or-name key) |
-| `mrb_define_module_id` | fn | ✅ | ✅ | `Mrb::define_module` with an `Id` key (the symbol-or-name key) |
-| `mrb_define_module_under` | fn | ✅ | ✅ | `Module::define_module` with a name key — interns and routes through `mrb_define_module_under_id` |
-| `mrb_define_module_under_id` | fn | ✅ | ✅ | `Module::define_module` with an `Id` key (the symbol-or-name key) |
-| `mrb_define_private_method` | fn | ✅ | ✅ | `Module::define_private_method` with a name key — interns and routes through `mrb_define_private_method_id` |
-| `mrb_define_private_method_id` | fn | ✅ | ✅ | `Module::define_private_method` with an `Id` key (the symbol-or-name key) |
-| `mrb_define_singleton_method` | fn | ✅ | ✅ | `Object::define_singleton_method` with a name key — interns and routes through `mrb_define_singleton_method_id` |
-| `mrb_define_singleton_method_id` | fn | ✅ | ✅ | `Object::define_singleton_method` with an `Id` key (the symbol-or-name key) |
+| `mrb_define_method` | fn | ✅ | ✅ | `Module::define_method` with a string — interns and routes through `mrb_define_method_id` |
+| `mrb_define_method_id` | fn | ✅ | ✅ | `Module::define_method` with an `Id` |
+| `mrb_define_module` | fn | ✅ | ✅ | `Mrb::define_module` with a string — interns and routes through `mrb_define_module_id` |
+| `mrb_define_module_function` | fn | ✅ | ✅ | `RModule::define_module_function` with a string — interns and routes through `mrb_define_module_function_id` |
+| `mrb_define_module_function_id` | fn | ✅ | ✅ | `RModule::define_module_function` with an `Id` |
+| `mrb_define_module_id` | fn | ✅ | ✅ | `Mrb::define_module` with an `Id` |
+| `mrb_define_module_under` | fn | ✅ | ✅ | `Module::define_module` with a string — interns and routes through `mrb_define_module_under_id` |
+| `mrb_define_module_under_id` | fn | ✅ | ✅ | `Module::define_module` with an `Id` |
+| `mrb_define_private_method` | fn | ✅ | ✅ | `Module::define_private_method` with a string — interns and routes through `mrb_define_private_method_id` |
+| `mrb_define_private_method_id` | fn | ✅ | ✅ | `Module::define_private_method` with an `Id` |
+| `mrb_define_singleton_method` | fn | ✅ | ✅ | `Object::define_singleton_method` with a string — interns and routes through `mrb_define_singleton_method_id` |
+| `mrb_define_singleton_method_id` | fn | ✅ | ✅ | `Object::define_singleton_method` with an `Id` |
 | `mrb_ensure_array_type` | fn | ✅ | ✅ | `TryConvert` for `RArray` — the raising Array-tag conversion, as magnus routes `rb_check_array_type` through `TryConvert` |
 | `mrb_ensure_float_type` | fn | ✅ | ✅ | `TryConvert` for `Float` and the Rust floats — the numeric coercion, as magnus routes `rb_to_float` through `TryConvert` |
 | `mrb_ensure_hash_type` | fn | ✅ | ✅ | `TryConvert` for `RHash` — the raising Hash-tag conversion |
@@ -94,8 +94,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_ensure_string_type` | fn | ✅ | ✅ | `TryConvert` for `RString` — the raising String-tag conversion |
 | `mrb_eql` | fn | ✅ | ✅ | `ReprValue::eql` |
 | `mrb_equal` | fn | ✅ | ✅ | `ReprValue::equal` |
-| `mrb_exc_get` | macro | ❌ | ✅ | subsumed: `Mrb::exc_get` — the macro is `mrb_exc_get_id(mrb, mrb_intern_cstr(mrb, name))` (`mrb_exc_get`, `vendor/mruby/include/mruby.h`), and the symbol-or-name key carries the intern it spells out; like `mrb_exc_new_lit` its body makes two calls, so the derived alias tier does not reach it |
-| `mrb_exc_get_id` | fn | ✅ | ✅ | `Mrb::exc_get` (the symbol-or-name key) — fetch a built-in exception class, guaranteed an `Exception` subclass |
+| `mrb_exc_get` | macro | ❌ | ✅ | subsumed: `Mrb::exc_get` — the macro is `mrb_exc_get_id(mrb, mrb_intern_cstr(mrb, name))` (`mrb_exc_get`, `vendor/mruby/include/mruby.h`), and `IntoId` carries the intern it spells out; like `mrb_exc_new_lit` its body makes two calls, so the derived alias tier does not reach it |
+| `mrb_exc_get_id` | fn | ✅ | ✅ | `Mrb::exc_get` — fetch a built-in exception class, guaranteed an `Exception` subclass |
 | `mrb_exc_new` | fn | ✅ | ✅ | `Error::new` — builds the exception from a class and Rust bytes, as magnus's `Error::new` does |
 | `mrb_exc_raise` | fn | ✅ | ✅ | raised from `Err` by the dispatch trampoline (see Error extension) |
 | `mrb_fiber_alive_p` | fn | ✅ | ✅ | `Fiber::is_alive` — carried by the `fiber` capability feature |
@@ -110,8 +110,8 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_full_gc` | fn | ✅ | ✅ | `Mrb::gc_start` — run one complete GC cycle; total (returns nothing, never raises, safe whenever the VM is alive) |
 | `mrb_func_basic_p` | fn | ✅ | ❌ |  |
 | `mrb_funcall` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form, which a Rust caller cannot write at all; the argument slice carries the count `argc` spells out, and `mrb_funcall_argv` is the same dispatch |
-| `mrb_funcall_argv` | fn | ✅ | ✅ | `ReprValue::funcall` — the symbol-or-name key reaches this dispatch whether the caller holds a name or an already-interned `Id` or `Symbol` |
-| `mrb_funcall_id` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form taking a pre-interned `mrb_sym`; the symbol-or-name key already reaches it, and the argument slice carries `argc` |
+| `mrb_funcall_argv` | fn | ✅ | ✅ | `ReprValue::funcall` — takes the method name as any `IntoId` |
+| `mrb_funcall_id` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form taking a pre-interned `mrb_sym`; `IntoId` already reaches it, and the argument slice carries `argc` |
 | `mrb_funcall_with_block` | fn | ✅ | ✅ | `ReprValue::funcall_with_block` — dispatch passing an explicit typed `Proc` block |
 | `mrb_garbage_collect` | fn | ✅ | ✅ | subsumed: `Mrb::gc_start` — the body is `mrb_full_gc(mrb);` and nothing else (`mrb_garbage_collect`, `vendor/mruby/src/gc.c`), so the two calls are one collection |
 | `mrb_gc_arena_restore` | macro | ✅ | ✅ | `ArenaScope::escape`/`drop` (see ArenaScope extension) |
@@ -119,7 +119,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_gc_mark` | fn | ✅ | 🚫 | declined: marks one object during the collector's mark phase — mruby's `mrb_data_type` carries only `struct_name` and `dfree` (`mrb_data_type`, `vendor/mruby/include/mruby/data.h`), so an embedder has no mark hook to write and no typed caller reaches it (contrast magnus's `gc::Marker`, which exists because CRuby's `rb_data_type_t` has `dmark`) |
 | `mrb_gc_mark_value` | macro | ❌ | 🚫 | declined: the `mrb_value` form of `mrb_gc_mark` — see `mrb_gc_mark` |
 | `mrb_gc_protect` | fn | ✅ | ✅ | `ArenaScope::escape` (see ArenaScope extension) |
-| `mrb_gc_register` | fn | ✅ | ✅ | `Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another holder's root on any release (the releasable shape is the BoxValue extension) |
+| `mrb_gc_register` | fn | ✅ | ✅ | `Mrb::gc_register_mark_object` — root a value for the interpreter's remaining lifetime; a shape that never removes cannot drop another caller's root on any release (the releasable shape is the BoxValue extension) |
 | `mrb_gc_unregister` | fn | ✅ | 🚫 | declined: 4.0 only · removes a root by value, so it drops every registration of that value at once (mruby 4.0's `mrb_gc_unregister`, `vendor/mruby/src/gc.c`) — no typed shape can release one holder's root without releasing another's; the releasable root there is the BoxValue extension's slot table |
 | `mrb_get_arg1` | fn | ✅ | ✅ | `Mrb::arg1` — the single required argument, or the keyword hash when the call passed keywords alone; any other count comes back as the `ArgumentError` `Err` |
 | `mrb_get_argc` | fn | ✅ | ✅ | the argument slice or array a `-1` or `-2` registration receives — the call's argument count, a non-empty keyword hash counted last; a fixed arity reads a keyword-less call of its own count by it |
@@ -144,10 +144,10 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_malloc` | fn | ✅ | 🚫 | declined: VM allocator — the graduation rule: a Rust consumer owns memory through Rust's allocator, and `TypedData`'s wraps are the graduated boundary between the two |
 | `mrb_malloc_simple` | fn | ✅ | 🚫 | declined: VM allocator, the non-raising variant — see `mrb_malloc` |
 | `mrb_method_cache_clear` | fn | ✅ | ❌ |  |
-| `mrb_module_get` | fn | ✅ | ✅ | `Mrb::module_get` with a name key — interns and routes through `mrb_module_get_id` |
-| `mrb_module_get_id` | fn | ✅ | ✅ | `Mrb::module_get` with an `Id` key (the symbol-or-name key, magnus `IntoId`) |
-| `mrb_module_get_under` | fn | ✅ | ✅ | `Module::module_get` with a name key — interns and routes through `mrb_module_get_under_id` |
-| `mrb_module_get_under_id` | fn | ✅ | ✅ | `Module::module_get` with an `Id` key (the symbol-or-name key) |
+| `mrb_module_get` | fn | ✅ | ✅ | `Mrb::module_get` with a string — interns and routes through `mrb_module_get_id` |
+| `mrb_module_get_id` | fn | ✅ | ✅ | `Mrb::module_get` with an `Id` |
+| `mrb_module_get_under` | fn | ✅ | ✅ | `Module::module_get` with a string — interns and routes through `mrb_module_get_under_id` |
+| `mrb_module_get_under_id` | fn | ✅ | ✅ | `Module::module_get` with an `Id` |
 | `mrb_module_new` | fn | ✅ | ✅ | `Mrb::module_new` — create an anonymous module, bound to no constant |
 | `mrb_name_error` | fn | ✅ | ✅ | subsumed: `Class::new_instance` — `NameError` built through its own `initialize(message, name)`, which sets the `@name` the C form writes directly (`mrb_name_error`, `vendor/mruby/src/error.c`; `NameError#initialize`, `vendor/mruby/mrblib/10error.rb`); the message is the caller's own string on both sides, so `@name` is the whole of what this adds over `mrb_raisef` |
 | `mrb_notimplement` | fn | ✅ | ❌ |  |
@@ -217,9 +217,9 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_type_convert` | fn | ✅ | ❌ |  |
 | `mrb_type_convert_check` | fn | ✅ | ❌ |  |
 | `mrb_undef_class_method` | fn | ✅ | ❌ |  |
-| `mrb_undef_class_method_id` | fn | ✅ | ✅ | `Object::undef_singleton_method` — undefine a class method (a class's singleton method); routes both the symbol-or-name key through the raising `_id` form |
+| `mrb_undef_class_method_id` | fn | ✅ | ✅ | `Object::undef_singleton_method` — undefine a class method (a class's singleton method); routes through the raising `_id` form |
 | `mrb_undef_method` | fn | ✅ | ❌ |  |
-| `mrb_undef_method_id` | fn | ✅ | ✅ | `Module::undef_method` — Ruby's `Module#undef_method`; both the symbol-or-name key route through the raising `_id` form |
+| `mrb_undef_method_id` | fn | ✅ | ✅ | `Module::undef_method` — Ruby's `Module#undef_method`; routes through the raising `_id` form |
 | `mrb_utf8_free` | macro | ❌ | 🚫 | conditional: `_WIN32` — see `mrb_locale_from_utf8` |
 | `mrb_utf8_from_locale` | fn | ❌ | 🚫 | conditional: `_WIN32` — see `mrb_locale_from_utf8` |
 | `mrb_vformat` | fn | ✅ | ❌ |  |
@@ -275,7 +275,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_method_search` | fn | ✅ | ❌ |  |
 | `mrb_method_search_vm` | fn | ✅ | ❌ |  |
 | `mrb_mt_foreach` | fn | ✅ | ❌ |  |
-| `mrb_remove_method` | fn | ✅ | ✅ | `Module::remove_method` — Ruby's `Module#remove_method`; deletes the method's own definition from the handle (the name reverts to an ancestor's method), distinct from `Module::undef_method` which masks ancestor lookups. The symbol-or-name key routes through this raising form, which takes a `mrb_sym` directly with no string variant |
+| `mrb_remove_method` | fn | ✅ | ✅ | `Module::remove_method` — Ruby's `Module#remove_method`; deletes the method's own definition from the handle (the name reverts to an ancestor's method), distinct from `Module::undef_method` which masks ancestor lookups. Every `IntoId` name routes through this raising form, which takes a `mrb_sym` directly with no string variant |
 ## mruby/compile.h
 
 | Symbol | Kind | sys | typed | Note |
@@ -621,7 +621,7 @@ Rust-native surface with no 1:1 mruby C API — not part of the ratio.
 | `ExceptionClass` | Typed handle on an exception class, magnus's `ExceptionClass`: only it builds or raises an exception, so `mrb_exc_new` / `mrb_exc_new_str` never meet a class whose instances are not exceptions. `Mrb::define_error` and `Module::define_error` compose `mrb_define_class_id` / `mrb_define_class_under_id` with an exception-class superclass. Binds no new C symbol. |
 | `Id` | The interned id as its own typed form, magnus's `Id`, beside the `Symbol` value handle: the two convert with `From`, boxing through `mrb_symbol_value` and unboxing through the `mrb_symbol` shim. It compares and hashes by the id — mruby publishes no C comparison to bind, interning being canonical — and a `Symbol` compares by the id it boxes. |
 | `Immediates` | Cached qnil/qtrue/qfalse/qundef singletons over `mrb_nil_value` / `mrb_true_value` / `mrb_false_value` / `mrb_undef_value`. |
-| `IntoId` | The symbol-or-name key, magnus's `IntoId`: resolves a `&CStr`, a Rust string, an `Id`, or a `Symbol` to the `Id` every name-keyed operation routes through mruby's `_id`-suffixed C variant with. Binds no C symbol of its own — it composes the interns — and is what keeps the raw id out of those operations' signatures. |
+| `IntoId` | magnus's `IntoId`: converts a `&CStr`, a Rust string, an `Id`, or a `Symbol` into the `Id` every operation taking a name routes through mruby's `_id`-suffixed C variant with. Binds no C symbol of its own — it composes the interns — and is what keeps the raw id out of those operations' signatures. |
 | `ParseMessage` | One compiler diagnostic's line, column, and text, read through accessors. mruby publishes `struct mrb_parser_message` as a parser field rather than through any call, so there is no C API to bind: the typed surface copies the slot out while the parser is alive and hands back an owned value that outlives it. `Ccontext::load_nstring` returns the first recorded error as `Error::Syntax`, and `Ccontext::warnings` returns the load's warnings. |
 | `RArray::iter` | Rust's iterator over mruby's caller-side index loop, for which the C API has no iterator primitive: reads each element as `RArray::entry` (`mrb_ary_entry`) does, over the length `RArray::len` (`RARRAY_LEN`) gives at the start. It reads the array itself, where magnus's `into_iter` reads a copy. Binds no new C symbol. |
 | `RString::new_frozen` | magnus's frozen copy, whose CRuby call `rb_str_new_frozen` mruby has no counterpart for: composes the already-graduated `RString::dup` (`mrb_str_dup`) and `ReprValue::freeze` (`mrb_obj_freeze`), returning the string itself when it is already frozen, as the CRuby call does. |

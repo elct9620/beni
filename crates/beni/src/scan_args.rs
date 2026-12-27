@@ -292,14 +292,14 @@ where
 /// # Ok(())
 /// # }
 /// ```
-pub fn get_kwargs<K, Req, Opt, Splat>(
+pub fn get_kwargs<T, Req, Opt, Splat>(
     mrb: &Mrb,
     kw: RHash,
-    required: &[K],
-    optional: &[K],
+    required: &[T],
+    optional: &[T],
 ) -> Result<KwArgs<Req, Opt, Splat>, Error>
 where
-    K: IntoId + Copy,
+    T: IntoId + Copy,
     Req: ScanArgsRequired,
     Opt: ScanArgsOpt,
     Splat: ScanArgsKw,
@@ -307,7 +307,7 @@ where
     assert_eq!(required.len(), Req::LEN, "one name per required keyword");
     assert_eq!(optional.len(), Opt::LEN, "one name per optional keyword");
     let rest = kw.dup(mrb);
-    let take = |name: K| -> Result<(Value, Option<Value>), Error> {
+    let take = |name: T| -> Result<(Value, Option<Value>), Error> {
         let key = Symbol::from(name.into_id(mrb)?).as_value();
         let value = if rest.has_key(mrb, key)? {
             Some(rest.delete(mrb, key)?)

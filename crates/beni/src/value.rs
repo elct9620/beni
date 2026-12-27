@@ -304,15 +304,15 @@ pub trait ReprValue: private::ReprValue {
     }
 
     /// `mrb_funcall_argv(mrb, self, sym, argc, argv)` — invoke
-    /// `self.<method>(args...)`, naming the method by a symbol-or-name
-    /// key (`IntoId`). The method runs arbitrary Ruby, so the call runs
-    /// under exception protection: a normal return is the `Ok` value, any
-    /// raise is `Err` rather than a long-jump across FFI, as is a result
-    /// `T` rejects. Mirrors magnus's `funcall`.
+    /// `self.<method>(args...)`, the method named by any `IntoId`. The method
+    /// runs arbitrary Ruby, so the call runs under exception protection: a
+    /// normal return is the `Ok` value, any raise is `Err` rather than a
+    /// long-jump across FFI, as is a result `T` rejects. Mirrors magnus's
+    /// `funcall`.
     #[inline]
-    fn funcall<K, A, T>(self, mrb: &Mrb, name: K, args: A) -> Result<T, Error>
+    fn funcall<M, A, T>(self, mrb: &Mrb, name: M, args: A) -> Result<T, Error>
     where
-        K: crate::IntoId,
+        M: crate::IntoId,
         A: crate::ArgList,
         T: crate::TryConvert,
     {
@@ -341,15 +341,15 @@ pub trait ReprValue: private::ReprValue {
     /// catches into `Err` rather than long-jumping across FFI. Mirrors
     /// magnus's `funcall_with_block`.
     #[inline]
-    fn funcall_with_block<K, A, T>(
+    fn funcall_with_block<M, A, T>(
         self,
         mrb: &Mrb,
-        name: K,
+        name: M,
         args: A,
         block: crate::Proc,
     ) -> Result<T, Error>
     where
-        K: crate::IntoId,
+        M: crate::IntoId,
         A: crate::ArgList,
         T: crate::TryConvert,
     {
@@ -420,7 +420,7 @@ pub trait ReprValue: private::ReprValue {
     /// `respond_to_missing?` (`mrb_obj_respond_to`,
     /// `vendor/mruby/src/class.c`).
     #[inline]
-    fn respond_to<K: crate::IntoId>(self, mrb: &Mrb, name: K) -> bool {
+    fn respond_to<M: crate::IntoId>(self, mrb: &Mrb, name: M) -> bool {
         let Ok(mid) = name.into_id(mrb).map(crate::Id::to_raw) else {
             return false;
         };
