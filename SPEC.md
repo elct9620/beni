@@ -1738,6 +1738,16 @@ A `TypedData` value wraps as a new instance of the class its type names for it, 
 
 The mruby garbage collector owns a wrapped payload and releases it on whichever thread reaches the interpreter, so a type is `TypedData` only if it can cross threads. The collector never traces into a payload. A value a payload keeps past the frame that stored it stays valid only through a GC validity rule exemption. The exemptions are a hidden instance variable of its data object, or a root.
 
+##### Payload release
+
+A payload's `Drop` may use the interpreter releasing it. That interpreter collects nothing until the `Drop` ends, then collects as it did before. A release has no caller to report to, so whatever the `Drop` ends in stays inside it.
+
+| `Drop` | Release |
+|---|---|
+| asks for a collection, or allocates | no collection starts |
+| panics, or raises an exception nothing inside it rescues | the panic or exception is discarded, and the release goes on |
+| rescues or discards an exception while the interpreter is raising another | the other exception is raised as it would have been |
+
 ##### Payload access
 
 A wrapped payload reads back as `&T` through three paths.

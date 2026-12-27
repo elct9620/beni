@@ -51,20 +51,35 @@ impl<T> DataType<T> {
 
     /// mruby's release hook for this type: drop the boxed `T` the
     /// data object owned. Registered in the `mrb_data_type` and invoked by
-    /// the GC (a C frame) when the data object is collected — so a panic in
-    /// `T`'s `Drop` is caught here, since unwinding across that frame is
-    /// undefined. The drop has no error channel, so the payload is
-    /// discarded.
-    unsafe extern "C" fn dfree(_mrb: *mut sys::mrb_state, ptr: *mut core::ffi::c_void) {
-        if !ptr.is_null() {
-            // SAFETY: `ptr` was produced by `Box::into_raw::<T>` by a
-            // wrap or a copy against this same descriptor, so it
-            // is a live `Box<T>` the GC is now releasing. The box is the
-            // hook's only state, so `AssertUnwindSafe` holds.
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                drop(unsafe { Box::from_raw(ptr as *mut T) });
-            }));
+    /// the GC (a C frame) in the middle of a collection.
+    unsafe extern "C" fn dfree(mrb: *mut sys::mrb_state, ptr: *mut core::ffi::c_void) {
+        if ptr.is_null() {
+            return;
         }
+        // SAFETY: `ptr` was produced by `Box::into_raw::<T>` by a wrap or a
+        // copy against this same descriptor, so it is a live `Box<T>` the
+        // GC is now releasing.
+        let release = || unsafe { Self::release(ptr as *mut T) };
+        if core::mem::needs_drop::<T>() {
+            // SAFETY: mruby passes the live state that owns the object.
+            unsafe { Mrb::borrow_raw(&mrb) }.isolate_release(release);
+        } else {
+            release();
+        }
+    }
+
+    /// Drop the boxed payload in a frame of its own. A raise leaving `T`'s
+    /// `Drop` crosses the box still to be freed; MSVC's long-jump frees it on
+    /// the way, and aborts doing so inside an `extern "C"` frame, which this
+    /// would otherwise be inlined into.
+    ///
+    /// # Safety
+    ///
+    /// `payload` came from `Box::into_raw` and is released once.
+    #[inline(never)]
+    unsafe fn release(payload: *mut T) {
+        // SAFETY: forwarded from the caller.
+        drop(unsafe { Box::from_raw(payload) });
     }
 
     /// Pointer to the underlying `mrb_data_type`. mruby stores this in
@@ -81,6 +96,36 @@ impl<T> DataType<T> {
         // SAFETY: `struct_name` came from the `&'static CStr` handed to
         // `DataType::new`.
         unsafe { core::ffi::CStr::from_ptr(self.raw.struct_name) }.to_string_lossy()
+    }
+}
+
+impl Mrb {
+    /// Run `release`, which runs a payload's `Drop`, so that it leaves the
+    /// collection and any raise it interrupts as it found them. The object
+    /// being released is still in the heap, so a collection started here
+    /// would release it again; and the hook has no error channel, so a
+    /// panic or a raise ends here.
+    fn isolate_release(&self, release: impl FnOnce()) {
+        let _scope = self.arena_scope();
+        let mrb = self.as_ptr();
+        // SAFETY: `self` is alive, and `exc` is NULL or the exception being
+        // raised, which nothing reclaims while collection is off.
+        let (was_disabled, raising) = unsafe {
+            (
+                sys::mrb_gc_disable_func(mrb),
+                core::mem::replace(&mut (*mrb).exc, core::ptr::null_mut()),
+            )
+        };
+        let _ = self.protect_unit(|_| {
+            let _ = crate::sys::catch_unwind(std::panic::AssertUnwindSafe(release));
+        });
+        // SAFETY: as above.
+        unsafe {
+            (*mrb).exc = raising;
+            if !was_disabled {
+                sys::mrb_gc_enable_func(mrb);
+            }
+        }
     }
 }
 

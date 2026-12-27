@@ -39,6 +39,7 @@ mod protect_test;
 mod range_test;
 mod reach_test;
 mod registered_class_test;
+mod release_test;
 mod root_test;
 mod scan_args_test;
 mod smoke_test;

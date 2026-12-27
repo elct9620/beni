@@ -212,6 +212,24 @@ mrb_gc_arena_release_func(mrb_state *mrb, int idx)
   }
 }
 
+/* Turn collection off or on. `mrb->gc` is opaque to bindgen, as for the
+ * arena helpers above, and mruby offers only Ruby's `GC.disable` and
+ * `GC.enable`. Disabling returns whether it was off already, as CRuby's
+ * `rb_gc_disable` does, so a caller can put back what it found. */
+static inline mrb_bool
+mrb_gc_disable_func(mrb_state *mrb)
+{
+  mrb_bool was_disabled = mrb->gc.disabled;
+  mrb->gc.disabled = TRUE;
+  return was_disabled;
+}
+
+static inline void
+mrb_gc_enable_func(mrb_state *mrb)
+{
+  mrb->gc.disabled = FALSE;
+}
+
 /* `mrb_proc_new` is declared in <mruby/proc.h> without `MRB_API`,
  * so the `-fvisibility=default` workaround in `build.rs` does not
  * make bindgen pick it up. The static archive still resolves the

@@ -408,9 +408,8 @@ extensions:
     from one; `TypedData`'s unsafe contract makes every class it names a data
     class, which keeps wrapping infallible. It is rejected unless the class
     allocates plain objects or data objects, so no built-in layout is read as
-    a data object. The `DataType::dfree` release hook wraps the payload drop
-    in `catch_unwind` so a panicking `T::drop` cannot unwind across the C
-    frame of mruby's GC sweep, where unwinding is undefined.
+    a data object. The `DataType::dfree` release hook keeps a payload's
+    `Drop` from starting a collection or unwinding out of the one running it.
   convert: >-
     `IntoValue` / `FromValue` trait conversions (magnus-style) layered on
     the value box/unbox primitives, including `FromValue for String` and
