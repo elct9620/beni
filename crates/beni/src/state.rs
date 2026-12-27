@@ -229,7 +229,7 @@ impl Mrb {
         // SAFETY: `self.state` is alive by the `&self` borrow;
         // `mrb_full_gc` only triggers collection on it.
         unsafe { sys::mrb_full_gc(self.as_ptr()) };
-        crate::emergency_gc::release_kept(self);
+        crate::emergency_gc::drop_deferred(self);
     }
 
     /// Advance the incremental collector by a single step. Total: it
@@ -317,7 +317,7 @@ impl Drop for Mrb {
         #[cfg(mrb_debug_hook)]
         self.remove_code_fetch_hook();
         self.drop_user_data();
-        crate::emergency_gc::forget(self);
+        crate::emergency_gc::clear(self);
         let ud = self.ud_field();
         // SAFETY: `state` was produced by `mrb_open` in `Mrb::open`
         // and has not been closed elsewhere — `as_ptr` hands out

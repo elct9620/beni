@@ -2042,7 +2042,7 @@ The consumer installs the allocator as the process's global one; beni installs n
 
 The collector ignores requests while it is disabled, while an `ObjectSpace` iteration runs, and while it releases a payload.
 
-##### Kept payloads
+##### Deferred drops
 
 A Rust allocation may run anywhere, under a lock or a `RefCell` borrow a payload's `Drop` takes too. A collection it starts therefore runs no `Drop` the type's author has not declared safe there.
 
@@ -2050,16 +2050,16 @@ A Rust allocation may run anywhere, under a lock or a `RefCell` borrow a payload
 |---|---|
 | a type with nothing to drop | none; its memory is free for the second try |
 | a type declared `free_immediately` | runs in the collection |
-| any other | kept until its interpreter is next used |
+| any other | deferred until its interpreter is next used |
 
-A kept payload is dropped at the first of these. Each is a call the consumer makes on that interpreter, and any of them may run a payload's `Drop`.
+A deferred `Drop` runs at the first of these. Each is a call the consumer makes on that interpreter, and any of them may run a payload's `Drop`.
 
-| Call | Kept payloads |
+| Call | Deferred drops |
 |---|---|
-| a closure of the interpreter ends | dropped before `with_emergency_gc` returns, panics, or raises |
-| a payload with a `Drop` is wrapped | dropped before the wrap |
-| `Mrb::gc_start` | dropped after the cycle |
-| the interpreter closes | dropped before the close |
+| a closure of the interpreter ends | run before `with_emergency_gc` returns, panics, or raises |
+| a payload with a `Drop` is wrapped | run before the wrap |
+| `Mrb::gc_start` | run after the cycle |
+| the interpreter closes | run before the close |
 
 `DataType::free_immediately` makes the declaration, mirroring `magnus`'s `DataTypeBuilder::free_immediately`. It suits a `Drop` that takes no lock and no borrow. Every other collection drops each payload as it releases it, declared or not.
 

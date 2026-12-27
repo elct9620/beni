@@ -7,7 +7,7 @@
 //! compares descriptors by identity, so a data object's data type proves its
 //! payload's Rust type; `typed_data` wraps and reads through it.
 
-use crate::emergency_gc::{self, Kept};
+use crate::emergency_gc::{self, DeferredDrop};
 use crate::{Error, Mrb, RClass};
 use beni_sys as sys;
 use core::marker::PhantomData;
@@ -53,7 +53,7 @@ impl<T> DataType<T> {
 
     /// Drop a payload in the collection that releases it even where a
     /// failed Rust allocation started that collection, which otherwise
-    /// keeps the payload until the interpreter is next used. Its memory is
+    /// defers the `Drop` until the interpreter is next used. Its memory is
     /// then there for the allocation.
     ///
     /// Such a collection starts wherever Rust allocates, so enable this
@@ -74,8 +74,10 @@ impl<T> DataType<T> {
             // SAFETY: a payload that needs dropping is a `Payload<T>`, which
             // nothing reaches once its data object is collected.
             unsafe {
-                let kept = ptr.byte_add(offset_of!(Payload<T>, kept)).cast::<Kept>();
-                emergency_gc::keep(kept, mrb, Self::release_kept);
+                let deferred = ptr
+                    .byte_add(offset_of!(Payload<T>, deferred))
+                    .cast::<DeferredDrop>();
+                emergency_gc::defer_drop(deferred, mrb, Self::free_deferred);
             }
             return;
         }
@@ -90,21 +92,21 @@ impl<T> DataType<T> {
         }
         // SAFETY: `ptr` came from `into_payload::<T>`, and the GC is now
         // releasing it.
-        let release = || unsafe { Self::release(ptr.cast()) };
+        let free = || unsafe { Self::free(ptr.cast()) };
         if needs_drop::<T>() {
             // SAFETY: mruby passes the live state that owns the object.
-            unsafe { Mrb::borrow_raw(&mrb) }.isolate_release(release);
+            unsafe { Mrb::borrow_raw(&mrb) }.isolate_free(free);
         } else {
-            release();
+            free();
         }
     }
 
-    /// Drop the payload `kept` sits in, once its interpreter is in use again.
-    unsafe fn release_kept(kept: *mut Kept, mrb: &Mrb) {
-        // SAFETY: `kept` is the field `dfree` reached from the payload.
-        let payload = unsafe { kept.byte_sub(offset_of!(Payload<T>, kept)) };
-        // SAFETY: as above; a payload is kept once.
-        mrb.isolate_release(|| unsafe { Self::release(payload.cast()) });
+    /// Free the payload `deferred` sits in, once its interpreter is in use again.
+    unsafe fn free_deferred(deferred: *mut DeferredDrop, mrb: &Mrb) {
+        // SAFETY: `deferred` is the field `dfree` reached from the payload.
+        let payload = unsafe { deferred.byte_sub(offset_of!(Payload<T>, deferred)) };
+        // SAFETY: as above; a payload's `Drop` is deferred once.
+        mrb.isolate_free(|| unsafe { Self::free(payload.cast()) });
     }
 
     /// Drop the boxed payload in a frame of its own. A raise leaving `T`'s
@@ -116,7 +118,7 @@ impl<T> DataType<T> {
     ///
     /// `payload` came from `into_payload` and is released once.
     #[inline(never)]
-    unsafe fn release(payload: *mut T) {
+    unsafe fn free(payload: *mut T) {
         if needs_drop::<T>() {
             // SAFETY: forwarded from the caller; `into_payload` boxed it so.
             drop(unsafe { Box::from_raw(payload.cast::<Payload<T>>()) });
@@ -143,24 +145,24 @@ impl<T> DataType<T> {
     }
 }
 
-/// A payload that needs dropping, beside the room to keep it past its data
-/// object. The room is part of the payload because it is used when no
+/// A payload that needs dropping, with the room to defer its `Drop` past its
+/// data object. The room is part of the payload because it is used when no
 /// memory is left. `value` comes first, so a pointer to one is a pointer
 /// to the other.
 #[repr(C)]
 struct Payload<T> {
     value: T,
-    kept: MaybeUninit<Kept>,
+    deferred: MaybeUninit<DeferredDrop>,
 }
 
-/// Box `data` as the payload a `DataType<T>` releases. Any payload kept
-/// before is dropped first, so none waits past the next one made.
+/// Box `data` as the payload a `DataType<T>` frees. Any `Drop`
+/// deferred before runs first, so none waits past the next payload made.
 pub(crate) fn into_payload<T>(mrb: &Mrb, data: T) -> *mut core::ffi::c_void {
     if needs_drop::<T>() {
-        emergency_gc::release_kept(mrb);
+        emergency_gc::drop_deferred(mrb);
         Box::into_raw(Box::new(Payload {
             value: data,
-            kept: MaybeUninit::uninit(),
+            deferred: MaybeUninit::uninit(),
         }))
         .cast()
     } else {
@@ -169,12 +171,12 @@ pub(crate) fn into_payload<T>(mrb: &Mrb, data: T) -> *mut core::ffi::c_void {
 }
 
 impl Mrb {
-    /// Run `release`, which runs a payload's `Drop`, so that it leaves the
+    /// Run `free`, which runs a payload's `Drop`, so that it leaves the
     /// collection and any raise it interrupts as it found them. The object
     /// being released is still in the heap, so a collection started here
     /// would release it again; and the hook has no error channel, so a
     /// panic or a raise ends here.
-    fn isolate_release(&self, release: impl FnOnce()) {
+    fn isolate_free(&self, free: impl FnOnce()) {
         let _scope = self.arena_scope();
         let mrb = self.as_ptr();
         // SAFETY: `self` is alive, and `exc` is NULL or the exception being
@@ -186,7 +188,7 @@ impl Mrb {
             )
         };
         let _ = self.protect_unit(|_| {
-            let _ = crate::sys::catch_unwind(std::panic::AssertUnwindSafe(release));
+            let _ = crate::sys::catch_unwind(std::panic::AssertUnwindSafe(free));
         });
         // SAFETY: as above.
         unsafe {

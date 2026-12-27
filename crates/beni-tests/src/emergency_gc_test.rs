@@ -412,7 +412,7 @@ fn an_allocation_under_a_lock_a_drop_takes_returns() {
 }
 
 #[test]
-fn a_proc_body_is_kept_like_any_payload() {
+fn a_proc_bodys_drop_is_deferred_like_any_payloads() {
     let mrb = open_mrb();
     let table = Table::default();
     let counted = Locking {
@@ -432,7 +432,7 @@ fn a_proc_body_is_kept_like_any_payload() {
 }
 
 #[test]
-fn a_kept_payload_is_dropped_as_the_closure_uses_the_interpreter() {
+fn a_deferred_drop_runs_as_the_closure_uses_the_interpreter() {
     type Uses = fn(&Mrb);
     let uses: [(&str, Uses); 2] = [
         ("wraps", |mrb| drop(leave_locking(mrb, 1))),
@@ -452,7 +452,7 @@ fn a_kept_payload_is_dropped_as_the_closure_uses_the_interpreter() {
 }
 
 #[test]
-fn a_kept_payload_is_dropped_by_the_interpreter_that_kept_it() {
+fn a_deferred_drop_runs_on_the_interpreter_that_deferred_it() {
     let (outer, inner) = (open_mrb(), open_mrb());
     let table = leave_locking(&outer, 1);
 
@@ -494,7 +494,7 @@ fn an_exception_leaving_the_closure_passes_the_payloads_it_drops() {
 }
 
 #[test]
-fn a_kept_payload_outliving_its_closure_is_dropped_as_the_interpreter_closes() {
+fn a_deferred_drop_outliving_its_closure_runs_as_the_interpreter_closes() {
     let (outer, inner) = (open_mrb(), open_mrb());
     let table = leave_locking(&inner, 1);
 
