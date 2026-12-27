@@ -2295,7 +2295,7 @@ A program read from a blob is invoked through `Proc::call`, and invoking it runs
 
 ##### Bytecode failures
 
-Both operations fail the same way on a blob they cannot read, and only a load runs a program that can raise. A load's result the target rejects returns that conversion's `Err`.
+Both operations fail the same way on a blob they cannot read, and only a load runs a program that can raise. When the target rejects a load's result, the load returns that conversion's `Err`.
 
 | Outcome | Returns |
 |---|---|
@@ -2397,7 +2397,7 @@ The compiler's diagnostics never reach the process's standard error. The returne
 
 ##### Contextless loads
 
-`Mrb` compiles and runs Ruby source text without being given a compiler context, converting the program's result through `TryConvert` into the type the caller names, mirroring `magnus`'s `eval`. It borrows a context with no filename for the load and releases it when the load returns. A failure is returned exactly as under a caller's context: a parse failure as a parse message, a codegen failure or a raise as the exception; a result the target rejects returns that conversion's `Err`. Source that is not UTF-8 loads under a caller's context.
+`Mrb` compiles and runs Ruby source text without being given a compiler context, converting the program's result through `TryConvert` into the type the caller names, mirroring `magnus`'s `eval`. It borrows a context with no filename for the load and releases it when the load returns. A failure is returned exactly as under a caller's context: a parse failure as a parse message, a codegen failure or a raise as the exception; when the target rejects the result, `eval` returns that conversion's `Err`. Source that is not UTF-8 loads under a caller's context.
 
 | Context | Filename stamp | Captured warnings |
 |---|---|---|
