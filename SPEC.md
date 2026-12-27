@@ -343,7 +343,7 @@ capability, not whether the archive in front of the crate carries it:
 | Rule | Effect |
 |---|---|
 | gem inventory | the crate reads none and adapts to no archive |
-| which surface exists | the consumer's declaration settles it |
+| which surface exists | the consumer's declaration decides it |
 | archive lacks what the declaration names | the consumer's to reconcile |
 
 `compiler` is a capability feature, enabled by default. It carries exactly the
@@ -915,7 +915,7 @@ a frame, or code it can still run. An `Id` or `Symbol` held only by Rust keeps
 no symbol alive. Once a symbol is swept, an `Id` of it names nothing: every name
 read returns the `RangeError` below, and interning the same name again yields
 a different id. No id is ever reused, so a swept id never names another symbol.
-The static intern is the form for a name a Rust holder keeps.
+The static intern is the form for a name Rust code stores.
 
 ##### Value Coercion
 
@@ -937,7 +937,7 @@ Beyond the id, a symbol and an `Id` each read the name three ways, each copying
 the name out into an owned Rust value; the `Id` reads carry `magnus`'s `Id::name`
 placement and shape. All are non-dispatching reads returning a `Result`.
 
-| Read | Yields | Surfaces `Err` |
+| Read | Yields | `Err` when |
 |---|---|---|
 | name as owned UTF-8 string | the name, escaped to its quoted dump form when it embeds a NUL | the name is not UTF-8: the `ArgumentError` "invalid UTF-8 byte sequence" |
 | name as owned bytes | the raw name bytes with their true length, embedded NUL bytes included and unescaped | — |
@@ -1040,14 +1040,14 @@ Under `sys::protect`, an exception a raw binding raises is returned as an `Err` 
 
 Every mutating or dispatching operation across the typed surface follows one raise/return contract:
 
-| Operation kind | Surfaces `Err` | Returns |
+| Operation kind | `Err` when | Returns |
 |---|---|---|
 | Mutates a receiver: array append / remove / extend / replace / clear; array indexed write and resize; hash assign / delete / merge / clear; string append and resize; instance-variable assignment and removal; class-variable assignment; constant assignment and removal | the running release's C function rejects it, as for a frozen receiver; an indexed write also when the index is out of range (a negative index past the beginning, or one too large); a string append or resize also when the length overflows, and a resize when it is negative | `Result` |
 | Dispatches Ruby: a method call; `==` / `eql?`; a `<=>` comparison; an object `dup`; string coercion; a splat coercion to an array running a non-array's `to_a`; an array join rendering each element via `to_s`; an instance construction running `initialize`; a constant fetch running a `const_missing` hook; a constant assignment running a `const_added` hook; a hash read / assignment / fetch / key test / deletion / merge running a key's `hash` / `eql?`; a hash read running a `default` lookup for an absent key; a range construction comparing its two bounds; a current-fiber read running `Fiber.current`; from mruby 4.1, a global-variable read running a virtual global's getter | the dispatched code raises; a splat coercion also when a `to_a` responder returns a non-array non-`nil` value; a constant fetch also when the name resolves to no constant; a range construction also when its two bounds cannot be compared; a current-fiber read also when `Fiber` names no class, or `Fiber.current` returns anything but a Fiber (`TypeError`) | `Result`; a `<=>` comparison yields nothing when the two values are incomparable |
 | Reads a named variable that raises on absence: a class-variable read, walking the ancestry | the name resolves to no class variable | `Result` |
 | Converts or computes without dispatching: a `TryConvert` conversion; an instance-variable read, a Range begin / end read, an array element or hash value read or removed, a global-variable read, or the result of a method call, block call, or fiber resume, converted to a requested type; an Integer read out as a Rust integer, a `Fixnum` read into `i64` or `i128` aside; a Float to the Integer it truncates; an arithmetic (add / subtract / multiply) of two numeric values; an exception's exit status | a `TryConvert` mismatch, as its rule names; an Integer read out beyond its Rust target's range (`RangeError`); either arithmetic operand is non-numeric (`TypeError`); an infinite / NaN float converts to integer (`RangeError`); an integer arithmetic exceeds the configured integer width against an archive other than a bigint archive (`RangeError`); an exit status that mruby cannot read as an integer, as its rule names | `Result` |
 | Interns a name, creating its symbol: a C-string, byte-slice, String-value, or static-buffer intern; a string interning its own bytes | the name is `UINT16_MAX` bytes or longer (`ArgumentError`); from mruby 4.1, a new dynamic symbol a sweep leaves no room for (`RuntimeError`) | `Result` |
-| Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's slice of a collection length; reading an instance-variable holder's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the parse radix is invalid; a strict parse's bytes are not a valid integer in the radix; a parsed integer is beyond the configured integer width of an archive without bigint; a strict parse's bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`), or its begin falls before the collection start (`RangeError`, whose message renders the Range through its `to_s`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice returns its begin offset and selected length |
+| Reads or renders without dispatching but can still raise: a string's NUL-terminated C-string view; a parse of a string to an integer in a given radix, or to a float; rendering an integer to a string in a given radix; computing a Range's slice of a collection length; reading an object's singleton class; a symbol or `Id` name read, as a UTF-8 string, as bytes, or in dump form | the bytes contain an embedded NUL; the parse radix is invalid; a strict parse's bytes are not a valid integer in the radix; a parsed integer is beyond the configured integer width of an archive without bigint; a strict parse's bytes are not a valid float; the render radix is outside 2 through 36; a Range slice's present bound is neither an integer nor integer-convertible (`TypeError`), or its begin falls before the collection start (`RangeError`, whose message renders the Range through its `to_s`); mruby gives the object no singleton class (`TypeError`); a name read as a UTF-8 string: the name is not UTF-8 (`ArgumentError`); any name read: the interpreter holds no name for the id (`RangeError`) | `Result`; a Range slice returns its begin offset and selected length |
 | Builds to a caller's length: a string copy, C-string, capacity, or concatenation; an array or hash capacity; an array from a slice; keys / values; a `TryIntoValue` conversion, and each operation taking one | a length past its limit, or a hash capacity past mruby's table (`ArgumentError`) | `Result` |
 | Allocates an instance without dispatching: a class's bare allocation | the class is a singleton class, its default allocator is undefined, or its instances are of an immediate or C-pointer type (`TypeError`) | `Result` |
 | Makes a class a data class; registers a `TypedData` type's classes with an interpreter | the class's instances are neither plain objects nor data objects: a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number (`TypeError`); registering also when a class path resolves to no class, or to a value that is not a class | `Result` |
@@ -1176,7 +1176,7 @@ Each operation is reached through the handle its receiver must be, as `magnus` p
 | Receiver | Operations |
 |---|---|
 | any handle | every operation the next two rows do not name |
-| instance-variable holder | instance variable, singleton class |
+| object that can have instance variables | instance variable, singleton class |
 | class or module handle | class variable, constant |
 
 ##### Identity and type
@@ -1204,7 +1204,7 @@ These operations call, render, copy, or freeze a value:
 
 | Operation | Semantics |
 |---|---|
-| dispatch | call a Ruby method by symbol-or-name key with an argument list, returning its result through `TryConvert` into the requested type |
+| dispatch | call a Ruby method by name with an argument list, returning its result through `TryConvert` into the requested type |
 | inspect | the value's debug string, Ruby's `inspect`; runs a user-defined `inspect` |
 | default render | the default `to_s` form as a new string, running no user Ruby; an `Err` carrying `ArgumentError` past the string length limit |
 | `dup` | copy the object, running its `initialize_copy`; may raise |
@@ -1260,12 +1260,12 @@ The tag-coercion to an `RArray` handle dispatches nothing and takes only an alre
 
 ##### Singleton class
 
-The singleton class operation reads the holder's own singleton class, Ruby's `singleton_class`:
+The singleton class operation reads the receiver's own singleton class, Ruby's `singleton_class`:
 
 | Property | Behavior |
 |---|---|
 | holds | methods defined on that one object — the per-instance eigenclass |
-| differs from | the regular class the holder shares with its peers |
+| differs from | the regular class the receiver shares with its peers |
 | creation | on first read; stable across re-reads of the same object |
 | failure | `Err` carrying a `TypeError` only where mruby gives the object no singleton class |
 
@@ -1273,23 +1273,23 @@ It runs no user Ruby.
 
 ##### Instance variables
 
-A holder's named instance variables support these operations:
+A receiver's instance variables support these operations:
 
-| Operation | Behavior | Surfaces `Err` |
+| Operation | Behavior | `Err` when |
 |---|---|---|
-| read | through `TryConvert` into a requested type; `nil` when unset | only its key's or its conversion's `Err` |
-| assign | any `TryIntoValue` value, in place | when the holder is frozen, or the value fails to convert |
+| read | through `TryConvert` into a requested type; `nil` when unset | the name is rejected, or the value fails to convert |
+| assign | any `TryIntoValue` value, in place | the receiver is frozen, or the value fails to convert |
 | presence test | whether it is set | never raises |
-| remove | the former value through `TryConvert`; `None` when absent, unlike a removed `nil` | when the holder is frozen, or the former value fails to convert |
-| iterate | every set instance variable whose name the holder allows | see below |
+| remove | the former value through `TryConvert`; `None` when absent, unlike a removed `nil` | the receiver is frozen, or the former value fails to convert |
+| iterate | every set instance variable whose name the receiver allows | see below |
 
-The iteration hands each set variable's name as a typed symbol, and its value, to a closure that signals whether to continue or stop. Stopping ends the iteration before the remaining variables. It visits the variables and the values they held when the iteration began. A closure that assigns, removes, or adds the holder's instance variables changes the holder but never the visited set. The iteration dispatches no Ruby and returns no `Err`; for a holder that holds no instance variables, it visits nothing. A closure panic ends the iteration before the remaining variables and resumes on the Rust side, never crossing into mruby's frames.
+The iteration hands each set variable's name as a typed symbol, and its value, to a closure that signals whether to continue or stop. Stopping ends the iteration before the remaining variables. It visits the variables and the values they held when the iteration began. A closure that assigns, removes, or adds the receiver's instance variables changes the receiver but never the visited set. The iteration dispatches no Ruby and returns no `Err`; for a receiver with no instance variables, it visits nothing. A closure panic ends the iteration before the remaining variables and resumes on the Rust side, never crossing into mruby's frames.
 
 ##### Class variables and constants
 
 A class or module handle's named class variables and constants support these operations:
 
-| Operation | Behavior | Surfaces `Err` |
+| Operation | Behavior | `Err` when |
 |---|---|---|
 | class-variable read | through `TryConvert` into a requested type, walking the ancestry | the name resolves to no class variable, or the value does not convert |
 | class-variable assign | any `TryIntoValue` value, in place | the receiver is frozen, or the value fails to convert |
@@ -1304,14 +1304,14 @@ A top-level constant binds on the live `Mrb` handle as a constant assignment on 
 
 ##### Global variables
 
-A global variable belongs to the interpreter rather than to any value. So it reads, assigns, removes, and is defined as virtual on the live `Mrb` handle, symbol-or-name keyed. A key without a leading `$` names the global with one:
+A global variable belongs to the interpreter rather than to any value. So it reads, assigns, removes, and is defined as virtual on the live `Mrb` handle, by a name through `IntoId`. A name without a leading `$` names the global with one:
 
 | Operation | Behavior | `Err` when |
 |---|---|---|
 | read | converted through `TryConvert`; unset reads as `nil` | the conversion fails; a virtual getter raises |
 | remove | removing an unset global is a no-op | never |
-| assign | takes the value through `TryIntoValue` | the key or conversion fails; a virtual setter raises |
-| define virtual, from mruby 4.1 | replaces the name's global, virtual or not, with a getter and a setter | the key fails |
+| assign | takes the value through `TryIntoValue` | the name is rejected or the conversion fails; a virtual setter raises |
+| define virtual, from mruby 4.1 | replaces the name's global, virtual or not, with a getter and a setter | the name is rejected |
 
 The removal never dispatches Ruby, and removes a virtual global's getter and
 setter with it.
@@ -1375,7 +1375,7 @@ An anonymous class is created from a superclass through the `Class` trait, and a
 
 ##### Module trait operations
 
-Methods register on those handles through the `Module` trait, and singleton methods on any instance-variable holder through the `Object` trait, mirroring `magnus::Module` and `magnus::Object`. Both accept Rust closures whose receiver, arguments, and return values are converted through `TryIntoValue` / `TryConvert`. The `Module` trait also performs these operations.
+Methods register on those handles through the `Module` trait, and singleton methods on any object that can have instance variables through the `Object` trait, mirroring `magnus::Module` and `magnus::Object`. Both accept Rust closures whose receiver, arguments, and return values are converted through `TryIntoValue` / `TryConvert`. The `Module` trait also performs these operations.
 
 | Operation | Effect |
 |---|---|
@@ -1403,22 +1403,22 @@ The class handles, `RClass` and `ExceptionClass`, carry their class-only operati
 | name read | Qualified path read |
 | default allocator undefinition | Allocator undefinition |
 
-##### Name keys
+##### Names
 
-Every operation keyed by a name accepts the name as a symbol-or-name key, mirroring `magnus`'s `IntoId`.
+Every operation that takes a name takes it through `IntoId`, mirroring `magnus`'s: a string, an `Id`, or a `Symbol`.
 
-| Family | Name-keyed operations |
+| Family | Operations taking a name |
 |---|---|
 | definition | class, module, exception class, method, private method, module function, class method |
 | lookup | class/module and built-in exception-class lookups on `Mrb`; class/module lookups within a namespace |
 | variables | instance-variable, class-variable, constant, and global-variable operations |
 | dispatch | method dispatch and the `respond_to?` test on a value |
 
-Every key resolves to the `Id` it names: a string key by interning, an already-interned `Id` or `Symbol` key as the id it already is. A string key reaches the intern as a NUL-terminated C string, keyed on the bytes before its first NUL, or as a Rust string, keyed on all of its bytes. A consumer holding an `Id` or a `Symbol` reaches the operation without a redundant intern. The result is identical to passing the equivalent name, since both resolve to the same interned id. A method alias keys the new and the original name this way, each independently.
+Every name converts into an `Id`: a string by interning, an already-interned `Id` or `Symbol` as the id it already is. A NUL-terminated C string interns the bytes before its first NUL, and a Rust string interns all of its bytes. A consumer holding an `Id` or a `Symbol` reaches the operation without a redundant intern. The result is identical to passing the equivalent string, since both convert into the same id. A method alias takes the new and the original name this way, each independently.
 
-A key too long to intern names no symbol, and is rejected as too long before its name is checked.
+A string too long to intern names no symbol, and is rejected as too long before its name is checked.
 
-| Operation | Outcome for a too-long key |
+| Operation | Outcome for a too-long name |
 |---|---|
 | one that can report failure | returns the intern's `Err` as its own, without acting |
 | total predicate | `false` |
@@ -1427,9 +1427,9 @@ A key too long to intern names no symbol, and is rejected as too long before its
 
 ##### Allowed names
 
-An id type is the kind of variable or constant a name keys, as CRuby's `id_type` tells them apart.
+An id type is the kind of variable or constant a name refers to, as CRuby's `id_type` tells them apart.
 
-mruby keeps state its C code reads back unchecked under names no Ruby program can write, such as a class's `__attached__`. So a variable or constant operation keys only a name Ruby could write for its id type. Such state is reachable only through `beni::sys`.
+mruby keeps state its C code reads back unchecked under names no Ruby program can write, such as a class's `__attached__`. So a variable or constant operation takes only a name Ruby could write for its id type. Such state is reachable only through `beni::sys`.
 
 | Id type | Operations | Allows |
 |---|---|---|
@@ -1438,7 +1438,7 @@ mruby keeps state its C code reads back unchecked under names no Ruby program ca
 | constant | constant operations, class and module definition and lookup, `define_global_const` | an ASCII uppercase letter, then identifier characters |
 | global variable | every global-variable operation | every name, `$` prefixed when it lacks one |
 
-An identifier character is an ASCII letter or digit, `_`, or any non-ASCII byte. An instance or class variable needs at least one, and its first is not a digit. A data object allows every name because its hidden instance variables keep what its payload holds. A global key without `$` names the global with one, as CRuby's `rb_gv_get` and `rb_gv_set` do.
+An identifier character is an ASCII letter or digit, `_`, or any non-ASCII byte. An instance or class variable needs at least one, and its first is not a digit. A data object allows every name because its hidden instance variables keep what its payload holds. A global variable's name without `$` names the global with one, as CRuby's `rb_gv_get` and `rb_gv_set` do.
 
 ##### Rejected names
 
@@ -1452,11 +1452,11 @@ An instance-variable, class-variable, or constant name its id type does not allo
 
 `NAME` stands for the rejected name.
 
-##### Checked keys
+##### Typed ids
 
-A checked key carries a name already allowed for one id type, so its operations repeat no check. It keys any other operation as its `Id` does, and converts into that `Id`.
+A typed id is an `Id` whose name is already allowed for one id type, so that type's operations repeat no check. Any other operation takes it as it takes the `Id`, and it converts into that `Id`.
 
-| Key | Id type |
+| Typed id | Id type |
 |---|---|
 | `IvarId` | instance variable |
 | `CvarId` | class variable |
@@ -1503,11 +1503,11 @@ Each exception class mruby's core defines also has an accessor on `Mrb`, named a
 
 An exception beni builds on its own — a conversion's `TypeError`, a missing block's `ArgumentError`, a panic's `RuntimeError`, a parse failure's `SyntaxError` — names its class through the built-in lookup, as mruby's own raises name theirs. Where that class's constant is missing or names no exception class, the `Exception` mruby raises for the lookup stands in its place, so naming the class never raises past beni's own frames.
 
-A consumer's own exception class is defined under a name from an exception-class superclass, yielding the handle directly, mirroring `magnus`'s `define_error`. Definition is top-level on the `Mrb` handle and within a namespace through the `Module` trait, symbol-or-name keyed. A name already bound resolves exactly as class definition resolves it: the bound ordinary class itself when its superclass is the one given, an `Err` otherwise. The handle registers methods and binds constants through the `Module` and `Object` traits, and yields the class handle for any operation that takes one.
+A consumer's own exception class is defined under a name from an exception-class superclass, yielding the handle directly, mirroring `magnus`'s `define_error`. Definition is top-level on the `Mrb` handle and within a namespace through the `Module` trait, by a name through `IntoId`. A name already bound resolves exactly as class definition resolves it: the bound ordinary class itself when its superclass is the one given, an `Err` otherwise. The handle registers methods and binds constants through the `Module` and `Object` traits, and yields the class handle for any operation that takes one.
 
 ##### Defined-name predicate
 
-The class/module lookup family also tests, as a total boolean predicate, whether a class or module is defined under a given name. It is top-level on the `Mrb` handle and within a namespace through the `Module` trait, both symbol-or-name keyed. Unlike the fetching lookups, the predicate never raises.
+The class/module lookup family also tests, as a total boolean predicate, whether a class or module is defined under a name given through `IntoId`. It is top-level on the `Mrb` handle and within a namespace through the `Module` trait. Unlike the fetching lookups, the predicate never raises.
 
 | Name in that scope | Returns |
 |---|---|
@@ -1660,7 +1660,7 @@ Every later read in the same call sees that last positional there.
 
 ##### Keyword read
 
-The named keyword read mirrors `magnus`'s `get_kwargs`. It takes a keyword hash and two lists of symbol-or-name keys: the required keywords and the optional ones. It hands back the required values, the optional values, and a rest, each part declared by its type as the scan read's are. Each value converts through `TryConvert`, and the given hash is left unchanged.
+The named keyword read mirrors `magnus`'s `get_kwargs`. It takes a keyword hash and two lists of names through `IntoId`: the required keywords and the optional ones. It hands back the required values, the optional values, and a rest, each part declared by its type as the scan read's are. Each value converts through `TryConvert`, and the given hash is left unchanged.
 
 | Case | Outcome |
 |---|---|
@@ -1668,7 +1668,7 @@ The named keyword read mirrors `magnus`'s `get_kwargs`. It takes a keyword hash 
 | required keyword the hash lacks | `ArgumentError` |
 | keyword neither list names, rest declared | held in the rest, a new hash |
 | keyword neither list names, rest absent | `ArgumentError` |
-| key list length differs from its part's declared count | programming error; the read panics |
+| name list length differs from its part's declared count | programming error; the read panics |
 
 ##### Instance construction
 
@@ -1985,7 +1985,7 @@ Rooting keeps its record inside the interpreter. A Ruby program that enumerates 
 
 Neither entry is named as a Ruby global variable, and neither record is an object `ObjectSpace` enumerates, so no Ruby program can read or write it; the entry's name is visible to enumeration alone.
 
-A consumer reaching mruby's own root registry through `beni::sys` owns an invariant the typed shapes encode. Before mruby 4.1 that registry is keyed by value rather than by registration: removing a value removes every root over it, and a released root cannot be told from another holder's. From 4.1 it counts registrations, so each removal undoes one.
+A consumer reaching mruby's own root registry through `beni::sys` owns an invariant the typed shapes encode. Before mruby 4.1 that registry is keyed by value rather than by registration: removing a value removes every root over it, and a released root cannot be told from another caller's. From 4.1 it counts registrations, so each removal undoes one.
 
 ##### Lazy values
 
@@ -2340,11 +2340,11 @@ A compiler context is created against a live interpreter and released when it is
 
 | Filename | Setting it | Every later load and compile under the context |
 |---|---|---|
-| none set | — | stamps the release's default: none before mruby 4.1, so the code carries no file name or line numbers; from 4.1 the compiler names the code `-e` and records its lines |
-| under `UINT16_MAX` bytes | accepted | stamps the filename |
+| none set | — | names the release's default file: none before mruby 4.1, so the code carries no file name or line numbers; from 4.1 the compiler names the code `-e` and records its lines |
+| under `UINT16_MAX` bytes | accepted | records the filename |
 | `UINT16_MAX` bytes or more | accepted | fails with the creating interns' `ArgumentError` |
 
-The filename is stamped onto everything compiled through it, so the exceptions the compiled program raises carry a source-line backtrace. The stamp is a symbol each load interns as it compiles, which is why setting accepts any filename. A filename of `UINT16_MAX` bytes or more is too long to be a symbol. One context serves any number of loads and carries the top-level local variables across them, so successive loads see each other's locals.
+Everything compiled through a context records its filename, so the exceptions the compiled program raises carry a source-line backtrace. The recorded filename is a symbol each load interns as it compiles, which is why setting accepts any filename. A filename of `UINT16_MAX` bytes or more is too long to be a symbol. One context serves any number of loads and carries the top-level local variables across them, so successive loads see each other's locals.
 
 ##### Loads and compiles
 
@@ -2399,13 +2399,13 @@ The compiler's diagnostics never reach the process's standard error. The returne
 
 `Mrb` compiles and runs Ruby source text without being given a compiler context, converting the program's result through `TryConvert` into the type the caller names, mirroring `magnus`'s `eval`. It borrows a context with no filename for the load and releases it when the load returns. A failure is returned exactly as under a caller's context: a parse failure as a parse message, a codegen failure or a raise as the exception; when the target rejects the result, `eval` returns that conversion's `Err`. Source that is not UTF-8 loads under a caller's context.
 
-| Context | Filename stamp | Captured warnings |
+| Context | Recorded filename | Captured warnings |
 |---|---|---|
-| caller's own, with a filename | stamped; source-line backtrace | returned by the context |
+| caller's own, with a filename | the one set; source-line backtrace | returned by the context |
 | caller's own, with none | the release's default, as with no filename set | returned by the context |
 | borrowed | the release's default, as with no filename set | gone when the load returns |
 
-The borrowed context differs only where a context is the thing that would carry the difference. A caller who wants the warnings holds a context of their own, and one who wants the stamp sets its filename.
+The borrowed context differs only where a context is the thing that would carry the difference. A caller who wants the warnings holds a context of their own, and one who wants the filename recorded sets it.
 
 ##### Backtraces
 
@@ -2529,7 +2529,7 @@ reaches past it only under this admission rule.
 | Need | only where no published symbol delivers the capability |
 | Safety | only where the graduation rule above can encode its invariants |
 | Typed item | for the item that exposes it, never on its own |
-| Record | with what settles it |
+| Record | with its reason |
 
 An admitted symbol lands on the safe typed surface rather than beside it.
 Nothing enters on the chance that a consumer might one day want it.
@@ -2608,7 +2608,7 @@ typed item is not declined. Flag-gated stays distinct from declined because
 letting a consumer choose its ABI turns the flag-gated set into work while the
 declined set stays declined.
 
-Each reason names what settles it — a statement in this specification, the
+Each reason cites its source — a statement in this specification, the
 graduation rule above, or the vendored source it reads from — so a
 classification can be reviewed rather than taken on trust. What remains is the
 embedder API a build's ABI intends to carry, so a fully graduated surface
@@ -2677,7 +2677,7 @@ as `>= 4.1` or `< 4.1`.
 | A typed array, hash, or string mutation, an instance-variable or constant assignment or removal, or a class-variable assignment that the running release's C function rejects, as for a frozen receiver, or a class-variable read resolving to no class variable | returned as a Rust `Err`, never unwinds across FFI |
 | A Ruby method invoked through a value's dispatch, an object `dup` running `initialize_copy` or string coercion running `to_s`, an array join rendering an element via `to_s`, an instance construction running `initialize`, a constant fetch running a `const_missing` hook or resolving to no constant, a constant assignment running a `const_added` hook, a hash read / assignment / fetch / key test / deletion / merge running a key's `hash`/`eql?`, or a hash read running an absent-key `default` lookup, raising; a current-fiber read finding `Fiber` naming no class, or `Fiber.current` raising or returning anything but a Fiber | returned as a Rust `Err`, never unwinds across FFI |
 | A numeric conversion of a non-numeric value, or of an infinite / NaN float to integer, or a String-tag coercion of a value carrying no String tag | returned as a Rust `Err`, never unwinds across FFI |
-| A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as a symbol-or-name key | returned as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure behaves instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
+| A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as an operation's name | returned as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure behaves instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
 | From mruby 4.1, a new name given to a creating intern other than the static one, or carried by a program being compiled, while a sweep leaves the interpreter at its limit of dynamic symbols | returned as a Rust `Err` carrying the `RuntimeError` "symbol table overflow", never unwinds across FFI |
 | A name the instance-variable, class-variable, or constant id type does not allow, given to an operation of that type | returned as a Rust `Err` carrying the id type's `NameError`, without acting; a total predicate returns `false` |
 | A class whose instances are neither plain objects nor data objects — a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number — made a data class | returned as a Rust `Err` carrying a `TypeError`; the class stays as it was |
@@ -2729,17 +2729,16 @@ as `>= 4.1` or `< 4.1`.
 |---|---|
 | string length limit | the longest string mruby builds: `MRB_STR_LENGTH_MAX`, by default 1 MiB off Linux, Apple, and the BSDs and unbounded on them; always below the configured integer width's maximum |
 | array length limit | the longest array mruby builds: `MRB_ARY_LENGTH_MAX`, by default 131072 elements |
-| symbol-or-name key | a name keying an operation, resolved to the `Id` it names: a string interns to it, and an already-interned `Id` or `Symbol` is reused as-is; a string key is a NUL-terminated C string, keyed on the bytes before its first NUL, or a Rust string, keyed on all of its bytes — beni's mirror of `magnus`'s `IntoId` |
 | argument list | the positional arguments a Ruby call is handed: a slice or fixed-length array of value handles, or a tuple of up to twelve Rust values each through `TryIntoValue`, whose `Err` cancels the call — beni's mirror of `magnus`'s `ArgList`. It carries no keywords, since mruby's C call passes none, so a trailing hash is a positional argument |
 | dependency | a component the gem vendors to build mruby: the mruby source, wasi-sdk, or prism |
-| compiler context | a top-level local variable scope, and a filename stamp once one is set, shared by every load compiled through it; a program compiled under a filename-stamped one raises exceptions carrying a source-line backtrace. A load given no context borrows one with no filename for its own duration |
+| compiler context | a top-level local variable scope, and a filename once one is set, shared by every load compiled through it; a program compiled under one with a filename raises exceptions carrying a source-line backtrace. A load given no context borrows one with no filename for its own duration |
 | parse message | the line, column, and message text beni reports one compiler diagnostic in — an error or a warning; a failure the compiler recorded no diagnostic for is reported in the same shape |
 | exception class | `Exception` itself or an ordinary class descending from it — never a singleton class — so every instance it allocates is an exception; the class an `ExceptionClass` handle names |
 | data object | an mruby object in the `CDATA` layout, holding a Rust-owned payload of one data type or none |
 | payload | the Rust value an object holds: a data object owns its own until the collector frees it, and an inline struct stores its own as plain data to copy out |
 | data class | a class whose instances are data objects |
 | registered class | the class one interpreter holds for a macro-implemented `TypedData` type, for one of its enum variants, or for an `InlineStruct` type; `register_classes` registers it, and every naming of the type's class reads it |
-| instance-variable holder | an object mruby lets hold instance variables — a plain object, a class or module (a singleton class included), a hash, a data object, or an exception; reached through `RObject`, `RClass`, `RModule`, `ClassOrModule`, `ExceptionClass`, `RHash`, `RTypedData`, `Obj<T>`, or `Exception` |
+| object that can have instance variables | a plain object, a class or module (a singleton class included), a hash, a data object, or an exception; reached through `RObject`, `RClass`, `RModule`, `ClassOrModule`, `ExceptionClass`, `RHash`, `RTypedData`, `Obj<T>`, or `Exception` |
 | inline struct | an object in mruby's `ISTRUCT` layout, holding up to three pointer widths of plain data inside the object itself — no heap payload, no release hook, no instance variables |
 | hidden instance variable | an instance variable of a data object whose name does not begin with `@`, which no Ruby program can read, write, list, or remove; only a caller of the embedder API reaches it |
 | plain object | an instance in the ordinary object layout `Object` and `BasicObject` give their instances, rather than a built-in type's own layout (an exception, a string, a number, …) or a data object's; a class allocates its instances in the layout its superclass allocated in when the class was defined |
@@ -2758,9 +2757,9 @@ as `>= 4.1` or `< 4.1`.
 | prism tree | `mrbgems/mruby-compiler/lib/prism` under the staged mruby source — the path mruby's compiler gem reads its Prism submodule from, holding the selected `prism` commit |
 | wasi toolchain file | `tasks/toolchains/wasi.rake` under the staged mruby source — the wasm32 WASI cross-compile settings, one the staged source already holds that beni did not write or else beni's, activated by a build config via `conf.toolchain :wasi` |
 | compile-flags sidecar | `libmruby.flags.mak`, the per-archive record of the archive's file name, the compiler that built it, the flags that compiler was given, and the libraries it needs linked |
-| configured integer width | the bit width of mruby's integer the bindings a build uses declare — 32 or 64; mruby settles it from the archive's flags and the target, and the documentation bindings carry the 64-bit width of the upstream default configuration |
+| configured integer width | the bit width of mruby's integer the bindings a build uses declare — 32 or 64; mruby decides it from the archive's flags and the target, and the documentation bindings carry the 64-bit width of the upstream default configuration |
 | integer-width metadata | the `links` metadata key `defines_mrb_int64` the `beni-sys` build publishes, reaching a direct dependent's build as `DEP_MRUBY_DEFINES_MRB_INT64` — `true` for a 64-bit configured integer width, `false` for a 32-bit one |
-| configured float width | the bit width of mruby's float the bindings a build uses declare — 32 or 64; mruby settles it from the archive's flags, and the documentation bindings carry the 64-bit width of the upstream default configuration |
+| configured float width | the bit width of mruby's float the bindings a build uses declare — 32 or 64; mruby decides it from the archive's flags, and the documentation bindings carry the 64-bit width of the upstream default configuration |
 | float-width metadata | the `links` metadata key `defines_mrb_float32` the `beni-sys` build publishes, reaching a direct dependent's build as `DEP_MRUBY_DEFINES_MRB_FLOAT32` — `true` for a 32-bit configured float width, `false` for a 64-bit one |
 | debug-hook metadata | `links` key `defines_mrb_debug_hook`, read as `DEP_MRUBY_DEFINES_MRB_DEBUG_HOOK` |
 | bigint archive | an archive built with mruby's `mruby-bigint` gem, so an Integer beyond the configured integer width becomes one of the arbitrary-width tag rather than raising |
@@ -2782,6 +2781,6 @@ as `>= 4.1` or `< 4.1`.
 | capability feature | a cargo feature on the `beni` crate carrying a capability mruby keeps in a gem rather than its core — declared by the consumer rather than probed from the archive, enabled by default, and additive, so enabling one only adds surface |
 | dependency feature | a cargo feature on the `beni` crate carrying the conversions to a third-party Rust crate's types, disabled by default and additive, so enabling one only adds surface |
 | library-internal header | a header mruby stages beside an archive while marking it internal to the library; its declarations are not embedder API, and the typed surface reaches them only under the admission rule |
-| admitted internal symbol | a library-internal header's symbol the typed surface carries because no published symbol delivers its capability — admitted one at a time, recorded with what settles it, and never re-exported raw |
-| declined symbol | public embedder API the typed surface deliberately does not carry, outside the coverage measure and recorded with what settles it |
-| flag-gated symbol | embedder API a build's ABI lacks because a compile-time flag gates it, outside the coverage measure and recorded with what settles it — the gating flag |
+| admitted internal symbol | a library-internal header's symbol the typed surface carries because no published symbol delivers its capability — admitted one at a time, recorded with its reason, and never re-exported raw |
+| declined symbol | public embedder API the typed surface deliberately does not carry, outside the coverage measure and recorded with its reason |
+| flag-gated symbol | embedder API a build's ABI lacks because a compile-time flag gates it, outside the coverage measure and recorded with its reason — the gating flag |
