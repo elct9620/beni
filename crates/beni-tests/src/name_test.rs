@@ -169,7 +169,7 @@ fn the_lazy_record_survives_its_name_given_to_a_global_operation() {
 }
 
 #[test]
-fn a_checked_key_keys_its_namespace_and_converts_into_its_id() {
+fn a_checked_key_keys_its_id_type_and_converts_into_its_id() {
     let mrb = open_mrb();
     let class = mrb.class_object();
     let constant = ConstId::new(&mrb, c"BeniChecked").expect("an uppercase name checks");

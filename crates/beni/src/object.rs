@@ -151,7 +151,7 @@ pub trait Object: ReprValue {
     /// `mrb_iv_foreach`.
     ///
     /// A panic in `body` ends the iteration and propagates; `body` runs
-    /// after the C walk has finished, so the panic never crosses
+    /// after `mrb_iv_foreach` has finished, so the panic never crosses
     /// mruby's frames.
     #[inline]
     fn ivar_foreach<F>(self, mrb: &Mrb, body: F)
@@ -173,8 +173,8 @@ pub trait Object: ReprValue {
         ) -> core::ffi::c_int {
             // SAFETY: `data` is the `&mut Vec<…>` handed to
             // `mrb_iv_foreach` below, borrowed for the duration of
-            // the walk on this same thread; `mrb` is the live state
-            // driving the walk, and protecting into the arena leaves
+            // the iteration on this same thread; `mrb` is the live state
+            // driving the iteration, and protecting into the arena leaves
             // the iv table untouched.
             let pairs: &mut Vec<(crate::Symbol, Value)> =
                 unsafe { &mut *(data as *mut Vec<(crate::Symbol, Value)>) };

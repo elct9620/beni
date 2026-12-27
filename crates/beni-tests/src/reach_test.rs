@@ -112,7 +112,7 @@ fn a_global_outlives_its_removal() {
 }
 
 #[test]
-fn a_walked_hash_value_outlives_the_hash_clearing() {
+fn an_iterated_hash_value_outlives_the_hash_clearing() {
     static DROPS: AtomicUsize = AtomicUsize::new(0);
     let mrb = open_mrb();
     let hash = mrb.hash_new();
@@ -137,7 +137,7 @@ fn a_walked_hash_value_outlives_the_hash_clearing() {
 }
 
 #[test]
-fn a_walk_err_exception_outlives_the_walk() {
+fn an_iteration_err_exception_outlives_the_iteration() {
     static DROPS: AtomicUsize = AtomicUsize::new(0);
     let mrb = open_mrb();
     let hash = mrb.hash_new();
@@ -205,7 +205,7 @@ fn a_pair_conversion_error_outlives_its_map() {
 struct AddsPairs;
 impl TryConvert for AddsPairs {
     fn try_convert(_: Value, mrb: &Mrb) -> Result<Self, Error> {
-        mrb.eval::<Value>("40.times { |i| $beni_walked[[i]] = i }")?;
+        mrb.eval::<Value>("40.times { |i| $beni_iterated[[i]] = i }")?;
         Err(Error::new(mrb, mrb.exception_runtime_error()?, "kept"))
     }
 }
@@ -217,12 +217,12 @@ unsafe impl TryConvertOwned for AddsPairs {}
 /// count of objects leaves none is mruby's own, so each one a heap page holds
 /// runs.
 #[test]
-fn a_pair_conversion_error_outlives_the_walk_noticing_a_change() {
+fn a_pair_conversion_error_outlives_the_iteration_noticing_a_change() {
     const HEAP_PAGE_OBJECTS: usize = 1024;
     for objects in 0..HEAP_PAGE_OBJECTS {
         let mrb = open_mrb();
         let hash: Value = mrb
-            .eval("$beni_walked = { 1 => 2 }")
+            .eval("$beni_iterated = { 1 => 2 }")
             .expect("the hash is built");
         for _ in 0..objects {
             let _scope = mrb.arena_scope();
@@ -302,7 +302,7 @@ fn a_lazy_value_outlives_a_program_clearing_every_array() {
 }
 
 #[test]
-fn a_walk_visits_every_pair_after_a_visit_clears_every_array() {
+fn an_iteration_visits_every_pair_after_a_visit_clears_every_array() {
     let mrb = open_mrb();
     let hash = mrb.hash_new();
     for (key, val) in [(1, "one"), (2, "two")] {

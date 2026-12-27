@@ -499,7 +499,7 @@ fn foreach_handles_a_visit_adding_a_pair_as_the_release_does() {
 }
 
 /// An owned target whose conversion re-enters the VM to delete the pair
-/// keyed `"c"` from the hash `$beni_walked` names.
+/// keyed `"c"` from the hash `$beni_iterated` names.
 struct DeletingOnConvert;
 
 impl beni::TryConvert for DeletingOnConvert {
@@ -507,7 +507,7 @@ impl beni::TryConvert for DeletingOnConvert {
         let mut cxt =
             beni::Ccontext::new(mrb).expect("allocating the compiler context must succeed");
         cxt.filename(c"deleting_on_convert.rb");
-        cxt.load_nstring::<beni::Value>(b"$beni_walked.delete('c')")
+        cxt.load_nstring::<beni::Value>(b"$beni_iterated.delete('c')")
             .expect("the delete runs");
         i32::try_convert(val, mrb)?;
         Ok(Self)
@@ -521,7 +521,7 @@ unsafe impl beni::TryConvertOwned for DeletingOnConvert {}
 fn a_map_conversion_changing_the_pair_count_behaves_as_the_release_does() {
     let mrb = open_mrb();
     let hash = abc_hash(&mrb);
-    mrb.gv_set(c"$beni_walked", hash.as_value())
+    mrb.gv_set(c"$beni_iterated", hash.as_value())
         .expect("binding the global succeeds");
 
     let result = hash
@@ -641,7 +641,7 @@ fn a_visit_swapping_pairs_hands_over_only_pairs_the_hash_held() {
 /// How far an iteration over a three-pair hash grows the arena when its
 /// closure creates `per_visit` strings on each visit and, when `fails`,
 /// ends the iteration on the first visit with an exception.
-fn arena_growth_of_walk(per_visit: usize, fails: bool) -> core::ffi::c_int {
+fn arena_growth_of_iteration(per_visit: usize, fails: bool) -> core::ffi::c_int {
     use beni::ForEach;
 
     let mrb = open_mrb();
@@ -667,19 +667,22 @@ fn arena_growth_of_walk(per_visit: usize, fails: bool) -> core::ffi::c_int {
 }
 
 #[test]
-fn a_visits_own_values_do_not_outlast_the_walk() {
+fn a_visits_own_values_do_not_outlast_the_iteration() {
     assert_eq!(
-        arena_growth_of_walk(8, false),
-        arena_growth_of_walk(0, false)
+        arena_growth_of_iteration(8, false),
+        arena_growth_of_iteration(0, false)
     );
-    assert_eq!(arena_growth_of_walk(8, true), arena_growth_of_walk(0, true));
+    assert_eq!(
+        arena_growth_of_iteration(8, true),
+        arena_growth_of_iteration(0, true)
+    );
 }
 
 #[test]
 fn an_exception_a_visit_returns_stays_held_past_the_iteration() {
     assert_eq!(
-        arena_growth_of_walk(8, true),
-        arena_growth_of_walk(0, false) + 1,
+        arena_growth_of_iteration(8, true),
+        arena_growth_of_iteration(0, false) + 1,
         "the iteration keeps exactly the exception it returns"
     );
 }

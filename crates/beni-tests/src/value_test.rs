@@ -1722,7 +1722,7 @@ fn ivar_foreach_resumes_a_closure_panic_on_the_rust_side() {
         .copied()
         .expect("the original panic payload survives the round-trip");
     assert_eq!(msg, "boom in ivar_foreach closure");
-    // The walk stopped at the first variable rather than running on.
+    // The iteration stopped at the first variable rather than running on.
     assert_eq!(visited.get(), 1);
 
     // The VM survives the caught panic.

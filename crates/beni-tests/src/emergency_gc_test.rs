@@ -227,7 +227,7 @@ fn allocate(_mrb: &Mrb, _self: Value) -> bool {
 }
 
 #[test]
-fn an_object_space_walk_goes_on_past_an_allocation_finding_no_memory() {
+fn an_object_space_iteration_goes_on_past_an_allocation_finding_no_memory() {
     let mrb = open_mrb();
     leave_garbage(&mrb, false);
     mrb.class_object()
