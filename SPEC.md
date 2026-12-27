@@ -1805,9 +1805,10 @@ Both numbers are `i32`: mruby folds a hash code to 32 bits, and an `i64` convert
 |---|---|---|
 | `class` (required) | the type | the constant path its values wrap as |
 | `name` | the type | the data type's name; defaults to the `class` path |
+| `free_immediately` | the type | a bare word: the type's data type is declared `free_immediately` |
 | `class` | an enum variant | that variant wraps as this class: the type's class or a subclass |
 
-Every other enum variant wraps as the type's class. Each attribute is a string holding no NUL byte. Every other attribute is a compile error, `magnus`'s `mark`, `size`, `compact`, `free_immediately`, `wb_protected`, `frozen_shareable`, `unsafe_generics`, and `opaque_attr_reader` included. A type with generic parameters or lifetimes is a compile error too.
+Every other enum variant wraps as the type's class. `class` and `name` are strings holding no NUL byte. Every other attribute is a compile error, `magnus`'s `mark`, `size`, `compact`, `wb_protected`, `frozen_shareable`, `unsafe_generics`, and `opaque_attr_reader` included. A type with generic parameters or lifetimes is a compile error too.
 
 ##### Class path resolution
 
@@ -2039,6 +2040,27 @@ The consumer installs the allocator as the process's global one; beni installs n
 
 The collector ignores requests while it is disabled, while an `ObjectSpace` walk runs, and while it releases a payload.
 
+##### Kept payloads
+
+A Rust allocation may run anywhere, under a lock or a `RefCell` borrow a payload's `Drop` takes too. A collection it starts therefore runs no `Drop` the type's author has not declared safe there.
+
+| Payload such a collection releases | Its `Drop` |
+|---|---|
+| a type with nothing to drop | none; its memory is free for the second try |
+| a type declared `free_immediately` | runs in the collection |
+| any other | kept until its interpreter is next used |
+
+A kept payload is dropped at the first of these. Each is a call the consumer makes on that interpreter, and any of them may run a payload's `Drop`.
+
+| Call | Kept payloads |
+|---|---|
+| a closure of the interpreter ends | dropped before `with_emergency_gc` returns, panics, or raises |
+| a payload with a `Drop` is wrapped | dropped before the wrap |
+| `Mrb::gc_start` | dropped after the cycle |
+| the interpreter closes | dropped before the close |
+
+`DataType::free_immediately` makes the declaration, mirroring `magnus`'s `DataTypeBuilder::free_immediately`. It suits a `Drop` that takes no lock and no borrow. Every other collection drops each payload as it releases it, declared or not.
+
 ##### Emergency collection closures
 
 Once the closure ends in one of these ways, a later failed allocation on its thread collects what it would have before the closure ran.
@@ -2051,12 +2073,7 @@ Once the closure ends in one of these ways, a later failed allocation on its thr
 
 A value handed to Rust inside the closure counts as handed over where `with_emergency_gc` was called.
 
-The consumer upholds two rules, as any allocation in the closure may release payloads.
-
-| Rule | Otherwise |
-|---|---|
-| no code in the closure allocates while holding a lock that a payload's `Drop` takes | the thread deadlocks |
-| after another interpreter's exception leaves the closure, this one is closed on the same thread | undefined behavior on that thread's next failed allocation |
+The consumer upholds one closing rule. After another interpreter's exception leaves the closure, this one is closed on the same thread. Otherwise that thread's next failed allocation is undefined behavior.
 
 ##### Heap regions
 
