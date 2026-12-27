@@ -162,9 +162,9 @@ Branch from `main` as `maintain/<lens>/<symbol>`, then:
 
 1. `coding:inspect` with the intent sentence as its target — check the scope against the
    code before writing anything.
-2. Implement: `coding:write` when the change adds a capability to the typed surface,
-   `coding:refactor` when it only restructures what is already there. Where SPEC is
-   silent, extend SPEC first and implement against it.
+2. Implement with `coding:write`, whether the change adds a capability to the typed
+   surface or only restructures what is already there. Where SPEC is silent, extend SPEC
+   first and implement against it.
 3. Record the graduation in `.api_coverage.yml` — the C symbol and the public Rust item
    that binds it. A graduation the manifest does not record is unfinished, and the
    PostToolUse hook regenerates `docs/api_coverage.md` from this edit.
@@ -173,7 +173,7 @@ Branch from `main` as `maintain/<lens>/<symbol>`, then:
    change compiles.
 5. `coding:inspect` again with the same target. A confirmed work list is now in context,
    so this pass asks nothing and ends the run on drift or a fresh ambiguity.
-6. `coding:refactor` over what was written, leaving nothing for the next reader to clean.
+6. `coding:write` once more, as a refactor of what was written, leaving nothing for the next reader to clean.
 7. `git:commit`.
 
 ### 7. Check the budget
