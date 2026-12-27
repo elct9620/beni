@@ -322,11 +322,13 @@ impl RHash {
     {
         let mut pairs = C::default();
         self.walk(mrb, None, |key, val| {
-            let _held_while_converting = mrb.arena_scope();
-            let key = K::try_convert(mrb.gc_protect(key), mrb)?;
-            let val = V::try_convert(mrb.gc_protect(val), mrb)?;
-            pairs.extend(core::iter::once((key, val)));
-            Ok(ForEach::Continue)
+            let scope = mrb.arena_scope();
+            let converted = K::try_convert(mrb.gc_protect(key), mrb).and_then(|key| {
+                let val = V::try_convert(mrb.gc_protect(val), mrb)?;
+                pairs.extend(core::iter::once((key, val)));
+                Ok(())
+            });
+            scope.escape(converted).map(|()| ForEach::Continue)
         })?;
         Ok(pairs)
     }

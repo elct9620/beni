@@ -6,7 +6,10 @@ use crate::support::{open_mrb, reuse_freed_slots};
 use beni::prelude::*;
 use beni::value::BoxValue;
 use beni::value::Lazy;
-use beni::{ForEach, IntoValue, Mrb, RObject, RString, ReprValue, TryIntoValue, TypedData, Value};
+use beni::{
+    Error, ForEach, IntoValue, Mrb, RObject, RString, ReprValue, TryConvert, TryConvertOwned,
+    TryIntoValue, TypedData, Value,
+};
 use core::sync::atomic::{AtomicUsize, Ordering};
 use std::collections::HashMap;
 
@@ -195,6 +198,41 @@ fn a_pair_conversion_error_outlives_its_map() {
     assert_eq!(read.message(&mrb), "String cannot be converted to Integer");
     assert_eq!(key.message(&mrb), "array size too big");
     assert_eq!(value.message(&mrb), "array size too big");
+}
+
+/// Converts from nothing, adding pairs to the Hash it is read from first.
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct AddsPairs;
+impl TryConvert for AddsPairs {
+    fn try_convert(_: Value, mrb: &Mrb) -> Result<Self, Error> {
+        mrb.eval::<Value>("40.times { |i| $beni_walked[[i]] = i }")?;
+        Err(Error::new(mrb, mrb.exception_runtime_error()?, "kept"))
+    }
+}
+// SAFETY: it holds no value.
+unsafe impl TryConvertOwned for AddsPairs {}
+
+/// The walk raises "hash modified" after the conversion failed, and building
+/// that exception collects when the heap has no slot left. Which count of
+/// objects leaves none is mruby's own, so each one a heap page holds runs.
+#[test]
+fn a_pair_conversion_error_outlives_the_walk_noticing_a_change() {
+    const HEAP_PAGE_OBJECTS: usize = 1024;
+    for objects in 0..HEAP_PAGE_OBJECTS {
+        let mrb = open_mrb();
+        let hash: Value = mrb
+            .eval("$beni_walked = { 1 => 2 }")
+            .expect("the hash is built");
+        for _ in 0..objects {
+            let _scope = mrb.arena_scope();
+            mrb.ary_new();
+        }
+
+        let err = <HashMap<i32, AddsPairs>>::try_convert(hash, &mrb)
+            .expect_err("the value never converts");
+
+        assert_eq!(err.message(&mrb), "kept", "after {objects} objects");
+    }
 }
 
 #[test]
