@@ -110,7 +110,7 @@ impl Mrb {
         let mrb = self.as_ptr();
         // SAFETY: `self` is alive, and `exc` is NULL or the exception being
         // raised, which nothing reclaims while collection is off.
-        let (was_disabled, raising) = unsafe {
+        let (was_disabled, prev_exc) = unsafe {
             (
                 sys::mrb_gc_disable_func(mrb),
                 core::mem::replace(&mut (*mrb).exc, core::ptr::null_mut()),
@@ -121,7 +121,7 @@ impl Mrb {
         });
         // SAFETY: as above.
         unsafe {
-            (*mrb).exc = raising;
+            (*mrb).exc = prev_exc;
             if !was_disabled {
                 sys::mrb_gc_enable_func(mrb);
             }
