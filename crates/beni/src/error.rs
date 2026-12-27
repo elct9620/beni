@@ -62,7 +62,7 @@ impl Error {
             return Vec::new();
         };
         frames
-            .entries(mrb)
+            .iter(mrb)
             .map(|frame| frame.string_lossy(mrb))
             .collect()
     }

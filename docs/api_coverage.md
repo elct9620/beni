@@ -373,7 +373,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_hash_dup` | fn | ✅ | ✅ | `RHash::dup` |
 | `mrb_hash_empty_p` | fn | ✅ | ✅ | `RHash::is_empty` |
 | `mrb_hash_fetch` | fn | ✅ | ✅ | `RHash::lookup2` |
-| `mrb_hash_foreach` | fn | ✅ | ✅ | `RHash::foreach` — magnus's shape: each pair converted through `TryConvert`, the closure returning `ForEach::{Continue,Stop}` or an `Err` (magnus's `Delete` is dropped: mruby's foreach has no delete path); a closure `Err` or panic stops the walk and surfaces as `Err`; a visit that changes the pairs ends the walk where mruby's walk raises for it (below mruby 4.1 the walk runs over a copy of the pairs, since mruby's own walk overruns a deletion ahead of it); `RHash::to_hash_map` / `to_btree_map` convert each pair inside the same walk |
+| `mrb_hash_foreach` | fn | ✅ | ✅ | `RHash::foreach` — magnus's shape: each pair converted through `TryConvert`, the closure returning `ForEach::{Continue,Stop}` or an `Err` (magnus's `Delete` is dropped: mruby's foreach has no delete path); a closure `Err` or panic stops the iteration and is returned as `Err`; a visit that changes the pairs ends the iteration where `mrb_hash_foreach` raises for it (below mruby 4.1 the iteration runs over a copy of the pairs, since `mrb_hash_foreach` overruns a deletion ahead of it); `RHash::to_hash_map` / `to_btree_map` convert each pair inside the same iteration |
 | `mrb_hash_get` | fn | ✅ | ✅ | `RHash::aref` |
 | `mrb_hash_key_p` | fn | ✅ | ✅ | `RHash::has_key` |
 | `mrb_hash_keys` | fn | ✅ | ✅ | `RHash::keys` |
@@ -579,7 +579,7 @@ covered (✅); the Via column names the surface that covers each one.
 | `H` | ✅ | scan_args + TryConvert<RHash> |
 | `s` | ✅ | scan_args + RString::to_bytes, or a copy of RString::as_slice |
 | `z` | ✅ | scan_args + RString::to_c_string |
-| `a` | ✅ | scan_args + RArray::entries |
+| `a` | ✅ | scan_args + RArray::iter |
 | `c` | ✅ | scan_args + FromValue<RClass> / FromValue<RModule> |
 | `f` | ✅ | scan_args + TryConvert<f64> / TryConvert<Float> |
 | `i` | ✅ | scan_args + TryConvert<i64> / TryConvert<Integer> |
@@ -623,7 +623,7 @@ Rust-native surface with no 1:1 mruby C API — not part of the ratio.
 | `Immediates` | Cached qnil/qtrue/qfalse/qundef singletons over `mrb_nil_value` / `mrb_true_value` / `mrb_false_value` / `mrb_undef_value`. |
 | `IntoId` | The symbol-or-name key, magnus's `IntoId`: resolves a `&CStr`, a Rust string, an `Id`, or a `Symbol` to the `Id` every name-keyed operation routes through mruby's `_id`-suffixed C variant with. Binds no C symbol of its own — it composes the interns — and is what keeps the raw id out of those operations' signatures. |
 | `ParseMessage` | One compiler diagnostic's line, column, and text, read through accessors. mruby publishes `struct mrb_parser_message` as a parser field rather than through any call, so there is no C API to bind: the typed surface copies the slot out while the parser is alive and hands back an owned value that outlives it. `Ccontext::load_nstring` returns the first recorded error as `Error::Syntax`, and `Ccontext::warnings` returns the load's warnings. |
-| `RArray::entries` | `ExactSizeIterator` walk of an array by C-level index: composes the already-graduated `RArray::entry` (`mrb_ary_entry`) and `RArray::len` (`RARRAY_LEN`) over a length snapshot taken when the walk begins, binding no new C symbol. A live view rather than a content snapshot — a re-entrant mutation is only partly visible, and a position the array no longer reaches reads `nil` — dispatching no Ruby, the idiomatic Rust surface over mruby's caller-side index loop (which the C API has no iterator primitive for). |
+| `RArray::iter` | Rust's iterator over mruby's caller-side index loop, for which the C API has no iterator primitive: reads each element as `RArray::entry` (`mrb_ary_entry`) does, over the length `RArray::len` (`RARRAY_LEN`) gives at the start. It reads the array itself, where magnus's `into_iter` reads a copy. Binds no new C symbol. |
 | `RString::new_frozen` | magnus's frozen copy, whose CRuby call `rb_str_new_frozen` mruby has no counterpart for: composes the already-graduated `RString::dup` (`mrb_str_dup`) and `ReprValue::freeze` (`mrb_obj_freeze`), returning the string itself when it is already frozen, as the CRuby call does. |
 | `ReprValue` | Sealed trait over every typed handle that stands for a value, magnus's `ReprValue`: `as_value` returns that value — a class handle boxing its class through `mrb_obj_value` — and `sys::AsRawValue` reads the raw form out of any of them. Binds no C symbol of its own. |
 | `Tagged handles` | `RStruct`, `RSet`, `RRational` and `RComplex` downcast on the struct, set, rational and complex tags their gems allocate, which mruby gives no `mrb_*_p` macro; with the macro-backed handles they make every tag a typed caller can hold convertible into a handle. |

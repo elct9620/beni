@@ -202,7 +202,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RArray::from_value_unchecked;
     let _ = RArray::push::<Value>;
     let _ = RArray::entry::<Value>;
-    let _ = RArray::entries;
+    let _ = RArray::iter;
     let _ = RArray::to_vec::<i64>;
     let _ = RArray::to_array::<i64, 1>;
     let _ = RArray::len;

@@ -464,19 +464,18 @@ impl RArray {
         self.len() == 0
     }
 
-    /// Walk the elements by C-level index — repeated `entry` reads over a
-    /// length snapshot taken here, never a Ruby `#each` / `#[]` dispatch.
-    /// Reach for it when a walk must not dispatch Ruby.
+    /// An iterator over the elements, each read by index as `entry` reads
+    /// it, never through Ruby's `#each` or `#[]`. The length is fixed here.
     ///
-    /// This is a live view, not a content snapshot: a re-entrant mutation
-    /// during the walk is only partly visible — an element appended past the
-    /// snapshot length is not visited, a position the array no longer reaches
-    /// reads `nil`, and a position whose element changed reads its current
-    /// value. Capture the elements as they stand by duplicating the array
-    /// first.
+    /// It reads the array itself, where magnus's `into_iter` reads a copy. So
+    /// a change made during the iteration shows in part: an element appended
+    /// past the fixed length is not visited, a position the array no longer
+    /// reaches reads `nil`, and a position whose element changed reads its
+    /// current value. Duplicate the array first to iterate over the elements
+    /// as they stand.
     #[inline]
-    pub fn entries(self, mrb: &Mrb) -> Entries<'_> {
-        Entries {
+    pub fn iter(self, mrb: &Mrb) -> Iter<'_> {
+        Iter {
             mrb,
             ary: self,
             idx: 0,
@@ -509,7 +508,7 @@ impl RArray {
         if self.len() != N {
             return Err(length_error(mrb, N));
         }
-        self.entries(mrb)
+        self.iter(mrb)
             .map(|v| T::try_convert(v, mrb))
             .collect::<Result<Vec<T>, Error>>()?
             .try_into()
@@ -517,19 +516,17 @@ impl RArray {
     }
 }
 
-/// Iterator returned by `RArray::entries`. Reads each slot through `entry`
-/// against the length fixed when the walk began, yielding `nil` for any
-/// position the array no longer reaches. `ExactSizeIterator` reports that
-/// fixed length: exactly as many items as the array held at the walk's
-/// start, regardless of a mutation during it.
-pub struct Entries<'mrb> {
+/// The iterator `RArray::iter` returns. It yields as many elements as the
+/// array held when the iteration began, `nil` for a position the array no
+/// longer reaches.
+pub struct Iter<'mrb> {
     mrb: &'mrb Mrb,
     ary: RArray,
     idx: usize,
     len: usize,
 }
 
-impl Iterator for Entries<'_> {
+impl Iterator for Iter<'_> {
     type Item = Value;
 
     #[inline]
@@ -549,7 +546,7 @@ impl Iterator for Entries<'_> {
     }
 }
 
-impl ExactSizeIterator for Entries<'_> {}
+impl ExactSizeIterator for Iter<'_> {}
 
 crate::value::value_backed_repr!(RArray);
 

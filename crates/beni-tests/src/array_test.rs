@@ -581,7 +581,7 @@ fn join_rejects_a_recursive_array() {
 #[test]
 fn join_holds_an_array_an_element_drops() {
     // The element's to_s takes the inner array out of the outer one and
-    // collects, while the walk is still inside the inner array.
+    // collects, while the iteration is still inside the inner array.
     let source: &[u8] = br#"
         class DropsInner
           def initialize(outer); @outer = outer; end
@@ -610,7 +610,7 @@ fn join_holds_an_array_an_element_drops() {
 
 #[test]
 fn join_holds_an_array_an_element_adds_and_then_drops() {
-    // One element's to_s puts a new array in a slot the walk has yet to
+    // One element's to_s puts a new array in a slot the iteration has yet to
     // reach; an element of that array takes it back out and collects.
     let source: &[u8] = br#"
         class DropsSlot
@@ -708,16 +708,16 @@ fn remaining_mutators_surface_frozen_receiver_as_err() {
 }
 
 #[test]
-fn entries_visits_nothing_for_an_empty_array() {
+fn iter_visits_nothing_for_an_empty_array() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
 
-    // A length-0 walk yields no elements at all.
-    assert_eq!(ary.entries(&mrb).count(), 0);
+    // A length-0 iteration yields no elements at all.
+    assert_eq!(ary.iter(&mrb).count(), 0);
 }
 
 #[test]
-fn entries_walks_elements_first_to_last() {
+fn iter_visits_elements_first_to_last() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
     for n in [1, 2, 3] {
@@ -725,15 +725,15 @@ fn entries_walks_elements_first_to_last() {
             .expect("push succeeds");
     }
 
-    // The count is exact up front (ExactSizeIterator), and the walk reads
-    // the slots from the first to the last in order.
-    assert_eq!(ary.entries(&mrb).len(), 3);
-    let rendered: Vec<String> = ary.entries(&mrb).map(|v| v.to_string(&mrb)).collect();
+    // The count is exact up front (ExactSizeIterator), and the iteration
+    // reads the slots from the first to the last in order.
+    assert_eq!(ary.iter(&mrb).len(), 3);
+    let rendered: Vec<String> = ary.iter(&mrb).map(|v| v.to_string(&mrb)).collect();
     assert_eq!(rendered, ["1", "2", "3"]);
 }
 
 #[test]
-fn entries_snapshots_the_length_so_a_shrink_reads_nil_past_the_new_end() {
+fn iter_fixes_the_length_so_a_shrink_reads_nil_past_the_new_end() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
     for n in [1, 2, 3] {
@@ -741,14 +741,14 @@ fn entries_snapshots_the_length_so_a_shrink_reads_nil_past_the_new_end() {
             .expect("push succeeds");
     }
 
-    // The walk fixes its length at 3 when it begins. Shrinking the array
-    // to one element mid-walk does not shorten the walk: the first slot
-    // reads its live value, and the two positions the array no longer
+    // The iteration fixes its length at 3 when it begins. Shrinking the array
+    // to one element mid-iteration does not shorten the iteration: the first
+    // slot reads its live value, and the two positions the array no longer
     // reaches read nil. Re-reading the length each step would instead have
     // stopped after the single live element.
-    let mut walk = ary.entries(&mrb);
+    let mut iter = ary.iter(&mrb);
     assert_eq!(
-        walk.next()
+        iter.next()
             .expect("the first slot is visited")
             .to_string(&mrb),
         "1"
@@ -758,30 +758,30 @@ fn entries_snapshots_the_length_so_a_shrink_reads_nil_past_the_new_end() {
     ary.pop::<beni::Value>(&mrb).expect("pop succeeds");
     assert_eq!(ary.len(), 1);
 
-    assert!(walk
+    assert!(iter
         .next()
         .expect("the second slot is still visited")
         .is_nil());
-    assert!(walk
+    assert!(iter
         .next()
         .expect("the third slot is still visited")
         .is_nil());
-    assert!(walk.next().is_none());
+    assert!(iter.next().is_none());
 }
 
 #[test]
-fn entries_does_not_visit_elements_appended_after_the_walk_begins() {
+fn iter_does_not_visit_elements_appended_after_it_begins() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
     ary.push(&mrb, 1i32.into_value(&mrb))
         .expect("push succeeds");
 
-    // The walk fixes its length at 1 when it begins. Growing the array
-    // mid-walk does not lengthen the walk: it ends after the one element
-    // present at the start, never reaching the appended tail.
-    let mut walk = ary.entries(&mrb);
+    // The iteration fixes its length at 1 when it begins. Growing the array
+    // mid-iteration does not lengthen the iteration: it ends after the one
+    // element present at the start, never reaching the appended tail.
+    let mut iter = ary.iter(&mrb);
     assert_eq!(
-        walk.next()
+        iter.next()
             .expect("the first slot is visited")
             .to_string(&mrb),
         "1"
@@ -793,11 +793,11 @@ fn entries_does_not_visit_elements_appended_after_the_walk_begins() {
     }
     assert_eq!(ary.len(), 3);
 
-    assert!(walk.next().is_none());
+    assert!(iter.next().is_none());
 }
 
 #[test]
-fn entries_reads_a_slot_changed_mid_walk_as_its_current_value() {
+fn iter_reads_a_slot_changed_mid_iteration_as_its_current_value() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
     for n in [1, 2, 3] {
@@ -805,13 +805,13 @@ fn entries_reads_a_slot_changed_mid_walk_as_its_current_value() {
             .expect("push succeeds");
     }
 
-    // The walk reads each slot live, not from a snapshot taken at the
-    // start. Overwriting a not-yet-visited slot mid-walk therefore
-    // surfaces its current value when the walk reaches it — a content
+    // The iteration reads each slot live, not from a snapshot taken at the
+    // start. Overwriting a not-yet-visited slot mid-iteration therefore
+    // surfaces its current value when the iteration reaches it — a content
     // snapshot would instead yield the value the slot held at the start.
-    let mut walk = ary.entries(&mrb);
+    let mut iter = ary.iter(&mrb);
     assert_eq!(
-        walk.next()
+        iter.next()
             .expect("the first slot is visited")
             .to_string(&mrb),
         "1"
@@ -821,18 +821,18 @@ fn entries_reads_a_slot_changed_mid_walk_as_its_current_value() {
         .expect("an in-range store succeeds");
 
     assert_eq!(
-        walk.next()
+        iter.next()
             .expect("the second slot is visited")
             .to_string(&mrb),
         "2"
     );
     assert_eq!(
-        walk.next()
+        iter.next()
             .expect("the third slot is visited")
             .to_string(&mrb),
         "changed"
     );
-    assert!(walk.next().is_none());
+    assert!(iter.next().is_none());
 }
 
 #[test]
