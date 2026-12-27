@@ -152,7 +152,7 @@ fn assert_data_class_rejected(mrb: &beni::Mrb, err: beni::Error) {
 #[test]
 fn a_data_class_rejects_a_singleton_class_so_no_data_object_shares_it() {
     let mrb = open_mrb();
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"data_singleton_test.rb");
     let owner = cxt
         .load_nstring(b"Object.new")

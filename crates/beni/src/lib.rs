@@ -68,10 +68,10 @@
 //!
 //! ## Cargo features
 //!
-//! `compiler`, on by default, carries what mruby keeps in its compiler
-//! gem: the `Ccontext` compile context and `Mrb::eval`. Turn
-//! default features off to embed mruby without compiling Ruby at run
-//! time — loading precompiled bytecode needs no compiler and stays.
+//! `compiler`, on by default, carries what mruby keeps in its compiler gem:
+//! the `Ccontext` compiler context and `Mrb::eval`. Turn default features off
+//! to embed mruby without compiling Ruby at run time — loading precompiled
+//! bytecode needs no compiler and stays.
 //!
 //! `fiber`, on by default, carries what mruby keeps in its fiber gem:
 //! creating, resuming, and yielding fibers.

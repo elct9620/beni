@@ -232,7 +232,7 @@ fn define_error_yields_an_exception_class_ruby_code_rescues() {
     mrb.class_object()
         .define_method(&mrb, c"beni_raise", beni::method!(raise_own_error, 0))
         .expect("registering the raising method must succeed");
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"define_error_test.rb");
     let got = cxt
         .load_nstring::<beni::Value>(

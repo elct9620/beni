@@ -234,13 +234,13 @@ fn an_object_space_walk_goes_on_past_an_allocation_finding_no_memory() {
         .define_method(&mrb, c"allocate_now", beni::method!(allocate, 0))
         .expect("defining a method must succeed");
 
-    let walked: bool = mrb
+    let result: bool = mrb
         .with_emergency_gc(|| {
             mrb.eval("n = 0; ObjectSpace.each_object(Class) { allocate_now; n += 1 }; n > 5")
         })
-        .expect("the walk ends");
+        .expect("the iteration ends");
 
-    assert!(walked);
+    assert!(result);
 }
 
 /// mruby 4.0's own allocation collects nothing once the collector is

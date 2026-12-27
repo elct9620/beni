@@ -73,7 +73,8 @@ pub fn hashes_on_the_heap(mrb: &Mrb) -> usize {
         obj: *mut beni::sys::RBasic,
         data: *mut core::ffi::c_void,
     ) -> core::ffi::c_int {
-        // SAFETY: the walk hands each heap object, boxed as the value it is.
+        // SAFETY: the iteration hands each heap object, boxed as the value it
+        // is.
         let value = unsafe {
             <Value as beni::sys::FromRawValue>::from_raw(beni::sys::mrb_obj_value(obj.cast()))
         };
@@ -85,7 +86,7 @@ pub fn hashes_on_the_heap(mrb: &Mrb) -> usize {
     }
     let mut hashes = 0usize;
     // SAFETY: `mrb` is alive; the callback reads each object and writes
-    // only the counter, which outlives the walk.
+    // only the counter, which outlives the iteration.
     unsafe {
         beni::sys::mrb_objspace_each_objects(
             mrb.as_ptr(),

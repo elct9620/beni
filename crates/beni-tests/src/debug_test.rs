@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 /// Run `source` under the file name the tests read back.
 fn run(mrb: &Mrb, source: &str) -> Result<Value, Error> {
     Ccontext::new(mrb)
-        .expect("allocating the compile context must succeed")
+        .expect("allocating the compiler context must succeed")
         .filename(c"debug_test.rb")
         .load_nstring(source.as_bytes())
 }
@@ -58,7 +58,7 @@ fn the_hook_reads_each_line_and_the_file_running_it() {
 fn bytecode_dumped_without_its_lines_has_no_place_and_no_locals() {
     let mut mrb = open_mrb();
     let bytes = Ccontext::new(&mrb)
-        .expect("allocating the compile context must succeed")
+        .expect("allocating the compiler context must succeed")
         .filename(c"debug_test.rb")
         .generate_code(b"a = 1\nb = a + 1\n")
         .expect("the source compiles")

@@ -159,8 +159,8 @@ pub trait Object: ReprValue {
         F: FnMut(crate::Symbol, Value) -> crate::ForEach,
     {
         // Snapshot the (name, value) pairs before any caller code
-        // runs: the C foreach walks the live iv table, which `body`
-        // re-entering the VM could free and reallocate mid-walk, so
+        // runs: `mrb_iv_foreach` reads the live iv table, which `body`
+        // re-entering the VM could free and reallocate meanwhile, so
         // `body` only ever runs against this collected copy. Each
         // value is arena-protected as it is collected — the holder
         // stops referencing a value `body` removes, and the snapshot
@@ -201,7 +201,7 @@ pub trait Object: ReprValue {
             );
         }
         if self.as_value().tag() != sys::MRB_TT_CDATA {
-            pairs.retain(|&(name, _)| crate::symbol::Namespace::Ivar.allows(mrb, name.into()));
+            pairs.retain(|&(name, _)| crate::symbol::IdType::Ivar.allows(mrb, name.into()));
         }
         let mut body = body;
         for (name, val) in pairs {
@@ -254,6 +254,6 @@ fn ivar_key<K: IntoId>(mrb: &Mrb, holder: Value, name: K) -> Result<crate::Id, E
     if holder.tag() == sys::MRB_TT_CDATA {
         name.into_id(mrb)
     } else {
-        crate::symbol::key(mrb, crate::symbol::Namespace::Ivar, name)
+        crate::symbol::key(mrb, crate::symbol::IdType::Ivar, name)
     }
 }

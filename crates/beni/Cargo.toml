@@ -43,7 +43,7 @@ crate-type = ["rlib"]
 # surface, and every one is on by default.
 [features]
 default = ["compiler", "fiber"]
-# `compiler` — mruby's compiler gem: the compile context and the loads
+# `compiler` — mruby's compiler gem: the compiler context and the loads
 # that compile Ruby source into the running interpreter. A consumer that
 # never compiles Ruby at run time turns default features off; loading
 # precompiled bytecode needs no compiler and stays outside it.

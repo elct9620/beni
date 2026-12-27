@@ -70,7 +70,7 @@ fn a_held_value_outlives_the_scope_that_computed_it() {
     assert!(Lazy::try_get_inner(&PROBE, &mrb).is_some());
 }
 
-/// The globals a guest program enumerates.
+/// The globals a Ruby program enumerates.
 fn enumerated_globals(mrb: &beni::Mrb) -> Vec<String> {
     let names = mrb
         .eval::<beni::Value>("global_variables.map(&:to_s)")

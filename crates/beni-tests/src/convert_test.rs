@@ -110,7 +110,7 @@ fn container_downcasts_discriminate_by_tag() {
 #[test]
 fn container_downcast_includes_subclass_instances() {
     let mrb = open_mrb();
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"convert_test.rb");
 
     let sub = cxt
@@ -139,7 +139,7 @@ fn container_downcast_includes_subclass_instances() {
 #[test]
 fn class_family_downcasts_accept_exactly_their_own_tags() {
     let mrb = open_mrb();
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"convert_test.rb");
 
     // (source, converts into a class handle, converts into a module handle)
@@ -198,7 +198,7 @@ fn every_class_family_handle_round_trips_through_its_value() {
 #[test]
 fn exception_class_downcast_accepts_exactly_exception_classes() {
     let mrb = open_mrb();
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"exception_class_test.rb");
 
     for (source, is_exception_class) in [

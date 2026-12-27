@@ -127,12 +127,12 @@ fn a_walked_hash_value_outlives_the_hash_clearing() {
         read = val;
         Ok(ForEach::Continue)
     })
-    .expect("walking an unmodified hash must succeed");
+    .expect("iterating over an unmodified hash must succeed");
     hash.clear(&mrb)
         .expect("clearing an unfrozen hash must succeed");
     mrb.gc_start();
 
-    assert_held(&DROPS, "a walked hash value");
+    assert_held(&DROPS, "an iterated hash value");
     assert!(!read.is_nil());
 }
 
@@ -154,7 +154,7 @@ fn a_walk_err_exception_outlives_the_walk() {
         .expect_err("the closure's Err surfaces");
     mrb.gc_start();
 
-    assert_held(&DROPS, "a walk's Err exception");
+    assert_held(&DROPS, "an iteration's Err exception");
     assert!(matches!(err, beni::Error::Exception(_)));
 }
 
@@ -212,9 +212,10 @@ impl TryConvert for AddsPairs {
 // SAFETY: it holds no value.
 unsafe impl TryConvertOwned for AddsPairs {}
 
-/// The walk raises "hash modified" after the conversion failed, and building
-/// that exception collects when the heap has no slot left. Which count of
-/// objects leaves none is mruby's own, so each one a heap page holds runs.
+/// The iteration raises "hash modified" after the conversion failed, and
+/// building that exception collects when the heap has no slot left. Which
+/// count of objects leaves none is mruby's own, so each one a heap page holds
+/// runs.
 #[test]
 fn a_pair_conversion_error_outlives_the_walk_noticing_a_change() {
     const HEAP_PAGE_OBJECTS: usize = 1024;
@@ -266,7 +267,7 @@ fn a_raised_exception_outlives_its_clearing() {
 /// survive both.
 fn clear_every_reachable_array(mrb: &Mrb) {
     mrb.eval::<beni::Value>("ObjectSpace.each_object(Array) { |a| a.clear unless a.frozen? }")
-        .expect("walking the heap's Arrays must succeed");
+        .expect("iterating over the heap's Arrays must succeed");
     mrb.gc_start();
 }
 
@@ -321,7 +322,7 @@ fn a_walk_visits_every_pair_after_a_visit_clears_every_array() {
         visited.push(val.to_string(&mrb)?);
         Ok(ForEach::Continue)
     })
-    .expect("a walk whose pairs stay in place must succeed");
+    .expect("an iteration whose pairs stay in place must succeed");
 
     assert_eq!(visited, ["one", "two"]);
 }

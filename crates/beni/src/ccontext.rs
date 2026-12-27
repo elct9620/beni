@@ -1,6 +1,6 @@
 //! RAII wrapper around mruby's `mrb_ccontext *`.
 //!
-//! A compile context given a filename stamps it onto everything compiled
+//! A compiler context given a filename stamps it onto everything compiled
 //! through it, so the produced IREP carries `debug_info` and the
 //! exceptions the program raises have an `Exception#backtrace` (see
 //! `vendor/mruby/src/backtrace.c::pack_backtrace`). One context serves
@@ -21,7 +21,7 @@ use crate::{Error, Mrb, ParseMessage, Proc, ReprValue, Value};
 use beni_sys as sys;
 use core::cell::RefCell;
 
-/// Owned mruby compile context, tied to the lifetime of an `Mrb`.
+/// Owned mruby compiler context, tied to the lifetime of an `Mrb`.
 ///
 /// The lifetime parameter prevents the context from outliving the
 /// `mrb_state` that produced it: when `Drop` runs we still need
@@ -46,7 +46,7 @@ pub struct Ccontext<'mrb> {
 }
 
 impl<'mrb> Ccontext<'mrb> {
-    /// Allocate a fresh compile context with no filename, so code
+    /// Allocate a fresh compiler context with no filename, so code
     /// compiled through it carries no file name or line numbers until
     /// `filename` stamps one. Returns `None` when `mrb_ccontext_new`
     /// returns NULL.
@@ -109,7 +109,7 @@ impl<'mrb> Ccontext<'mrb> {
     /// # use beni::{Ccontext, Mrb, Value};
     /// # fn run(mrb: &Mrb) -> Result<(), Box<dyn std::error::Error>> {
     /// let source = std::fs::read("app.rb")?;
-    /// let mut cxt = Ccontext::new(mrb).expect("allocating the compile context");
+    /// let mut cxt = Ccontext::new(mrb).expect("allocating the compiler context");
     /// cxt.filename(c"app.rb");
     /// cxt.load_nstring::<Value>(&source)?;
     /// # Ok(())

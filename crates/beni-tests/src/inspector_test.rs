@@ -6,7 +6,7 @@ use beni::{Ccontext, Error, FromValue, IntoValue, Mrb, RArray, RString, Value};
 /// Run `source` under a file name, so its code carries line numbers.
 fn run(mrb: &Mrb, source: &str) -> Result<Value, Error> {
     Ccontext::new(mrb)
-        .expect("allocating the compile context must succeed")
+        .expect("allocating the compiler context must succeed")
         .filename(c"inspector_test.rb")
         .load_nstring(source.as_bytes())
 }
@@ -145,12 +145,12 @@ fn a_file_name_read_stays_as_read_after_the_next() {
     // Names of up to four letters or digits pack into the symbol itself,
     // the case a name read unpacks into a shared buffer.
     Ccontext::new(&mrb)
-        .expect("allocating the compile context must succeed")
+        .expect("allocating the compiler context must succeed")
         .filename(c"ab")
         .load_nstring::<beni::Value>(b"def first_file\n  caller_paths\nend\n")
         .expect("the definition runs");
     let read = Ccontext::new(&mrb)
-        .expect("allocating the compile context must succeed")
+        .expect("allocating the compiler context must succeed")
         .filename(c"cd")
         .load_nstring(b"first_file\n")
         .expect("the call runs");
@@ -192,7 +192,7 @@ fn a_file_name_read_outlasts_a_symbol_sweep() {
         std::ffi::CString::new(String::from("swept_file.rb")).expect("the name holds no NUL");
 
     let read = Ccontext::new(&mrb)
-        .expect("allocating the compile context must succeed")
+        .expect("allocating the compiler context must succeed")
         .filename(&filename)
         .load_nstring(b"caller_path_across_a_sweep\n")
         .expect("the source runs");
@@ -249,7 +249,7 @@ fn blocks_compiled_from_different_files_return_different_code_identities() {
     define_record_code_keys(&mrb);
     for (file, global) in [(c"first.rb", "$first"), (c"second.rb", "$second")] {
         Ccontext::new(&mrb)
-            .expect("allocating the compile context must succeed")
+            .expect("allocating the compiler context must succeed")
             .filename(file)
             .load_nstring::<beni::Value>(
                 format!("{global} = proc {{ record_code_keys }}\n").as_bytes(),

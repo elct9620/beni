@@ -5,7 +5,7 @@ use beni::{Ccontext, Error, Module, Mrb, TryConvert, Value};
 #[test]
 fn load_nstring_evaluates_source_under_the_stamped_filename() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     let got = cxt
@@ -18,7 +18,7 @@ fn load_nstring_evaluates_source_under_the_stamped_filename() {
 #[test]
 fn load_nstring_surfaces_a_raise_as_an_exception_error() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     let err = cxt
@@ -41,7 +41,7 @@ fn load_nstring_surfaces_a_raise_as_an_exception_error() {
 #[test]
 fn load_nstring_surfaces_a_parse_failure_with_its_location() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     // The `end` on line 3 closes nothing.
@@ -68,7 +68,7 @@ fn load_nstring_surfaces_a_parse_failure_with_its_location() {
 #[test]
 fn a_parse_failure_and_a_raise_are_distinguishable_without_reading_a_message() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     let unparsable = cxt
@@ -85,7 +85,7 @@ fn a_parse_failure_and_a_raise_are_distinguishable_without_reading_a_message() {
 #[test]
 fn one_context_carries_top_level_locals_across_loads() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     cxt.load_nstring::<beni::Value>(b"carried = 7")
@@ -100,7 +100,7 @@ fn one_context_carries_top_level_locals_across_loads() {
 #[test]
 fn a_context_survives_a_parse_failure_and_keeps_loading() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     cxt.load_nstring::<beni::Value>(b"end")
@@ -119,7 +119,7 @@ const AMBIGUOUS_ARGUMENT: &[u8] = b"def m(x)\n  x\nend\nm -1\n";
 #[test]
 fn warnings_carry_the_compiler_diagnostics_a_load_produced() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     let got = cxt
@@ -144,7 +144,7 @@ fn warnings_carry_the_compiler_diagnostics_a_load_produced() {
 #[test]
 fn warnings_return_empty_before_a_load_and_after_a_clean_one() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     assert!(cxt.warnings().is_empty(), "a context that has run no load");
@@ -164,7 +164,7 @@ fn warnings_return_empty_before_a_load_and_after_a_clean_one() {
 #[test]
 fn compile_yields_a_program_that_has_not_run_yet() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     let program = cxt
@@ -192,7 +192,7 @@ fn compile_yields_a_program_that_has_not_run_yet() {
 
 fn compile_and_call_in_compiler(mrb: &Mrb, _self: Value) -> Value {
     Ccontext::new(mrb)
-        .expect("allocating the compile context must succeed")
+        .expect("allocating the compiler context must succeed")
         .filename(c"top.rb")
         .generate_code(b"TOP_LEVEL_COMPILED = 42\ndef top_level_compiled; TOP_LEVEL_COMPILED; end")
         .expect("the source must compile")
@@ -227,7 +227,7 @@ fn compile_inside_a_method_of_another_class_runs_at_the_top_level() {
 #[test]
 fn compile_surfaces_a_parse_failure_the_way_a_load_does() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     let Err(err) = cxt.generate_code(b"def broken\n") else {
@@ -246,7 +246,7 @@ fn compile_surfaces_a_parse_failure_the_way_a_load_does() {
 #[test]
 fn compile_leaves_the_context_running_its_next_load() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     cxt.generate_code(b"1").expect("plain source must compile");
@@ -269,7 +269,7 @@ fn compile_leaves_the_context_running_its_next_load() {
 #[test]
 fn compile_records_the_warnings_it_produced() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     cxt.generate_code(b"a = 1\na = 2\n")
@@ -284,7 +284,7 @@ fn compile_records_the_warnings_it_produced() {
 #[test]
 fn a_compiled_program_starts_without_the_contexts_top_level_locals() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
 
     cxt.load_nstring::<beni::Value>(b"x = 5")
@@ -346,7 +346,7 @@ fn a_filename_too_long_to_be_a_symbol_fails_each_load_with_argument_error() {
         .exc_get(c"ArgumentError")
         .expect("ArgumentError is built in");
     let name = filename_of(u16::MAX as usize);
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(&name);
 
     let attempts: [(&str, Option<Error>); 3] = [
@@ -371,7 +371,7 @@ fn a_filename_too_long_to_be_a_symbol_fails_each_load_with_argument_error() {
 #[test]
 fn a_load_failing_on_a_raise_returns_no_warnings_of_the_load_before() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.load_nstring::<beni::Value>(AMBIGUOUS_ARGUMENT)
         .expect("the warning source must still run");
     assert_eq!(cxt.warnings().len(), 1);
@@ -391,7 +391,7 @@ fn a_load_failing_on_a_raise_returns_no_warnings_of_the_load_before() {
 fn a_filename_one_byte_short_of_the_limit_loads() {
     let mrb = open_mrb();
     let name = filename_of(u16::MAX as usize - 1);
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(&name);
 
     let got = cxt
@@ -415,7 +415,7 @@ fn raised_backtrace(mrb: &Mrb, cxt: &Ccontext<'_>) -> Vec<String> {
 #[test]
 fn a_context_with_no_filename_stamps_the_releases_default_and_keeps_its_warnings() {
     let mrb = open_mrb();
-    let cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
 
     cxt.load_nstring::<beni::Value>(AMBIGUOUS_ARGUMENT)
         .expect("a warning must not change the load's outcome");
@@ -430,7 +430,7 @@ fn a_context_with_no_filename_stamps_the_releases_default_and_keeps_its_warnings
 #[test]
 fn setting_a_filename_again_replaces_the_one_before() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"first.rb").filename(c"second.rb");
 
     let backtrace = raised_backtrace(&mrb, &cxt);
@@ -455,7 +455,7 @@ fn compile_surfaces_a_raise_while_generating_as_err() {
             .expect("an unfrozen Array accepts a push");
         n += 1;
     }
-    let cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
 
     let err = cxt
         .generate_code(b"beni_never_interned_before(1)")

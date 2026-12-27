@@ -135,7 +135,7 @@ fn symbol_key_registers_private_singleton_and_module_function() {
     // The module function is callable as a singleton on the module
     // object — the consumer-visible end of the Symbol-keyed
     // registration.
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"sym_modfn.rb");
     let got = cxt
         .load_nstring(b"BeniSymModFn.mod_seven")
@@ -489,7 +489,7 @@ fn define_module_function_attaches_to_module_and_includers() {
         .define_module_function(&mrb, c"seven", beni::method!(answer_seven, 0))
         .expect("registering the module function must succeed");
 
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"modfn_test.rb");
 
     // Callable directly on the module object — the singleton form.
@@ -529,7 +529,7 @@ fn module_function_instance_form_is_private() {
         .define_module_function(&mrb, c"seven", beni::method!(answer_seven, 0))
         .expect("registering the module function must succeed");
 
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"modfn_priv_test.rb");
     cxt.load_nstring::<beni::Value>(b"class BeniModUserPriv; include BeniModFnPriv; end")
         .expect("the test source must compile and run");
@@ -565,7 +565,7 @@ fn const_set_binds_a_constant_readable_from_ruby() {
 
     // The constant must resolve from plain Ruby source — the
     // consumer-visible end of the binding.
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"const_test.rb");
     let got = cxt
         .load_nstring::<beni::Value>(b"BeniConstHost::ANSWER")
@@ -738,7 +738,7 @@ fn undef_method_marks_a_method_undefined_on_the_handle() {
 
     // After undefinition, VM dispatch raises NoMethodError — the
     // consumer-visible point of marking the name as not defined.
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"undef_test.rb");
     let err = cxt
         .load_nstring::<beni::Value>(b"BeniUndef.new.answer")
@@ -854,7 +854,7 @@ fn undef_singleton_method_marks_a_class_method_undefined() {
 
     // After undefinition, dispatching the class method raises
     // NoMethodError — the singleton-method form of the contract.
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"undef_class_test.rb");
     cxt.load_nstring::<beni::Value>(b"BeniUndefClassMethod.class_answer")
         .expect_err("dispatching an undefined class method must raise");
@@ -926,7 +926,7 @@ fn real_resolves_a_singleton_class_to_its_attached_object_class() {
 
     // `target.singleton_class` reached through Ruby, downcast to its
     // class pointer through the raw conversion, is a singleton handle.
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"real_sclass.rb");
     let sclass_val = cxt
         .load_nstring(b"BeniRealTarget.singleton_class")
@@ -1373,7 +1373,7 @@ fn a_rust_string_key_names_its_bytes_past_an_embedded_nul() {
 
 /// The class a Ruby expression evaluates to.
 fn ruby_class(mrb: &Mrb, source: &str) -> RClass {
-    let mut cxt = beni::Ccontext::new(mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"superclass.rb");
     let value = cxt
         .load_nstring(source.as_bytes())

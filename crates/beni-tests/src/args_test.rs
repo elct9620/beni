@@ -178,7 +178,7 @@ fn block_given_reports_whether_a_block_was_passed() {
     // A block is supplied from Ruby — the typed surface has no
     // block-value constructor — so the call is driven through a
     // compiled fragment, as the *& read test does.
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"block_given_test.rb");
 
     // No block: the predicate reports false.
@@ -244,7 +244,7 @@ fn a_call_the_single_argument_read_does_not_fit_leaves_the_body_through_its_own_
 // Holds the argument slice across a re-entry that grows the value stack,
 // then joins what it held.
 fn args_survive_reentry(mrb: &Mrb, _self: Value, args: &[Value]) -> Result<Value, Error> {
-    let mut cxt = beni::Ccontext::new(mrb).expect("compile context");
+    let mut cxt = beni::Ccontext::new(mrb).expect("compiler context");
     cxt.filename(c"reentry_probe.rb");
     cxt.load_nstring::<beni::Value>(
         b"def __probe_deep(n); return 0 if n <= 0; Array.new(16){ 'y' * 40 }; __probe_deep(n - 1); end; __probe_deep(400)",

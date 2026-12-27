@@ -115,7 +115,7 @@ impl Mrb {
     fn resolve_class(&self, path: &'static CStr) -> Result<RClass, Error> {
         let mut named = self.class_object().as_value();
         for segment in segments(path.to_bytes()) {
-            let name = crate::symbol::Namespace::Const.intern(self, segment)?;
+            let name = crate::symbol::IdType::Const.intern(self, segment)?;
             named = named.fetch_const(self, name)?;
         }
         RClass::try_convert(named, self)

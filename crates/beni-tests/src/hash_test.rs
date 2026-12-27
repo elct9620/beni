@@ -374,7 +374,7 @@ fn foreach_hands_each_pair_converted_in_insertion_order() {
         seen.push((key, val));
         Ok(ForEach::Continue)
     })
-    .expect("a read-only walk does not raise");
+    .expect("a read-only iteration does not raise");
 
     assert_eq!(
         seen,
@@ -398,7 +398,7 @@ fn foreach_stops_early_on_stop() {
         count += 1;
         Ok(ForEach::Stop)
     })
-    .expect("an early-stopping walk does not raise");
+    .expect("an early-stopping iteration does not raise");
 
     assert_eq!(count, 1);
 }
@@ -419,7 +419,7 @@ fn foreach_ends_with_a_conversion_or_closure_err() {
         .expect_err("a String key does not convert to i32");
     assert_eq!(
         visited, 0,
-        "the walk ends at the pair that fails to convert"
+        "the iteration ends at the pair that fails to convert"
     );
     assert_eq!(err.message(&mrb), "String cannot be converted to Integer");
 
@@ -442,16 +442,16 @@ fn assert_hash_modified(mrb: &beni::Mrb, err: &beni::Error) {
     assert_eq!(err.message(mrb), "hash modified");
 }
 
-/// Hold a walk whose visit changed the pair count to the running
+/// Hold an iteration whose visit changed the pair count to the running
 /// release's `mrb_hash_foreach`: mruby 4.1 ends it with "hash modified",
 /// while 4.0 lets it go on over the pairs it held. Returns whether the
-/// walk ended.
-fn assert_count_change_result(mrb: &beni::Mrb, walked: Result<(), beni::Error>) -> bool {
+/// iteration ended.
+fn assert_count_change_result(mrb: &beni::Mrb, result: Result<(), beni::Error>) -> bool {
     if cfg!(mruby_lt_4_1) {
-        walked.expect("mruby 4.0's walk lets a visit change the pair count");
+        result.expect("mruby 4.0's iteration lets a visit change the pair count");
         false
     } else {
-        assert_hash_modified(mrb, &walked.expect_err("mruby 4.1's walk rejects it"));
+        assert_hash_modified(mrb, &result.expect_err("mruby 4.1's iteration rejects it"));
         true
     }
 }
@@ -464,14 +464,14 @@ fn foreach_handles_a_visit_deleting_a_pair_ahead_as_the_release_does() {
     let hash = abc_hash(&mrb);
 
     let mut visited = 0;
-    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+    let result = hash.foreach(&mrb, |_: Value, _: Value| {
         visited += 1;
         hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
-            .expect("the in-walk delete itself does not raise");
+            .expect("the mid-iteration delete itself does not raise");
         Ok(ForEach::Continue)
     });
 
-    let ended = assert_count_change_result(&mrb, walked);
+    let ended = assert_count_change_result(&mrb, result);
     assert_eq!(visited, if ended { 1 } else { 3 });
 }
 
@@ -483,18 +483,18 @@ fn foreach_handles_a_visit_adding_a_pair_as_the_release_does() {
     let hash = abc_hash(&mrb);
 
     let mut visited = 0;
-    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+    let result = hash.foreach(&mrb, |_: Value, _: Value| {
         visited += 1;
         hash.aset(
             &mrb,
             mrb.str_new(b"d").unwrap().as_value(),
             4i32.into_value(&mrb),
         )
-        .expect("the in-walk set itself does not raise");
+        .expect("the mid-iteration set itself does not raise");
         Ok(ForEach::Continue)
     });
 
-    let ended = assert_count_change_result(&mrb, walked);
+    let ended = assert_count_change_result(&mrb, result);
     assert_eq!(visited, if ended { 1 } else { 3 });
 }
 
@@ -505,7 +505,7 @@ struct DeletingOnConvert;
 impl beni::TryConvert for DeletingOnConvert {
     fn try_convert(val: Value, mrb: &beni::Mrb) -> Result<Self, beni::Error> {
         let mut cxt =
-            beni::Ccontext::new(mrb).expect("allocating the compile context must succeed");
+            beni::Ccontext::new(mrb).expect("allocating the compiler context must succeed");
         cxt.filename(c"deleting_on_convert.rb");
         cxt.load_nstring::<beni::Value>(b"$beni_walked.delete('c')")
             .expect("the delete runs");
@@ -524,13 +524,13 @@ fn a_map_conversion_changing_the_pair_count_behaves_as_the_release_does() {
     mrb.gv_set(c"$beni_walked", hash.as_value())
         .expect("binding the global succeeds");
 
-    let walked = hash
+    let result = hash
         .to_hash_map::<String, DeletingOnConvert>(&mrb)
         .map(|map| {
-            assert_eq!(map.len(), 3, "the walk converts every pair it held");
+            assert_eq!(map.len(), 3, "the iteration converts every pair it held");
         });
 
-    assert_count_change_result(&mrb, walked);
+    assert_count_change_result(&mrb, result);
 }
 
 #[test]
@@ -540,13 +540,13 @@ fn foreach_handles_a_visit_clearing_the_hash_as_the_release_does() {
     let mrb = open_mrb();
     let hash = abc_hash(&mrb);
 
-    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+    let result = hash.foreach(&mrb, |_: Value, _: Value| {
         hash.clear(&mrb)
-            .expect("the in-walk clear itself does not raise");
+            .expect("the mid-iteration clear itself does not raise");
         Ok(ForEach::Continue)
     });
 
-    assert_count_change_result(&mrb, walked);
+    assert_count_change_result(&mrb, result);
     let other = mrb.hash_new();
     other
         .aset(
@@ -554,7 +554,7 @@ fn foreach_handles_a_visit_clearing_the_hash_as_the_release_does() {
             mrb.str_new(b"x").unwrap().as_value(),
             9i32.into_value(&mrb),
         )
-        .expect("the VM is usable after the walk ends");
+        .expect("the VM is usable after the iteration ends");
     assert_eq!(other.len(), 1);
 }
 
@@ -565,13 +565,13 @@ fn a_pair_count_change_on_a_stopping_visit_behaves_as_the_release_does() {
     let mrb = open_mrb();
     let hash = abc_hash(&mrb);
 
-    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+    let result = hash.foreach(&mrb, |_: Value, _: Value| {
         hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
-            .expect("the in-walk delete itself does not raise");
+            .expect("the mid-iteration delete itself does not raise");
         Ok(ForEach::Stop)
     });
 
-    assert_count_change_result(&mrb, walked);
+    assert_count_change_result(&mrb, result);
 }
 
 #[test]
@@ -583,7 +583,7 @@ fn the_closures_own_err_or_panic_outranks_a_pair_count_change() {
     let err = hash
         .foreach(&mrb, |_: Value, _: Value| -> Result<ForEach, Error> {
             hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
-                .expect("the in-walk delete itself does not raise");
+                .expect("the mid-iteration delete itself does not raise");
             Err(Error::Panic("the closure's own".to_owned()))
         })
         .expect_err("the closure's Err surfaces");
@@ -593,7 +593,7 @@ fn the_closures_own_err_or_panic_outranks_a_pair_count_change() {
     let err = hash
         .foreach(&mrb, |_: Value, _: Value| -> Result<ForEach, Error> {
             hash.delete::<_, Value>(&mrb, mrb.str_new(b"c").unwrap().as_value())
-                .expect("the in-walk delete itself does not raise");
+                .expect("the mid-iteration delete itself does not raise");
             panic!("boom after deleting");
         })
         .expect_err("the closure's panic surfaces");
@@ -607,7 +607,7 @@ fn a_visit_swapping_pairs_hands_over_only_pairs_the_hash_held() {
     let mrb = open_mrb();
     // Keys 0, 2, 3 behind the slot key 1 vacated: a visit that deletes
     // one pair and adds another keeps the count while the entries move
-    // under the walk.
+    // under the iteration.
     let hash = mrb.hash_new();
     for key in 0..4i32 {
         hash.aset(&mrb, key.into_value(&mrb), key.into_value(&mrb))
@@ -618,29 +618,29 @@ fn a_visit_swapping_pairs_hands_over_only_pairs_the_hash_held() {
 
     let held = [0, 2, 3, 100];
     let mut seen = Vec::new();
-    let walked = hash.foreach(&mrb, |key: i32, _: Value| {
+    let result = hash.foreach(&mrb, |key: i32, _: Value| {
         seen.push(key);
         if seen.len() == 2 {
             hash.delete::<_, Value>(&mrb, 3i32.into_value(&mrb))
-                .expect("the in-walk delete itself does not raise");
+                .expect("the mid-iteration delete itself does not raise");
             hash.aset(&mrb, 100i32.into_value(&mrb), 0i32.into_value(&mrb))
-                .expect("the in-walk set itself does not raise");
+                .expect("the mid-iteration set itself does not raise");
         }
         Ok(ForEach::Continue)
     });
 
-    if let Err(err) = &walked {
+    if let Err(err) = &result {
         assert_hash_modified(&mrb, err);
     }
     assert!(
         seen.iter().all(|key| held.contains(key)),
-        "every pair handed over was held during the walk: {seen:?}"
+        "every pair handed over was held during the iteration: {seen:?}"
     );
 }
 
-/// How far a walk over a three-pair hash grows the arena when its
+/// How far an iteration over a three-pair hash grows the arena when its
 /// closure creates `per_visit` strings on each visit and, when `fails`,
-/// ends the walk on the first visit with an exception.
+/// ends the iteration on the first visit with an exception.
 fn arena_growth_of_walk(per_visit: usize, fails: bool) -> core::ffi::c_int {
     use beni::ForEach;
 
@@ -648,7 +648,7 @@ fn arena_growth_of_walk(per_visit: usize, fails: bool) -> core::ffi::c_int {
     let hash = abc_hash(&mrb);
     // SAFETY: `mrb` is alive; the read only loads the arena index.
     let before = unsafe { beni::sys::mrb_gc_arena_save_func(mrb.as_ptr()) };
-    let walked = hash.foreach(&mrb, |_: Value, _: Value| {
+    let result = hash.foreach(&mrb, |_: Value, _: Value| {
         for _ in 0..per_visit {
             mrb.str_new(b"made in the visit").unwrap();
         }
@@ -660,7 +660,7 @@ fn arena_growth_of_walk(per_visit: usize, fails: bool) -> core::ffi::c_int {
         }
         Ok(ForEach::Continue)
     });
-    assert_eq!(walked.is_err(), fails);
+    assert_eq!(result.is_err(), fails);
     // SAFETY: as above.
     let after = unsafe { beni::sys::mrb_gc_arena_save_func(mrb.as_ptr()) };
     after - before
@@ -680,7 +680,7 @@ fn an_exception_a_visit_surfaces_stays_held_past_the_walk() {
     assert_eq!(
         arena_growth_of_walk(8, true),
         arena_growth_of_walk(0, false) + 1,
-        "the walk keeps exactly the exception it surfaces"
+        "the iteration keeps exactly the exception it surfaces"
     );
 }
 
@@ -700,7 +700,7 @@ fn foreach_returns_a_closure_panic_as_err() {
         .expect_err("the closure panic surfaces as an Err");
 
     assert!(matches!(err, Error::Panic(msg) if msg == "boom in foreach closure"));
-    assert_eq!(visited.get(), 1, "the walk stopped at the first pair");
+    assert_eq!(visited.get(), 1, "the iteration stopped at the first pair");
     assert_eq!(hash.len(), 3, "the VM survives the caught panic");
 }
 

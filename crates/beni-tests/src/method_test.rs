@@ -311,7 +311,7 @@ fn a_returned_handle_reaches_ruby_as_the_object_it_names() {
             .expect("registering the handle-returning method must succeed");
     }
 
-    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"handle_echo_test.rb");
     for probe in [
         "s = 'beni'; BeniHandleEcho.new.string(s).equal?(s)",

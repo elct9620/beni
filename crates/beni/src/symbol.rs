@@ -12,11 +12,11 @@
 use crate::{sys::AsRawValue, Error, IntoValue, Mrb, Value};
 use beni_sys as sys;
 
-mod namespace;
+mod id_type;
 
-use namespace::Sealed;
-pub(crate) use namespace::{key, Namespace};
-pub use namespace::{ConstId, CvarId, GvarId, IvarId};
+use id_type::Sealed;
+pub(crate) use id_type::{key, IdType};
+pub use id_type::{ConstId, CvarId, GvarId, IvarId};
 
 /// An interned symbol id — magnus's `Id`. Compares and hashes by the id,
 /// which interning makes canonical, so two ids are equal exactly when
@@ -248,7 +248,7 @@ impl Symbol {
 /// names the bytes before its first NUL, a Rust string key names all of
 /// its bytes.
 ///
-/// A variable or constant operation keys only a name its namespace
+/// A variable or constant operation keys only a name its id type
 /// allows, which magnus's `IntoId` never checks: mruby keeps state its C
 /// code reads back unchecked under names no Ruby program can write, where
 /// CRuby keeps it out of every name table.
@@ -257,16 +257,16 @@ pub trait IntoId {
     /// intern surfaced.
     fn into_id(self, mrb: &Mrb) -> Result<Id, Error>;
 
-    /// Resolve this key in `space`, rejecting a name it does not allow.
+    /// Resolve this key as `id_type`, rejecting a name it does not allow.
     /// `Sealed` keeps it from being overridden outside this crate.
     #[doc(hidden)]
     #[inline]
-    fn into_id_in(self, mrb: &Mrb, space: Namespace, _: Sealed) -> Result<Id, Error>
+    fn into_id_of(self, mrb: &Mrb, id_type: IdType, _: Sealed) -> Result<Id, Error>
     where
         Self: Sized,
     {
         let id = self.into_id(mrb)?;
-        space.check(mrb, id)
+        id_type.check(mrb, id)
     }
 }
 
@@ -279,8 +279,8 @@ impl IntoId for &core::ffi::CStr {
     }
 
     #[inline]
-    fn into_id_in(self, mrb: &Mrb, space: Namespace, _: Sealed) -> Result<Id, Error> {
-        space.intern(mrb, self.to_bytes())
+    fn into_id_of(self, mrb: &Mrb, id_type: IdType, _: Sealed) -> Result<Id, Error> {
+        id_type.intern(mrb, self.to_bytes())
     }
 }
 
@@ -293,8 +293,8 @@ impl IntoId for &str {
     }
 
     #[inline]
-    fn into_id_in(self, mrb: &Mrb, space: Namespace, _: Sealed) -> Result<Id, Error> {
-        space.intern(mrb, self.as_bytes())
+    fn into_id_of(self, mrb: &Mrb, id_type: IdType, _: Sealed) -> Result<Id, Error> {
+        id_type.intern(mrb, self.as_bytes())
     }
 }
 
@@ -306,8 +306,8 @@ impl IntoId for String {
     }
 
     #[inline]
-    fn into_id_in(self, mrb: &Mrb, space: Namespace, _: Sealed) -> Result<Id, Error> {
-        space.intern(mrb, self.as_bytes())
+    fn into_id_of(self, mrb: &Mrb, id_type: IdType, _: Sealed) -> Result<Id, Error> {
+        id_type.intern(mrb, self.as_bytes())
     }
 }
 

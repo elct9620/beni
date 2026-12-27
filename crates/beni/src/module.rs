@@ -27,7 +27,7 @@ pub trait Module: Object + private::ClassLike {
         name: K,
         superclass: RClass,
     ) -> Result<RClass, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?;
+        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?;
         if let Some(bound) = reopen_class(mrb, self.raw(), sym, superclass) {
             return bound;
         }
@@ -67,7 +67,7 @@ pub trait Module: Object + private::ClassLike {
     /// symbol-or-name key (`IntoId`). mruby rejects a same-named
     /// constant that is not a module.
     fn define_module<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<RModule, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         mrb.protect(|mrb| {
             // SAFETY: as `define_class`.
             RModule::from_raw_unchecked(unsafe {
@@ -83,7 +83,7 @@ pub trait Module: Object + private::ClassLike {
     /// (`mrb_class_get_under_id`, `vendor/mruby/src/class.c`), so the
     /// lookup is fallible by contract.
     fn class_get<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<RClass, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         mrb.protect(|mrb| {
             // SAFETY: as `define_class`.
             RClass::from_raw_unchecked(unsafe {
@@ -99,7 +99,7 @@ pub trait Module: Object + private::ClassLike {
     /// (`mrb_module_get_under_id`, `vendor/mruby/src/class.c`), so the
     /// lookup is fallible by contract.
     fn module_get<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<RModule, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         mrb.protect(|mrb| {
             // SAFETY: as `define_class`.
             RModule::from_raw_unchecked(unsafe {
@@ -261,7 +261,7 @@ pub trait Module: Object + private::ClassLike {
     #[inline]
     fn const_defined<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
         let Ok(sym) =
-            crate::symbol::key(mrb, crate::symbol::Namespace::Const, name).map(crate::Id::to_raw)
+            crate::symbol::key(mrb, crate::symbol::IdType::Const, name).map(crate::Id::to_raw)
         else {
             return false;
         };
@@ -276,7 +276,7 @@ pub trait Module: Object + private::ClassLike {
     /// ancestry. A name too long to be a symbol returns false.
     #[inline]
     fn const_defined_at<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
-        crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)
+        crate::symbol::key(mrb, crate::symbol::IdType::Const, name)
             .is_ok_and(|id| self.as_value().defines_const_at(mrb, id))
     }
 
@@ -288,7 +288,7 @@ pub trait Module: Object + private::ClassLike {
     fn const_get<K: IntoId, U: TryConvert>(self, mrb: &Mrb, name: K) -> Result<U, Error> {
         let value = self.as_value().fetch_const(
             mrb,
-            crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?,
+            crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?,
         )?;
         U::try_convert(value, mrb)
     }
@@ -303,7 +303,7 @@ pub trait Module: Object + private::ClassLike {
         name: K,
         val: U,
     ) -> Result<(), Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -319,7 +319,7 @@ pub trait Module: Object + private::ClassLike {
     /// no-op; surfaces an `Err` when `self` is frozen.
     #[inline]
     fn const_remove<K: IntoId>(self, mrb: &Mrb, name: K) -> Result<(), Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Const, name)?.to_raw();
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // originates from the same VM. `mrb_const_remove` raises
@@ -334,7 +334,7 @@ pub trait Module: Object + private::ClassLike {
     /// the value does not convert.
     #[inline]
     fn cvar_get<K: IntoId, U: TryConvert>(self, mrb: &Mrb, name: K) -> Result<U, Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Cvar, name)?.to_raw();
+        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Cvar, name)?.to_raw();
         let value = mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // originates from the same VM. `mrb_cv_get` raises
@@ -352,7 +352,7 @@ pub trait Module: Object + private::ClassLike {
     /// `mrb_mod_cv_set`, the raw-`RClass*` form, stays in `sys`.
     #[inline]
     fn cvar_set<K: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: K, val: U) -> Result<(), Error> {
-        let sym = crate::symbol::key(mrb, crate::symbol::Namespace::Cvar, name)?.to_raw();
+        let sym = crate::symbol::key(mrb, crate::symbol::IdType::Cvar, name)?.to_raw();
         let val = val.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -369,7 +369,7 @@ pub trait Module: Object + private::ClassLike {
     #[inline]
     fn cvar_defined<K: IntoId>(self, mrb: &Mrb, name: K) -> bool {
         let Ok(sym) =
-            crate::symbol::key(mrb, crate::symbol::Namespace::Cvar, name).map(crate::Id::to_raw)
+            crate::symbol::key(mrb, crate::symbol::IdType::Cvar, name).map(crate::Id::to_raw)
         else {
             return false;
         };

@@ -16,7 +16,7 @@ Each item is named by its path from the crate root.
 
 | Item | What it is |
 |---|---|
-| `Mrb` / `Ccontext` | RAII owners of the interpreter and compile contexts |
+| `Mrb` / `Ccontext` | RAII owners of the interpreter and compiler contexts |
 | `Value` and its handles | `RClass`, `RArray`, `Integer`, … — one per type tag |
 | `FromValue` | the downcast that tells a value's type |
 | `IntoValue` / `TryConvert` | Rust into a value; the argument conversion |

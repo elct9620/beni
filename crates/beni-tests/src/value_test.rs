@@ -108,7 +108,7 @@ fn funcall_with_block_yields_to_the_passed_block() {
     // A block that records each doubled element into a global array.
     // `Array#each` yields every element to it; reading `$seen` back
     // proves the block reached the dispatched method and ran.
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"funcall_block.rb");
     cxt.load_nstring::<beni::Value>(b"$seen = []")
         .expect("the test source must compile and run");
@@ -137,7 +137,7 @@ fn funcall_with_block_yields_to_the_passed_block() {
 fn funcall_with_block_surfaces_a_raised_exception_as_err() {
     let mrb = open_mrb();
 
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"funcall_block_raise.rb");
     let block = Proc::from_value(
         cxt.load_nstring(b"proc { raise 'boom from block' }")
@@ -264,7 +264,7 @@ fn inspect_renders_the_ruby_debug_string() {
 #[test]
 fn inspect_falls_back_to_the_default_render_on_a_raising_inspect() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"inspect_test.rb");
 
     let obj = cxt
@@ -290,7 +290,7 @@ fn inspect_falls_back_to_the_default_render_on_a_raising_inspect() {
 #[test]
 fn any_to_s_renders_the_default_object_form() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"any_to_s_test.rb");
 
     // A user class with no to_s override renders the default
@@ -625,7 +625,7 @@ fn to_r_string_coerces_through_to_s() {
 #[test]
 fn to_r_string_renders_an_integer_without_its_to_s() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"to_r_string_test.rb");
 
     // An Integer renders its decimal digits directly, so an override of
@@ -643,7 +643,7 @@ fn to_r_string_renders_an_integer_without_its_to_s() {
 #[test]
 fn to_r_string_renders_the_default_form_for_a_non_string_to_s() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"to_r_string_test.rb");
 
     // A `to_s` returning a non-string falls back to the default render
@@ -665,7 +665,7 @@ fn to_r_string_renders_the_default_form_for_a_non_string_to_s() {
 #[test]
 fn to_r_string_surfaces_a_raising_to_s_as_err() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"to_r_string_test.rb");
 
     let raising = cxt
@@ -684,7 +684,7 @@ fn to_r_string_surfaces_a_raising_to_s_as_err() {
 #[test]
 fn to_r_string_renders_a_symbol_and_a_class_without_their_to_s() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"to_r_string_test.rb");
     cxt.load_nstring::<beni::Value>(b"class Symbol; def to_s; 'overridden'; end; end")
         .expect("the test source must compile and run");
@@ -711,7 +711,7 @@ fn to_r_string_renders_a_symbol_and_a_class_without_their_to_s() {
 #[test]
 fn to_r_string_surfaces_a_raising_inspect_of_a_singleton_class_as_err() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"to_r_string_test.rb");
 
     // A singleton class renders through the `inspect` of the class it is
@@ -730,7 +730,7 @@ fn to_r_string_surfaces_a_raising_inspect_of_a_singleton_class_as_err() {
 #[test]
 fn to_r_string_rejects_a_value_without_to_s_as_a_type_error() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"to_r_string_test.rb");
 
     let bare = cxt
@@ -849,7 +849,7 @@ fn to_bool_follows_ruby_truthiness() {
 #[test]
 fn dup_copies_state_into_an_independent_object() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"dup_test.rb");
 
     let orig = cxt
@@ -1221,7 +1221,7 @@ fn ivar_remove_surfaces_a_frozen_holder_as_err() {
 #[test]
 fn clone_carries_frozen_state_where_dup_drops_it() {
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"clone_test.rb");
 
     let frozen = cxt
@@ -1265,7 +1265,7 @@ fn as_break_views_a_real_escaping_break() {
     // The block is captured via `&` so it stays non-orphan: `break
     // 88` surfaces as an RBreak the yielder catches, and `as_break`
     // reads its carried value back out.
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"break_test.rb");
     let got = cxt
         .load_nstring(b"$beni_break_recv.run(:tag) { break 88 }")

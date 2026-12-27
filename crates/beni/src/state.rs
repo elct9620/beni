@@ -168,14 +168,13 @@ impl Mrb {
     /// layout as an `Mrb` value. Taking a reference to that storage
     /// (`&*mut mrb_state`) and reinterpreting it as `&Mrb` is sound.
     ///
-    /// Casting the pointer *value* itself (`mrb as *const Mrb`) is
-    /// **not** equivalent: that produces a pointer to the bytes at
-    /// address `mrb`, which are the first field of the `mrb_state`
-    /// struct (`jmp: *mut mrb_jmpbuf`) — not an `Mrb` value containing
-    /// the `mrb_state *` pointer. Reading through such an `&Mrb`
-    /// would treat the `jmp` pointer as an `mrb_state *`, leading to
-    /// silent UB and guest traps once any later mruby call dereferences
-    /// the bogus state.
+    /// Casting the pointer *value* itself (`mrb as *const Mrb`) is **not**
+    /// equivalent: that produces a pointer to the bytes at address `mrb`,
+    /// which are the first field of the `mrb_state` struct (`jmp: *mut
+    /// mrb_jmpbuf`) — not an `Mrb` value containing the `mrb_state *`
+    /// pointer. Reading through such an `&Mrb` would treat the `jmp` pointer
+    /// as an `mrb_state *`, leading to silent UB and traps once any later
+    /// mruby call dereferences the bogus state.
     ///
     /// # Safety
     ///
@@ -259,12 +258,13 @@ impl Mrb {
         usize::try_from(work).unwrap_or(0)
     }
 
-    /// Hand collection to whoever steps it through `Mrb::gc_step`
-    /// (`true`), or back to the allocation path (`false`). Handing it over turns generational mode
-    /// off; handing it back leaves generational mode off. Handing it over
-    /// while the collector is disabled or an `ObjectSpace` walk is running
-    /// returns `Err` carrying mruby's `RuntimeError`, the mode unchanged
-    /// (`mrb_gc_scheduler_driven`, `vendor/mruby/src/gc.c`).
+    /// Hand collection to whoever steps it through `Mrb::gc_step` (`true`),
+    /// or back to the allocation path (`false`). Handing it over turns
+    /// generational mode off; handing it back leaves generational mode off.
+    /// Handing it over while the collector is disabled or an `ObjectSpace`
+    /// iteration is running returns `Err` carrying mruby's `RuntimeError`,
+    /// the mode unchanged (`mrb_gc_scheduler_driven`,
+    /// `vendor/mruby/src/gc.c`).
     #[cfg(mruby_gte_4_1)]
     pub fn gc_scheduler_driven(&self, enable: bool) -> Result<(), Error> {
         self.protect_unit(|mrb| {

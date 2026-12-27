@@ -41,7 +41,7 @@ impl Mrb {
     /// same-named constant that is not a module.
     #[inline]
     pub fn define_module<K: IntoId>(&self, name: K) -> Result<RModule, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?.to_raw();
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;
             // `sym` was interned against the same VM.
@@ -57,7 +57,7 @@ impl Mrb {
     /// anything else bound there.
     #[inline]
     pub fn define_class<K: IntoId>(&self, name: K, super_: RClass) -> Result<RClass, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?;
+        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?;
         if let Some(bound) =
             crate::class::reopen_class(self, self.class_object().as_internal(), sym, super_)
         {
@@ -106,7 +106,7 @@ impl Mrb {
     /// `vendor/mruby/src/class.c`), so the lookup is fallible by contract.
     #[inline]
     pub fn class_get<K: IntoId>(&self, name: K) -> Result<RClass, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?.to_raw();
         self.protect(|mrb| {
             // SAFETY: as `define_module`.
             RClass::from_raw_unchecked(unsafe { sys::mrb_class_get_id(mrb.as_ptr(), sym) })
@@ -124,7 +124,7 @@ impl Mrb {
     /// registered code.
     #[inline]
     pub fn exc_get<K: IntoId>(&self, name: K) -> Result<ExceptionClass, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?.to_raw();
         self.protect(|mrb| {
             // SAFETY: as `define_module`.
             let class = unsafe { sys::mrb_exc_get_id(mrb.as_ptr(), sym) };
@@ -141,7 +141,7 @@ impl Mrb {
     /// `vendor/mruby/src/class.c`), so the lookup is fallible by contract.
     #[inline]
     pub fn module_get<K: IntoId>(&self, name: K) -> Result<RModule, Error> {
-        let sym = crate::symbol::key(self, crate::symbol::Namespace::Const, name)?.to_raw();
+        let sym = crate::symbol::key(self, crate::symbol::IdType::Const, name)?.to_raw();
         self.protect(|mrb| {
             // SAFETY: as `define_module`.
             RModule::from_raw_unchecked(unsafe { sys::mrb_module_get_id(mrb.as_ptr(), sym) })
@@ -183,7 +183,7 @@ impl Mrb {
     /// `MatchData` (`mrb_gv_define_virtual`, `vendor/mruby/src/variable.c`).
     #[inline]
     pub fn gv_set<K: IntoId, T: TryIntoValue>(&self, name: K, val: T) -> Result<(), Error> {
-        let sym = crate::symbol::key(self, crate::symbol::Namespace::Gvar, name)?.to_raw();
+        let sym = crate::symbol::key(self, crate::symbol::IdType::Gvar, name)?.to_raw();
         let val = val.try_into_value(self)?;
         // From mruby 4.1 a virtual global's setter may raise, so the
         // assignment runs in a protected frame; before it the assignment
@@ -212,7 +212,7 @@ impl Mrb {
     /// raise surfaces as `Err` too.
     #[inline]
     pub fn gv_get<K: IntoId, T: TryConvert>(&self, name: K) -> Result<T, Error> {
-        let v = match crate::symbol::key(self, crate::symbol::Namespace::Gvar, name) {
+        let v = match crate::symbol::key(self, crate::symbol::IdType::Gvar, name) {
             Ok(id) => self.read_global(id)?,
             Err(_) => crate::value::qnil().as_value(),
         };
@@ -255,7 +255,7 @@ impl Mrb {
         getter: crate::method::GvGetter,
         setter: crate::method::GvSetter,
     ) -> Result<(), Error> {
-        let sym = crate::symbol::key(self, crate::symbol::Namespace::Gvar, name)?.to_raw();
+        let sym = crate::symbol::key(self, crate::symbol::IdType::Gvar, name)?.to_raw();
         // SAFETY: `self` is alive; `sym` was interned against it. The
         // definition allocates the hook's holder and stores it in the
         // globals table, raising nothing but the out-of-memory error
@@ -273,7 +273,7 @@ impl Mrb {
     #[inline]
     pub fn gv_remove<K: IntoId>(&self, name: K) {
         let Ok(sym) =
-            crate::symbol::key(self, crate::symbol::Namespace::Gvar, name).map(crate::Id::to_raw)
+            crate::symbol::key(self, crate::symbol::IdType::Gvar, name).map(crate::Id::to_raw)
         else {
             return;
         };

@@ -15,14 +15,14 @@ use crate::{
 };
 use beni_sys as sys;
 
-/// Signal an `RHash::foreach` closure returns to steer the walk. Mirrors
+/// Signal an `RHash::foreach` closure returns to steer the iteration. Mirrors
 /// magnus's `ForEach`, minus its CRuby-only `Delete` (mruby's
 /// `mrb_hash_foreach` has no delete-and-continue path).
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum ForEach {
     /// Visit the remaining pairs.
     Continue,
-    /// End the walk before the remaining pairs.
+    /// End the iteration before the remaining pairs.
     Stop,
 }
 
@@ -261,23 +261,23 @@ impl RHash {
         }
     }
 
-    /// `mrb_hash_foreach(mrb, self, …)` — visit each pair in insertion
-    /// order, converted through `TryConvert` into the types `func` takes.
-    /// `func` returns `ForEach::Continue` to proceed, `ForEach::Stop` to
-    /// end the walk, or an `Err`, which ends it and surfaces here. Mirrors
-    /// magnus's `RHash::foreach`, without its `Delete`: mruby's walk has no
-    /// path to delete the pair it stands on.
+    /// `mrb_hash_foreach(mrb, self, …)` — visit each pair in insertion order,
+    /// converted through `TryConvert` into the types `func` takes. `func`
+    /// returns `ForEach::Continue` to proceed, `ForEach::Stop` to end the
+    /// iteration, or an `Err`, which ends it and surfaces here. Mirrors
+    /// magnus's `RHash::foreach`, without its `Delete`: `mrb_hash_foreach`
+    /// has no path to delete the pair it stands on.
     ///
-    /// A pair that fails its conversion ends the walk with that `Err`, and
-    /// a panic in `func` or a conversion ends it with an `Err` carrying the
-    /// panic's message, never unwinding into mruby's frames. The walk
-    /// dispatches no Ruby of its own. A visit — a pair's conversion and
-    /// the `func` call on it — that changes the hash's pairs ends the walk
-    /// with the `Err` `mrb_hash_foreach` raises for it, unless `func`
-    /// returned an `Err` or panicked on that visit; where the walk goes on,
-    /// it visits unspecified pairs, each one the hash held during the walk.
-    /// Each pair handed to `func` stays reachable as every value
-    /// handed to Rust does, even once this hash lets it go.
+    /// A pair that fails its conversion ends the iteration with that `Err`,
+    /// and a panic in `func` or a conversion ends it with an `Err` carrying
+    /// the panic's message, never unwinding into mruby's frames. The
+    /// iteration dispatches no Ruby of its own. A visit — a pair's conversion
+    /// and the `func` call on it — that changes the hash's pairs ends the
+    /// iteration with the `Err` `mrb_hash_foreach` raises for it, unless
+    /// `func` returned an `Err` or panicked on that visit; where the
+    /// iteration goes on, it visits unspecified pairs, each one the hash held
+    /// during the iteration. Each pair handed to `func` stays reachable as
+    /// every value handed to Rust does, even once this hash lets it go.
     #[inline]
     pub fn foreach<F, K, V>(self, mrb: &Mrb, mut func: F) -> Result<(), Error>
     where
@@ -285,7 +285,7 @@ impl RHash {
         K: TryConvert,
         V: TryConvert,
     {
-        self.walk(mrb, Some(self.pair_buffer(mrb)?), |key, val| {
+        self.foreach_values(mrb, Some(self.pair_buffer(mrb)?), |key, val| {
             func(K::try_convert(key, mrb)?, V::try_convert(val, mrb)?)
         })
     }
@@ -312,8 +312,8 @@ impl RHash {
         self.converted_pairs(mrb)
     }
 
-    /// Convert each pair as the walk visits it. The converted pair holds no
-    /// `Value`, so the pair holds the arena only while it converts.
+    /// Convert each pair as the iteration visits it. The converted pair holds
+    /// no `Value`, so the pair holds the arena only while it converts.
     fn converted_pairs<K, V, C>(self, mrb: &Mrb) -> Result<C, Error>
     where
         K: TryConvertOwned,
@@ -321,7 +321,7 @@ impl RHash {
         C: Default + Extend<(K, V)>,
     {
         let mut pairs = C::default();
-        self.walk(mrb, None, |key, val| {
+        self.foreach_values(mrb, None, |key, val| {
             let scope = mrb.arena_scope();
             let converted = K::try_convert(mrb.gc_protect(key), mrb).and_then(|key| {
                 let val = V::try_convert(mrb.gc_protect(val), mrb)?;
@@ -339,46 +339,46 @@ impl RHash {
         mrb.hidden_ary_new_capa(2 * self.len())
     }
 
-    /// Run `visit` over each pair, pushing each pair into `buffer` first when
-    /// one is given. A `visit` `Err` or panic stops the walk and outranks
-    /// the error mruby's walk raises.
-    fn walk<F>(self, mrb: &Mrb, buffer: Option<RArray>, visit: F) -> Result<(), Error>
+    /// Run `func` over each pair, pushing each pair into `buffer` first when
+    /// one is given. A `func` `Err` or panic stops the iteration and outranks
+    /// the error `mrb_hash_foreach` raises.
+    fn foreach_values<F>(self, mrb: &Mrb, buffer: Option<RArray>, func: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
         #[cfg(mruby_lt_4_1)]
-        let walked = match buffer {
+        let result = match buffer {
             Some(buffer) => Ok(buffer),
             None => self.pair_buffer(mrb),
         }
-        .and_then(|snapshot| self.walk_snapshot(mrb, snapshot, visit));
+        .and_then(|snapshot| self.foreach_snapshot(mrb, snapshot, func));
         #[cfg(mruby_gte_4_1)]
-        let walked = self.walk_live(mrb, buffer, visit);
-        walked
+        let result = self.foreach_live(mrb, buffer, func);
+        result
     }
 
-    /// Walk a copy of the pairs. mruby before 4.1 counts its walk down
-    /// from the size it read at the start, so a visit that deletes a pair
-    /// ahead of it would send the live walk past the hash's entries. The
-    /// copy lands in `snapshot`, which keeps every pair reachable. The
-    /// arena the visits grow is released when the walk returns, as the
-    /// protect frame around mruby's own walk releases it.
+    /// Iterate over a copy of the pairs. mruby before 4.1 counts its
+    /// iteration down from the size it read at the start, so a visit that
+    /// deletes a pair ahead of it would send the live iteration past the
+    /// hash's entries. The copy lands in `snapshot`, which keeps every pair
+    /// reachable. The arena the visits grow is released when the iteration
+    /// returns, as the protect frame around `mrb_hash_foreach` releases it.
     #[cfg(mruby_lt_4_1)]
-    fn walk_snapshot<F>(self, mrb: &Mrb, snapshot: RArray, visit: F) -> Result<(), Error>
+    fn foreach_snapshot<F>(self, mrb: &Mrb, snapshot: RArray, func: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
         let scope = mrb.arena_scope();
-        scope.escape(self.visit_snapshot(mrb, snapshot, visit))
+        scope.escape(self.iter_snapshot(mrb, snapshot, func))
     }
 
-    /// Run `visit` over the copy of the pairs `snapshot` takes.
+    /// Run `func` over the copy of the pairs `snapshot` takes.
     #[cfg(mruby_lt_4_1)]
-    fn visit_snapshot<F>(self, mrb: &Mrb, snapshot: RArray, mut visit: F) -> Result<(), Error>
+    fn iter_snapshot<F>(self, mrb: &Mrb, snapshot: RArray, mut func: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
-        self.walk_live(mrb, Some(snapshot), |_, _| Ok(ForEach::Continue))?;
+        self.foreach_live(mrb, Some(snapshot), |_, _| Ok(ForEach::Continue))?;
         for pair in 0..snapshot.len() / 2 {
             // SAFETY: the copy holds two entries per pair and nothing else
             // reaches it, so both indices are in bounds; `snapshot` sits in
@@ -389,23 +389,23 @@ impl RHash {
                     snapshot.entry_unprotected(2 * pair + 1),
                 )
             };
-            if visit_one(&mut visit, key, val)? == ForEach::Stop {
+            if call_func(&mut func, key, val)? == ForEach::Stop {
                 break;
             }
         }
         Ok(())
     }
 
-    /// Run `visit` over each pair through mruby's own walk under exception
+    /// Run `func` over each pair through `mrb_hash_foreach` under exception
     /// protection, pushing each pair into `buffer` first when one is given.
-    /// A `visit` `Err` or panic is kept and stops the walk, then surfaces
-    /// once the walk returns, ahead of whatever mruby's guard raised.
-    fn walk_live<F>(self, mrb: &Mrb, buffer: Option<RArray>, visit: F) -> Result<(), Error>
+    /// A `func` `Err` or panic is kept and stops the iteration, then surfaces
+    /// once the iteration returns, ahead of whatever mruby's guard raised.
+    fn foreach_live<F>(self, mrb: &Mrb, buffer: Option<RArray>, func: F) -> Result<(), Error>
     where
         F: FnMut(Value, Value) -> Result<ForEach, Error>,
     {
-        struct Walk<F> {
-            visit: F,
+        struct Iteration<F> {
+            func: F,
             buffer: Option<RArray>,
             error: Option<Error>,
         }
@@ -421,46 +421,47 @@ impl RHash {
         where
             F: FnMut(Value, Value) -> Result<ForEach, Error>,
         {
-            // SAFETY: `data` is the `&mut Walk<F>` handed to
-            // `mrb_hash_foreach` below, borrowed for the walk on this
+            // SAFETY: `data` is the `&mut Iteration<F>` handed to
+            // `mrb_hash_foreach` below, borrowed for the iteration on this
             // thread.
-            let walk: &mut Walk<F> = unsafe { &mut *(data as *mut Walk<F>) };
-            if let Some(buffer) = walk.buffer {
-                // SAFETY: `mrb` is the live state driving the walk and
+            let iteration: &mut Iteration<F> = unsafe { &mut *(data as *mut Iteration<F>) };
+            if let Some(buffer) = iteration.buffer {
+                // SAFETY: `mrb` is the live state driving the iteration and
                 // `buffer` an Array from it; a push that raises long-jumps to
-                // the walk's protect frame across no value needing a drop.
+                // the iteration's protect frame across no value needing a
+                // drop.
                 unsafe {
                     sys::mrb_ary_push(mrb, buffer.as_raw(), key);
                     sys::mrb_ary_push(mrb, buffer.as_raw(), val);
                 }
             }
-            visit_pair(
-                walk,
+            iter_pair(
+                iteration,
                 Value::from_raw_unchecked(key),
                 Value::from_raw_unchecked(val),
             )
         }
 
-        fn visit_pair<F>(walk: &mut Walk<F>, key: Value, val: Value) -> core::ffi::c_int
+        fn iter_pair<F>(iteration: &mut Iteration<F>, key: Value, val: Value) -> core::ffi::c_int
         where
             F: FnMut(Value, Value) -> Result<ForEach, Error>,
         {
-            match visit_one(&mut walk.visit, key, val) {
+            match call_func(&mut iteration.func, key, val) {
                 Ok(ForEach::Continue) => 0,
                 Ok(ForEach::Stop) => 1,
                 Err(err) => {
-                    walk.error = Some(err);
+                    iteration.error = Some(err);
                     1
                 }
             }
         }
 
-        let mut walk = Walk {
-            visit,
+        let mut iteration = Iteration {
+            func,
             buffer,
             error: None,
         };
-        let walk_ptr = &mut walk as *mut Walk<F> as *mut core::ffi::c_void;
+        let data = &mut iteration as *mut Iteration<F> as *mut core::ffi::c_void;
         // `H_CHECK_MODIFIED` raises "hash modified" when a visit moves this
         // hash's table, and from mruby 4.1 when it changes the pair count;
         // the protect frame catches that raise into `Err`.
@@ -468,14 +469,14 @@ impl RHash {
             // SAFETY: `self` is Hash-tagged, so its object pointer is an
             // `RHash`; `mrb` is alive inside the protect frame;
             // `trampoline::<F>` upholds the `mrb_hash_foreach_func` ABI;
-            // `walk_ptr` points to `walk` on this frame, which outlives the
+            // `data` points to `iteration` on this frame, which outlives the
             // call. bindgen wraps the callback parameter in `Option`.
             unsafe {
                 let hash = sys::mrb_obj_ptr_func(self.0.as_raw()) as *mut sys::RHash;
-                sys::mrb_hash_foreach(mrb.as_ptr(), hash, Some(trampoline::<F>), walk_ptr);
+                sys::mrb_hash_foreach(mrb.as_ptr(), hash, Some(trampoline::<F>), data);
             }
         });
-        match walk.error {
+        match iteration.error {
             Some(err) => {
                 // The protect frame released the arena the visit held this
                 // exception in; protect it again as it is returned.
@@ -489,12 +490,12 @@ impl RHash {
     }
 }
 
-/// Run `visit` on one pair, a panic in it surfacing as an `Err`.
-fn visit_one<F>(visit: &mut F, key: Value, val: Value) -> Result<ForEach, Error>
+/// Run `func` on one pair, a panic in it surfacing as an `Err`.
+fn call_func<F>(func: &mut F, key: Value, val: Value) -> Result<ForEach, Error>
 where
     F: FnMut(Value, Value) -> Result<ForEach, Error>,
 {
-    crate::sys::catch_unwind_result(|| visit(key, val))
+    crate::sys::catch_unwind_result(|| func(key, val))
 }
 
 crate::value::value_backed_repr!(RHash);

@@ -23,7 +23,7 @@ fn backtrace_reads_the_frames_a_raise_under_a_context_carries() {
     use beni::Ccontext;
 
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"backtrace_test.rb");
 
     let err = cxt
@@ -49,7 +49,7 @@ fn backtrace_returns_empty_for_an_error_carrying_no_exception() {
     use beni::Ccontext;
 
     let mrb = open_mrb();
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context must succeed");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"backtrace_test.rb");
 
     let syntax = cxt
@@ -248,7 +248,7 @@ fn is_kind_of_returns_false_for_a_break_object() {
     mrb.gv_set(c"$beni_break_kind_recv", recv)
         .expect("the name interns");
 
-    let mut cxt = Ccontext::new(&mrb).expect("allocating the compile context");
+    let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context");
     cxt.filename(c"break_kind_test.rb");
     let got = cxt
         .load_nstring(b"$beni_break_kind_recv.run(:tag) { break 1 }")
