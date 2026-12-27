@@ -1,6 +1,6 @@
-// The mruby release the discovered archive states, read from the
-// header tree staged beside it to hold the floor, and from the bindings
-// a build uses to publish it to the crates that depend on this one
+// The mruby release the discovered archive states, read from the header tree
+// staged beside it to hold the minimum supported release, and from the
+// bindings a build uses to publish it to the crates that depend on this one
 // directly.
 //
 // A build script is outside `cargo test`'s reach, so the parse lives
@@ -12,7 +12,7 @@
 /// the other end: the FFI surface follows the discovered archive's own
 /// headers, so a later release shows what it changed as a compile
 /// failure rather than as something a declared ceiling foresaw.
-const SUPPORTED_MRUBY_FLOOR: (u32, u32) = (4, 0);
+const MIN_SUPPORTED_MRUBY: (u32, u32) = (4, 0);
 
 /// The `(major, minor)` release the archive's headers state. The
 /// version is the archive's own account of itself, so headers that
@@ -52,18 +52,18 @@ fn parse_mruby_release(include_root: &std::path::Path) -> (u32, u32) {
     }
 }
 
-/// Stop a build whose archive predates what the crates build against,
-/// naming the release it found. The floor is checked before bindgen
-/// runs so an old archive is reported by its version rather than by
-/// whichever symbol the wrapper reaches for first.
+/// Stop a build whose archive predates what the crates build against, naming
+/// the release it found. The check comes before bindgen runs so an old
+/// archive is reported by its version rather than by whichever symbol the
+/// wrapper reaches for first.
 fn require_supported_mruby(include_root: &std::path::Path) {
     let (major, minor) = parse_mruby_release(include_root);
-    let (floor_major, floor_minor) = SUPPORTED_MRUBY_FLOOR;
-    if (major, minor) < (floor_major, floor_minor) {
+    let (min_major, min_minor) = MIN_SUPPORTED_MRUBY;
+    if (major, minor) < (min_major, min_minor) {
         panic!(
             "beni-sys: the discovered archive is mruby {major}.{minor}, below \
-             the supported floor of {floor_major}.{floor_minor}. Build the \
-             archive from mruby {floor_major}.{floor_minor} or later — for the \
+             the minimum supported mruby {min_major}.{min_minor}. Build the \
+             archive from mruby {min_major}.{min_minor} or later — for the \
              vendored chain, set the build config's `version` and re-run \
              `bundle exec rake beni:build`."
         );
@@ -170,12 +170,12 @@ mod tests {
     }
 
     #[test]
-    fn a_release_at_the_floor_builds() {
-        require_supported_mruby(&include_root("floor", VERSION_H));
+    fn the_minimum_release_builds() {
+        require_supported_mruby(&include_root("minimum", VERSION_H));
     }
 
     #[test]
-    fn a_release_above_the_floor_builds() {
+    fn a_release_above_the_minimum_builds() {
         let root = include_root(
             "above",
             "#define MRUBY_RELEASE_MAJOR 5\n#define MRUBY_RELEASE_MINOR 2\n",
@@ -184,8 +184,8 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "is mruby 3.4, below the supported floor of 4.0")]
-    fn a_release_below_the_floor_stops_the_build_naming_itself() {
+    #[should_panic(expected = "is mruby 3.4, below the minimum supported mruby 4.0")]
+    fn a_release_below_the_minimum_stops_the_build_naming_itself() {
         let root = include_root(
             "below",
             "#define MRUBY_RELEASE_MAJOR 3\n#define MRUBY_RELEASE_MINOR 4\n",

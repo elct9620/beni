@@ -146,7 +146,7 @@ The tasks keep these contracts.
 
 | Source | Selected checksum |
 |---|---|
-| mruby, default `version` | the one the installed release vendors |
+| mruby, default `version` | the one the installed release ships |
 | mruby, any other `version` | the pin that `version`'s first download establishes |
 | built-in pair | its checksum; per-platform: the downloaded tarball's |
 | toolchain definition | its `sha256`: a single one on every build platform; per-platform: the build platform's |
@@ -172,7 +172,7 @@ mruby releases whose compiler gem parses with Prism carry it as a git submodule,
 | Aspect | Contract |
 |---|---|
 | Selected | when the selected mruby version's release series has a built-in prism pair, or by a top-level `prism` definition; never by a toolchain reference |
-| Built-in pair | keyed by a release series: the commit its releases' submodule records; none for a series whose compiler gem does not parse with Prism, nor for a series the installed beni vendors no pair for. A release whose submodule records a commit other than its series' pair builds only with a `prism` definition |
+| Built-in pair | keyed by a release series: the commit its releases' submodule records; none for a series whose compiler gem does not parse with Prism, nor for a series the installed beni ships no pair for. A release whose submodule records a commit other than its series' pair builds only with a `prism` definition |
 | `version` | a `ruby/prism` commit; beni stages a definition's as given, without comparing it to the commit the mruby release's submodule records |
 | Source | that commit's `ruby/prism` source tarball, verified against the selected checksum |
 | Staged | as the prism tree; a re-extracted mruby source never lacks it while `prism` is selected |
@@ -2746,7 +2746,7 @@ as `>= 4.1` or `< 4.1`.
 | target declaration | a `target <name>` entry in the Rakefile block — names one build target to verify; its own block holds the target's toolchain references |
 | toolchain reference | a block-less `toolchain <name>` inside a target declaration's block — requests the named toolchain for vendoring |
 | toolchain definition | a top-level `toolchain <name>` block carrying `version` and `sha256` — one checksum, or a table of one per build platform — replaces the named toolchain's built-in pair; a `prism` one also selects `prism` |
-| built-in pair | the version and checksum pair the installed beni release vendors for a dependency, for `prism` one per release series; a dependency released as one tarball per build platform vendors one checksum per tarball, the pair carrying the build platform's |
+| built-in pair | the version and checksum pair the installed beni release ships for a dependency, for `prism` one per release series; a dependency released as one tarball per build platform ships one checksum per tarball, the pair carrying the build platform's |
 | build platform | the CPU architecture and operating system the Rake tasks run on, named `<arch>-<os>` as wasi-sdk names its tarballs (`arm64-macos`, `x86_64-linux`); it selects which of a dependency's per-platform tarballs is downloaded and which checksum verifies it |
 | vendor tree | the directory tree the `vendor_dir` setting names |
 | tarball cache | downloaded dependency tarballs, kept inside the vendor tree |

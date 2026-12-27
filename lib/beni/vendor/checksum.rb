@@ -11,7 +11,7 @@ module Beni
     #   * Explicit expected hash (a built-in pair entry or a consumer
     #     override) — must match exactly; mismatch raises.
     #   * Trust-on-first-use (TOFU) — when +expected_sha+ is +nil+ or empty,
-    #     the actual hash is pinned to a +.sha256+ sidecar next to the
+    #     the actual hash is pinned to a +.sha256+ file next to the
     #     tarball. Subsequent runs compare against the pinned value and
     #     raise on drift.
     #
@@ -24,14 +24,14 @@ module Beni
       end
 
       # Verify the tarball against +expected_sha+ (if non-empty) or TOFU-pin
-      # against the +.sha256+ sidecar. Returns the computed SHA256 hex digest
+      # against the +.sha256+ file. Returns the computed SHA256 hex digest
       # on success. Raises +Beni::Error+ on mismatch (explicit mode) or drift
       # (TOFU mode); both error messages carry a +[beni]+ prefix for CI log
       # grepping.
       def verify_or_pin
         actual = sha256
-        sidecar = "#{@path}.sha256"
-        expected? ? verify_against_expected(actual, sidecar) : verify_or_pin_sidecar(actual, sidecar)
+        checksum_path = "#{@path}.sha256"
+        expected? ? verify_against_expected(actual, checksum_path) : verify_against_pinned(actual, checksum_path)
         actual
       end
 
@@ -45,23 +45,23 @@ module Beni
         Digest::SHA256.file(@path).hexdigest
       end
 
-      def verify_against_expected(actual, sidecar)
+      def verify_against_expected(actual, checksum_path)
         unless actual == @expected_sha
           raise Error, "[beni] checksum mismatch for #{File.basename(@path)}: " \
                        "expected #{@expected_sha}, got #{actual}"
         end
-        File.write(sidecar, "#{actual}\n")
+        File.write(checksum_path, "#{actual}\n")
       end
 
-      def verify_or_pin_sidecar(actual, sidecar)
-        if File.exist?(sidecar)
-          pinned = File.read(sidecar).strip
+      def verify_against_pinned(actual, checksum_path)
+        if File.exist?(checksum_path)
+          pinned = File.read(checksum_path).strip
           return if actual == pinned
 
           raise Error, "[beni] checksum drift for #{File.basename(@path)}: " \
                        "pinned #{pinned}, got #{actual}"
         end
-        File.write(sidecar, "#{actual}\n")
+        File.write(checksum_path, "#{actual}\n")
       end
     end
   end

@@ -34,7 +34,7 @@ module Beni
         assert_match(/checksum mismatch/, error.message)
       end
 
-      def test_pins_sidecar_on_first_use_when_no_expected_sha
+      def test_pins_the_checksum_on_first_use_when_no_expected_sha
         Checksum.new(@path, "").verify_or_pin
 
         assert_equal "#{@digest}\n", File.read("#{@path}.sha256")
@@ -43,19 +43,19 @@ module Beni
       # A nil checksum reaches +Checksum+ whenever a dependency resolves
       # no built-in or override hash; it must take the same TOFU path as
       # an empty string.
-      def test_pins_sidecar_on_first_use_when_expected_sha_is_nil
+      def test_pins_the_checksum_on_first_use_when_expected_sha_is_nil
         Checksum.new(@path, nil).verify_or_pin
 
         assert_equal "#{@digest}\n", File.read("#{@path}.sha256")
       end
 
-      def test_passes_when_sidecar_matches_on_second_run
+      def test_passes_when_the_pinned_checksum_matches_on_second_run
         Checksum.new(@path, "").verify_or_pin
 
         assert_equal @digest, Checksum.new(@path, "").verify_or_pin
       end
 
-      def test_explicit_sha_ignores_and_rewrites_a_stale_pinned_sidecar
+      def test_explicit_sha_ignores_and_rewrites_a_stale_pinned_checksum
         File.write("#{@path}.sha256", "#{"0" * 64}\n")
 
         Checksum.new(@path, @digest).verify_or_pin
@@ -63,7 +63,7 @@ module Beni
         assert_equal "#{@digest}\n", File.read("#{@path}.sha256")
       end
 
-      def test_raises_on_drift_from_pinned_sidecar
+      def test_raises_on_drift_from_the_pinned_checksum
         File.write("#{@path}.sha256", "#{"0" * 64}\n")
 
         error = assert_raises(Beni::Error) do

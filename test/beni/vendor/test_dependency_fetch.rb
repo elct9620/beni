@@ -78,7 +78,7 @@ module Beni
       end
 
       def test_fetch_rejects_a_missing_platform_checksum_before_downloading
-        missing = UnvendoredChecksum.new(name: "demo-kit", version: "1.0", platform: "x86_64-windows")
+        missing = MissingChecksum.new(name: "demo-kit", version: "1.0", platform: "x86_64-windows")
         dependency = build_dependency(expected_sha256: missing)
 
         error = assert_raises(Beni::Error) { capture_io { dependency.fetch } }

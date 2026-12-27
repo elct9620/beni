@@ -39,8 +39,8 @@ module Beni
     #   * +expected_sha256+ — the dependency's selected checksum (resolved
     #                       by +Beni::Vendor+ from the built-in pair or a
     #                       consumer override); +nil+ falls to TOFU
-    #                       sidecar pinning in +Checksum#verify_or_pin+,
-    #                       and an +UnvendoredChecksum+ fails setup.
+    #                       pinning in +Checksum#verify_or_pin+, and a
+    #                       +MissingChecksum+ fails setup.
     class Dependency <
       Data.define(:name, :version_label, :base_url, :tarball_name, :top_level_dir, :vendor_dir, :staged_dir,
                   :expected_sha256)
@@ -85,7 +85,7 @@ module Beni
       end
 
       # Recompute the cached tarball's SHA256 and check it against
-      # +expected_sha256+ (or pin via TOFU sidecar). Idempotent — safe
+      # +expected_sha256+ (or pin on first use). Idempotent — safe
       # to call from both +file+ and +setup+ task bodies when the latter
       # depends on the former. A tarball failing verification leaves the
       # cache, so the next setup downloads it again.
@@ -116,7 +116,7 @@ module Beni
       # raises for a built-in pair lacking the build platform's checksum.
       def expected_checksum
         checksum = expected_sha256
-        raise Error, checksum.message if checksum.is_a?(UnvendoredChecksum)
+        raise Error, checksum.message if checksum.is_a?(MissingChecksum)
 
         checksum
       end

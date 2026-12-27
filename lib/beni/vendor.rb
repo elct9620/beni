@@ -3,7 +3,7 @@
 require_relative "vendor/platform"
 require_relative "vendor/downloader"
 require_relative "vendor/checksum"
-require_relative "vendor/unvendored_checksum"
+require_relative "vendor/missing_checksum"
 require_relative "vendor/tarball"
 require_relative "vendor/dependency"
 require_relative "vendor/built_in_pairs"
@@ -104,13 +104,13 @@ module Beni
       override.chomp("/")
     end
 
-    # The version +name+'s built-in pair vendors.
+    # The version +name+'s built-in pair ships.
     def built_in_version(name)
       BUILT_IN_PAIRS.fetch(name).fetch(:version)
     end
 
     # The built-in pair completing +mruby_version+'s source as +name+:
-    # the one its release series vendors, or +nil+ when the series has none.
+    # the one its release series ships, or +nil+ when the series has none.
     def source_part_pair(name, mruby_version)
       MRUBY_SOURCE_PAIRS[name]&.fetch(release_series(mruby_version), nil)
     end
@@ -143,13 +143,13 @@ module Beni
 
     # The checksum verifying +name+ at +version+ on +platform+: a single
     # one as given, or +platform+'s entry of a table keyed by build
-    # platform. A table carrying no entry for +platform+ returns an
-    # +UnvendoredChecksum+, which setup rejects, rather than letting
+    # platform. A table carrying no entry for +platform+ returns a
+    # +MissingChecksum+, which setup rejects, rather than letting
     # another platform's checksum stand in.
     def platform_sha256(sha256, name:, version:, platform: BUILD_PLATFORM)
       return sha256 unless sha256.is_a?(Hash)
 
-      sha256.fetch(platform) { UnvendoredChecksum.new(name:, version:, platform:) }
+      sha256.fetch(platform) { MissingChecksum.new(name:, version:, platform:) }
     end
 
     # Put a wasi toolchain file in the staged mruby source, where

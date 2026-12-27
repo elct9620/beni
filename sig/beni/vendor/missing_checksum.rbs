@@ -1,6 +1,6 @@
 module Beni
   module Vendor
-    class UnvendoredChecksum
+    class MissingChecksum
       attr_reader name: String
       attr_reader version: String
       attr_reader platform: String

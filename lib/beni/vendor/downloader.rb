@@ -31,7 +31,7 @@ module Beni
         @dest = dest
       end
 
-      # Fetch +url+ into +dest+ atomically via a +.part+ sidecar, retrying
+      # Fetch +url+ into +dest+ atomically via a +.part+ file, retrying
       # transient failures with exponential backoff. A 4xx surfaces
       # immediately. Raises whatever the underlying +URI#open+ raises after
       # the retry budget is exhausted, leaving no +.part+ behind.

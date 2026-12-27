@@ -72,7 +72,7 @@ module Beni
 
       checksum = Vendor.built_in_sha256("wasi-sdk", version, "x86_64-windows")
 
-      assert_equal Vendor::UnvendoredChecksum.new(name: "wasi-sdk", version:, platform: "x86_64-windows"), checksum
+      assert_equal Vendor::MissingChecksum.new(name: "wasi-sdk", version:, platform: "x86_64-windows"), checksum
       assert_includes checksum.message, "wasi-sdk"
       assert_includes checksum.message, "x86_64-windows"
     end

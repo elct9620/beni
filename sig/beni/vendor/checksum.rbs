@@ -14,9 +14,9 @@ module Beni
 
       def sha256: () -> String
 
-      def verify_against_expected: (String actual, String sidecar) -> void
+      def verify_against_expected: (String actual, String checksum_path) -> void
 
-      def verify_or_pin_sidecar: (String actual, String sidecar) -> void
+      def verify_against_pinned: (String actual, String checksum_path) -> void
     end
   end
 end

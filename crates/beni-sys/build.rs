@@ -272,7 +272,7 @@ fn main() {
         );
     }
     // Re-run when the header stating the release changes: a re-staged
-    // archive from another mruby may be on the other side of the floor.
+    // archive from another mruby may be below the minimum supported release.
     println!(
         "cargo:rerun-if-changed={}",
         include_root.join("mruby").join("version.h").display()

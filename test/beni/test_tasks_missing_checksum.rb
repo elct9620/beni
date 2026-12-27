@@ -8,12 +8,12 @@ require_relative "fresh_rake_application"
 
 module Beni
   # The tasks on a build platform a selected dependency's built-in pair
-  # vendors no tarball for: they load, and only setting that dependency
+  # ships no checksum for: they load, and only setting that dependency
   # up fails, before anything downloads.
-  class TestTasksUnvendoredPlatform < Minitest::Test
+  class TestTasksMissingChecksum < Minitest::Test
     include FreshRakeApplication
 
-    UNVENDORED_PLATFORM = "riscv64-linux"
+    PLATFORM_WITHOUT_CHECKSUM = "riscv64-linux"
 
     PER_PLATFORM_DEFINITION = proc do
       toolchain "wasi-sdk" do
@@ -23,7 +23,7 @@ module Beni
     end
 
     def test_the_tasks_load_and_clean_on_a_platform_without_the_checksum
-      on_unvendored_platform do |dir|
+      on_platform_without_checksum do |dir|
         build_tree = File.join(dir, "mruby", "build", "wasi")
         FileUtils.mkdir_p(build_tree)
 
@@ -34,21 +34,21 @@ module Beni
     end
 
     def test_setting_up_the_dependency_names_it_and_the_platform_and_downloads_nothing
-      on_unvendored_platform do |dir|
+      on_platform_without_checksum do |dir|
         error = assert_raises(Error) { capture_io { Rake::Task["beni:vendor:setup:wasi_sdk"].invoke } }
 
         assert_includes error.message, "wasi-sdk"
-        assert_includes error.message, UNVENDORED_PLATFORM
+        assert_includes error.message, PLATFORM_WITHOUT_CHECKSUM
         refute_path_exists File.join(dir, ".cache")
       end
     end
 
     def test_a_per_platform_definition_without_the_platform_fails_setup_alike
-      on_unvendored_platform(PER_PLATFORM_DEFINITION) do |dir|
+      on_platform_without_checksum(PER_PLATFORM_DEFINITION) do |dir|
         error = assert_raises(Error) { capture_io { Rake::Task["beni:vendor:setup:wasi_sdk"].invoke } }
 
         assert_includes error.message, "wasi-sdk 30.0"
-        assert_includes error.message, UNVENDORED_PLATFORM
+        assert_includes error.message, PLATFORM_WITHOUT_CHECKSUM
         refute_path_exists File.join(dir, ".cache")
       end
     end
@@ -56,11 +56,11 @@ module Beni
     private
 
     # Loads the tasks for a wasi target with the build platform swapped
-    # for one the wasi-sdk pair vendors nothing for, adding +declarations+
+    # for one the wasi-sdk pair ships nothing for, adding +declarations+
     # to the Rakefile block.
-    def on_unvendored_platform(declarations = nil)
-      dir = Dir.mktmpdir("beni-unvendored")
-      with_build_platform(UNVENDORED_PLATFORM) do
+    def on_platform_without_checksum(declarations = nil)
+      dir = Dir.mktmpdir("beni-missing-checksum")
+      with_build_platform(PLATFORM_WITHOUT_CHECKSUM) do
         load_wasi_tasks(dir, declarations)
         yield dir
       end

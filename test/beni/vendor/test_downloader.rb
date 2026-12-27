@@ -46,7 +46,7 @@ module Beni
         FileUtils.remove_entry(@dir)
       end
 
-      def test_download_writes_dest_and_leaves_no_part_sidecar
+      def test_download_writes_dest_and_leaves_no_part_file
         downloader(["tarball-bytes"]).download
 
         assert_equal "tarball-bytes", File.read(@dest)
@@ -71,7 +71,7 @@ module Beni
         refute_path_exists @dest
       end
 
-      def test_a_download_failing_mid_stream_leaves_no_part_sidecar
+      def test_a_download_failing_mid_stream_leaves_no_part_file
         scripted = downloader([["partial", http_error("404 Not Found")]])
 
         assert_raises(OpenURI::HTTPError) { scripted.download }

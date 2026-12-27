@@ -21,7 +21,7 @@ module Beni
       def test_a_per_platform_definition_without_the_build_platform_names_it_rather_than_substituting
         selected = wasi_sdk_defined_with("riscv64-none" => "cafe")
 
-        expected = Vendor::UnvendoredChecksum.new(name: "wasi-sdk", version: "30.0", platform: Vendor::BUILD_PLATFORM)
+        expected = Vendor::MissingChecksum.new(name: "wasi-sdk", version: "30.0", platform: Vendor::BUILD_PLATFORM)
         assert_equal expected, selected.sha256
       end
 

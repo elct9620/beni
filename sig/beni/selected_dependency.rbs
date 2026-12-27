@@ -2,8 +2,8 @@ module Beni
   class SelectedDependency
     attr_reader name: String
     attr_reader version: String
-    attr_reader sha256: (String | Vendor::UnvendoredChecksum)?
+    attr_reader sha256: (String | Vendor::MissingChecksum)?
 
-    def initialize: (name: String, version: String, sha256: (String | Vendor::UnvendoredChecksum)?) -> void
+    def initialize: (name: String, version: String, sha256: (String | Vendor::MissingChecksum)?) -> void
   end
 end

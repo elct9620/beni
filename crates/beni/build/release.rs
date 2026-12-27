@@ -7,7 +7,7 @@
 /// The variable the release metadata reaches this build through.
 const RELEASE_METADATA: &str = "DEP_MRUBY_RELEASE";
 
-/// The releases a cfg compares against, from the supported floor up.
+/// The releases a cfg compares against, from the minimum supported release up.
 const COMPARABLE_RELEASES: [(u32, u32); 2] = [(4, 0), (4, 1)];
 
 /// The `(major, minor)` release, from the metadata's `major.minor`
@@ -90,7 +90,7 @@ mod tests {
     }
 
     #[test]
-    fn the_floor_release_sits_below_every_later_comparable_release() {
+    fn the_minimum_release_sits_below_every_later_comparable_release() {
         let cfgs = release_cfgs((4, 0));
         for set in [
             "mruby_eq_4_0",

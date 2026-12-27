@@ -13,7 +13,7 @@ module Beni
     # The build platform: the architecture and operating system the Rake
     # tasks run on, spelled the way dependencies key their tarballs. Derived
     # from the host rather than matched against a covered set, so a host no
-    # dependency vendors a tarball for still has a name to be named in.
+    # dependency ships a tarball for still has a name to be named in.
     def self.build_platform(platform = RUBY_PLATFORM)
       "#{platform_arch(platform)}-#{platform_os(platform)}"
     end

@@ -11,7 +11,7 @@ module BeniCoverage
   # the label a reader sees ("4.1 only", "4.0–4.1 only").
   class Releases
     # Every supported release, oldest first, with its source tarball's
-    # checksum. The floor is SPEC's supported mruby floor.
+    # checksum. The oldest is SPEC's minimum supported mruby release.
     SUPPORTED = {
       "4.0.0" => "e2ea271dbed14e9f2b33df773ae447b747dbc242ce2675022c0a57efea85a7b4",
       "4.1.1" => "05e20d99966fc91852accbd1fd285152ca33cc64d5f3274e608cff96c329c377"

@@ -8,9 +8,9 @@ module Beni
       attr_reader top_level_dir: String
       attr_reader vendor_dir: String
       attr_reader staged_dir: String
-      attr_reader expected_sha256: (String | UnvendoredChecksum)?
+      attr_reader expected_sha256: (String | MissingChecksum)?
 
-      def initialize: (name: String, version_label: String, base_url: String, tarball_name: String, top_level_dir: String, vendor_dir: String, ?staged_dir: String, expected_sha256: (String | UnvendoredChecksum)?) -> void
+      def initialize: (name: String, version_label: String, base_url: String, tarball_name: String, top_level_dir: String, vendor_dir: String, ?staged_dir: String, expected_sha256: (String | MissingChecksum)?) -> void
 
       def task_name: () -> Symbol
 
