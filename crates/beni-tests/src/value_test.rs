@@ -80,10 +80,10 @@ fn funcall_returns_a_raised_exception_as_err() {
 }
 
 #[test]
-fn funcall_accepts_a_symbol_key_identical_to_the_name() {
+fn funcall_accepts_a_symbol_identical_to_the_string() {
     let mrb = open_mrb();
 
-    // An interned `Symbol` key reaches the same dispatch as the
+    // An interned `Symbol` reaches the same dispatch as the
     // equivalent name, proving the `IntoId` generalization routes
     // both through the same interned id.
     let recv = 42i32.into_value(&mrb);
@@ -96,7 +96,7 @@ fn funcall_accepts_a_symbol_key_identical_to_the_name() {
             Symbol::new(&mrb, "to_s").expect("the name interns"),
             (),
         )
-        .expect("the symbol key must dispatch");
+        .expect("the symbol must dispatch");
     assert_eq!(by_name, by_sym);
     assert_eq!(by_sym, "42");
 }

@@ -155,7 +155,7 @@ fn a_path_segment_no_constant_can_be_named_is_rejected() {
 }
 
 #[test]
-fn marking_a_held_path_again_replaces_what_it_holds() {
+fn registering_a_path_again_replaces_the_class_it_holds() {
     let mrb = open_mrb();
     define(&mrb, "class BeniRegisteredFirst; end");
     register(&mrb, c"BeniRegisteredFirst").expect("names a class");

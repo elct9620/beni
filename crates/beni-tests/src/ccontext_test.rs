@@ -3,7 +3,7 @@ use beni::prelude::*;
 use beni::{Ccontext, Error, Module, Mrb, TryConvert, Value};
 
 #[test]
-fn load_nstring_evaluates_source_under_the_stamped_filename() {
+fn load_nstring_evaluates_source_under_the_recorded_filename() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
@@ -413,7 +413,7 @@ fn raised_backtrace(mrb: &Mrb, cxt: &Ccontext<'_>) -> Vec<String> {
 }
 
 #[test]
-fn a_context_with_no_filename_stamps_the_releases_default_and_keeps_its_warnings() {
+fn a_context_with_no_filename_records_the_releases_default_and_keeps_its_warnings() {
     let mrb = open_mrb();
     let cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
 

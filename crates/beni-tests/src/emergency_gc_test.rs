@@ -298,7 +298,7 @@ fn a_value_handed_out_stays_reachable_after_the_closure() {
 }
 
 #[test]
-fn a_panic_reaches_the_caller_and_ends_the_naming() {
+fn a_panic_reaches_the_caller_and_clears_the_current_interpreter() {
     let mrb = open_mrb();
 
     let caught = catch_unwind(AssertUnwindSafe(|| {
@@ -314,7 +314,7 @@ fn raise_inside(mrb: &Mrb, _self: Value) {
 }
 
 #[test]
-fn an_exception_reaches_the_caller_and_ends_the_naming() {
+fn an_exception_reaches_the_caller_and_clears_the_current_interpreter() {
     let mrb = open_mrb();
     mrb.class_object()
         .define_method(&mrb, c"raise_inside", beni::method!(raise_inside, 0))
@@ -329,7 +329,7 @@ fn an_exception_reaches_the_caller_and_ends_the_naming() {
 }
 
 #[test]
-fn closing_an_interpreter_another_ones_exception_left_named_ends_the_naming() {
+fn closing_an_interpreter_another_ones_exception_left_current_clears_it() {
     let (outer, inner) = (open_mrb(), open_mrb());
 
     let left = beni::sys::protect(&outer, |outer| {

@@ -365,7 +365,7 @@ fn a_path_bound_to_another_class_after_registration_reaches_no_wrap() {
 }
 
 #[test]
-fn marking_again_holds_the_class_the_path_now_names() {
+fn registering_again_holds_the_class_the_path_now_names() {
     let mrb = open_mrb();
     define_point(&mrb);
     mrb.eval::<beni::Value>("Object.send(:remove_const, :BeniPoint2D); class BeniPoint2D; end")
@@ -384,7 +384,7 @@ fn marking_again_holds_the_class_the_path_now_names() {
 }
 
 #[test]
-fn the_type_class_is_held_per_interpreter_once_marked() {
+fn the_type_class_is_held_per_interpreter_once_registered() {
     let first = open_mrb();
     let second = open_mrb();
     define_point(&first);

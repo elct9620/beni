@@ -212,7 +212,7 @@ fn a_symbol_and_its_id_convert_and_compare_across_the_split() {
 }
 
 #[test]
-fn an_id_keys_a_named_operation_like_its_name() {
+fn an_id_reaches_an_operation_as_its_name_does() {
     let mrb = open_mrb();
     let receiver = mrb.str_new(b"beni").unwrap().as_value();
     let id = mrb.intern(b"upcase").expect("the name interns");

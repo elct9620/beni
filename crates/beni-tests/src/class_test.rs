@@ -24,7 +24,7 @@ fn a_symbol_reaches_the_same_definition_as_the_string() {
     // definition path as a string: the class is then fetchable by
     // its plain name, and a method registered under a Symbol is
     // callable.
-    let name = beni::Symbol::new(&mrb, "BeniSymKeyed").expect("the name interns");
+    let name = beni::Symbol::new(&mrb, "BeniSymNamed").expect("the name interns");
     let class = mrb
         .define_class(name, object)
         .expect("defining the class under a Symbol must succeed");
@@ -43,14 +43,14 @@ fn a_symbol_reaches_the_same_definition_as_the_string() {
         )
         .expect("binding a constant under a Symbol must succeed");
 
-    // Fetch by Symbol key resolves to the class defined above.
+    // Fetch by Symbol resolves to the class defined above.
     let fetched = mrb
-        .class_get(beni::Symbol::new(&mrb, "BeniSymKeyed").expect("the name interns"))
-        .expect("fetching by a Symbol key must reach the defined class");
-    assert_eq!(fetched.name(&mrb), "BeniSymKeyed");
+        .class_get(beni::Symbol::new(&mrb, "BeniSymNamed").expect("the name interns"))
+        .expect("fetching by a Symbol must reach the defined class");
+    assert_eq!(fetched.name(&mrb), "BeniSymNamed");
 
     // The method and constant named by Symbol read back through the
-    // equivalent name — both keys resolve to the same interned sym.
+    // equivalent name — both resolve to the same interned sym.
     let receiver = fetched
         .new_instance(&mrb, ())
         .expect("the receiver constructs without raising");
@@ -71,24 +71,24 @@ fn a_symbol_and_a_string_are_interchangeable_for_lookup() {
     let object = mrb.class_object();
 
     // A class defined by name is fetchable by Symbol, and one defined
-    // by Symbol is fetchable by name — the two key forms are
+    // by Symbol is fetchable by name — the two forms are
     // interchangeable because both resolve to the same interned sym.
     mrb.define_class(c"BeniByName", object)
         .expect("defining by name must succeed");
     let by_sym = mrb
         .class_get(beni::Symbol::new(&mrb, "BeniByName").expect("the name interns"))
-        .expect("a name-defined class is fetchable by Symbol key");
+        .expect("a name-defined class is fetchable by Symbol");
     assert_eq!(by_sym.name(&mrb), "BeniByName");
 }
 
 #[test]
-fn symbol_key_registers_private_singleton_and_module_function() {
+fn a_symbol_registers_private_singleton_and_module_function() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
-    // Each registration variant routes its Symbol key through the
+    // Each registration variant routes its Symbol through the
     // matching `_id` C function; a method registered under a Symbol
-    // is then reachable, proving the key reached the definition.
+    // is then reachable, proving the symbol reached the definition.
     let class = mrb
         .define_class(c"BeniSymVariants", object)
         .expect("defining the class must succeed");
@@ -149,11 +149,11 @@ fn symbol_key_registers_private_singleton_and_module_function() {
 }
 
 #[test]
-fn nested_definition_accepts_a_symbol_key() {
+fn nested_definition_accepts_a_symbol() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
-    // The namespaced Module-trait define/get also accept a Symbol key.
+    // The namespaced Module-trait define/get also accept a Symbol.
     let outer = mrb
         .define_module(beni::Symbol::new(&mrb, "BeniSymNs").expect("the name interns"))
         .expect("defining the module under a Symbol must succeed");
@@ -218,7 +218,7 @@ fn class_get_returns_name_error_for_missing_class() {
 }
 
 #[test]
-fn module_get_fetches_a_nested_module_by_either_key() {
+fn module_get_fetches_a_nested_module_by_string_or_symbol() {
     let mrb = open_mrb();
 
     // The namespaced module lookup mirrors the nested class_get:
@@ -240,7 +240,7 @@ fn module_get_fetches_a_nested_module_by_either_key() {
             &mrb,
             beni::Symbol::new(&mrb, "Inner").expect("the name interns"),
         )
-        .expect("fetching the nested module by Symbol key must succeed");
+        .expect("fetching the nested module by Symbol must succeed");
     assert_eq!(by_name.path(&mrb).as_deref(), Some("BeniModNs::Inner"));
     assert!(same_object(&mrb, by_name, by_sym));
 }
@@ -284,7 +284,7 @@ fn const_defined_at_returns_a_total_bool_within_a_namespace() {
         .define_class(&mrb, c"Inner", object)
         .expect("defining the nested class must succeed");
 
-    // A defined nested name reads `true` by name and by Symbol key.
+    // A defined nested name reads `true` by name and by Symbol.
     assert!(outer.const_defined_at(&mrb, c"Inner"));
     assert!(outer.const_defined_at(
         &mrb,
@@ -392,12 +392,12 @@ fn private_method_rejects_public_dispatch_but_is_attached() {
 }
 
 #[test]
-fn define_alias_keys_both_names_as_symbol_or_name() {
+fn define_alias_takes_each_name_as_a_symbol_or_a_string() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
     let class = mrb
-        .define_class(c"BeniAliasKeyed", object)
+        .define_class(c"BeniAliasNamed", object)
         .expect("defining the class must succeed");
     class
         .define_method(&mrb, c"answer", beni::method!(answer_seven, 0))
@@ -1318,42 +1318,42 @@ fn const_defined_returns_false_for_a_name_too_long_to_intern() {
 }
 
 #[test]
-fn a_rust_string_key_reaches_the_same_definition_as_the_c_string_name() {
+fn a_rust_string_reaches_the_same_definition_as_the_c_string_name() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
-    // A &str key and an owned String key must resolve to the symbol
-    // their bytes name, so a definition made under one is reachable
-    // under the C-string form of the same name.
+    // A &str and an owned String must resolve to the symbol their bytes name,
+    // so a definition made under one is reachable under the C-string form of
+    // the same name.
     let class = mrb
-        .define_class("BeniStrKeyed", object)
-        .expect("defining the class under a &str key must succeed");
+        .define_class("BeniStrNamed", object)
+        .expect("defining the class under a &str must succeed");
     class
         .define_method(&mrb, String::from("answer"), beni::method!(answer_seven, 0))
-        .expect("registering a method under a String key must succeed");
+        .expect("registering a method under a String must succeed");
 
-    assert!(mrb.class_object().const_defined(&mrb, c"BeniStrKeyed"));
+    assert!(mrb.class_object().const_defined(&mrb, c"BeniStrNamed"));
     let instance = mrb
-        .class_get(c"BeniStrKeyed")
+        .class_get(c"BeniStrNamed")
         .expect("the class is fetchable by its C-string name")
         .new_instance(&mrb, ())
         .expect("the class instantiates");
     let returned = instance
         .funcall(&mrb, c"answer", ())
-        .expect("the method registered under a String key is callable");
+        .expect("the method registered under a String is callable");
     assert_eq!(i32::try_convert(returned, &mrb).ok(), Some(7));
 }
 
 #[test]
-fn a_rust_string_key_names_its_bytes_past_an_embedded_nul() {
+fn a_rust_string_names_its_bytes_past_an_embedded_nul() {
     let mrb = open_mrb();
 
-    // The two strings differ exactly here: the C-string form stops
-    // at the first NUL, the Rust-string form carries every byte, so the
-    // two name different symbols and the binding reaches only one of
-    // them. A global takes any name, so the NUL stays in the key.
+    // The two strings differ exactly here: the C-string form stops at the
+    // first NUL, the Rust-string form carries every byte, so the two name
+    // different symbols and the binding reaches only one of them. A global
+    // takes any name, so the NUL stays in the name.
     mrb.gv_set("$beni\0tail", 1i32.into_value(&mrb))
-        .expect("binding under a key with an embedded NUL must succeed");
+        .expect("binding under a name with an embedded NUL must succeed");
 
     let whole = mrb.intern(b"$beni\0tail").expect("the whole name interns");
     let prefix = mrb.intern(b"$beni").expect("the prefix interns");

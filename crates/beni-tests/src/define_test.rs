@@ -116,8 +116,8 @@ fn module_new_takes_its_name_from_the_constant_it_is_assigned_to() {
 fn module_get_fetches_a_defined_module() {
     let mrb = open_mrb();
 
-    // A top-level module is fetchable by name and by Symbol key —
-    // both forms route through `mrb_module_get_id`.
+    // A top-level module is fetchable by name and by Symbol — both forms
+    // route through `mrb_module_get_id`.
     mrb.define_module(c"BeniModGet")
         .expect("defining the module must succeed");
     let by_name = mrb
@@ -126,7 +126,7 @@ fn module_get_fetches_a_defined_module() {
     assert_eq!(by_name.path(&mrb).as_deref(), Some("BeniModGet"));
     let by_sym = mrb
         .module_get(beni::Symbol::new(&mrb, "BeniModGet").expect("the name interns"))
-        .expect("fetching by Symbol key must reach the defined module");
+        .expect("fetching by Symbol must reach the defined module");
     assert_eq!(by_sym.path(&mrb).as_deref(), Some("BeniModGet"));
 }
 
@@ -152,7 +152,7 @@ fn const_defined_returns_a_total_bool_for_top_level_names() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
-    // A defined top-level class reads `true` by name and by Symbol key.
+    // A defined top-level class reads `true` by name and by Symbol.
     mrb.define_class(c"BeniDefined", object)
         .expect("defining the class must succeed");
     assert!(object.const_defined(&mrb, c"BeniDefined"));
@@ -174,15 +174,15 @@ fn const_defined_returns_a_total_bool_for_top_level_names() {
 fn exc_get_fetches_a_builtin_exception_class() {
     let mrb = open_mrb();
 
-    // A built-in exception class is reachable by name and by Symbol
-    // key — both forms route through `mrb_exc_get_id`.
+    // A built-in exception class is reachable by string and by Symbol
+    // — both forms route through `mrb_exc_get_id`.
     let by_name = mrb
         .exc_get(c"RuntimeError")
         .expect("RuntimeError must resolve to its exception class");
     assert_eq!(by_name.name(&mrb), "RuntimeError");
     let by_sym = mrb
         .exc_get(beni::Symbol::new(&mrb, "ArgumentError").expect("the name interns"))
-        .expect("a Symbol key must reach the exception class");
+        .expect("a Symbol must reach the exception class");
     assert_eq!(by_sym.name(&mrb), "ArgumentError");
 }
 
@@ -520,12 +520,12 @@ fn define_global_const_returns_a_frozen_object_as_err() {
 }
 
 #[test]
-fn a_global_returns_its_absent_value_for_a_key_too_long_to_intern() {
+fn a_global_returns_its_absent_value_for_a_name_too_long_to_intern() {
     let mrb = open_mrb();
     let name =
         std::ffi::CString::new(vec![b'a'; u16::MAX as usize]).expect("the name holds no NUL");
 
-    // The key names no symbol, so the read returns nil and the removal
+    // The name is no symbol, so the read returns nil and the removal
     // does nothing, while the assignment — which has an `Err` to carry
     // it in — returns the intern's own.
     assert!(mrb
@@ -619,7 +619,7 @@ fn a_global_assigns_from_a_rust_value_and_reads_as_the_type_named() {
     let mrb = open_mrb();
 
     mrb.gv_set(c"$beni_typed_global", 7i32)
-        .expect("the key names a global");
+        .expect("the name reaches a global");
     assert_eq!(
         mrb.gv_get::<_, i64>(c"$beni_typed_global")
             .expect("an Integer reads"),

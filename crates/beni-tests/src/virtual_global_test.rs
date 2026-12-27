@@ -115,7 +115,7 @@ fn a_definition_replaces_a_stored_or_virtual_global_of_the_name() {
     assert_eq!(mrb.eval::<i32>("$replaced").unwrap(), 42);
 
     mrb.gv_define_virtual(c"replaced", gv_getter!(other_answer), gv_setter!(ignore))
-        .expect("a key without `$` names the same global");
+        .expect("a name without `$` names the same global");
     assert_eq!(mrb.eval::<i32>("$replaced").unwrap(), 7);
 }
 

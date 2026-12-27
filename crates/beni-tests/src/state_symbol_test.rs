@@ -17,7 +17,7 @@ fn too_long_cstr() -> CString {
 }
 
 #[test]
-fn a_c_string_key_interns_the_bytes_before_its_nul() {
+fn a_c_string_interns_the_bytes_before_its_nul() {
     let mrb = open_mrb();
 
     let sym = c"beni_sym".into_id(&mrb).expect("the name interns");
@@ -31,8 +31,8 @@ fn intern_interns_a_byte_slice_by_length_creating_the_symbol() {
     let mrb = open_mrb();
 
     // A runtime byte slice interns to an id whose name round-trips,
-    // and whose id equals interning the same name through a C-string
-    // key — proving it's the same interned symbol.
+    // and whose id equals interning the same name through a C
+    // string — proving it's the same interned symbol.
     let sym = mrb.intern(b"beni_sym").expect("the name interns");
     assert_eq!(beni::Id::name(sym, &mrb).as_deref().ok(), Some("beni_sym"));
     assert_eq!(sym, c"beni_sym".into_id(&mrb).expect("the name interns"));
