@@ -51,7 +51,7 @@ impl RArray {
     /// array, and any other value — `to_a` returning `nil` included —
     /// wraps in a one-element array. Mirrors magnus's `RArray::to_ary`,
     /// dispatching `to_a` where CRuby dispatches `to_ary`, as mruby's
-    /// `mrb_ary_splat` does. Surfaces an `Err` for a raise inside `to_a`,
+    /// `mrb_ary_splat` does. Returns an `Err` for a raise inside `to_a`,
     /// and the `TypeError` mruby raises when it returns a non-array.
     pub fn to_ary(val: Value, mrb: &Mrb) -> Result<RArray, Error> {
         mrb.protect(|mrb| {

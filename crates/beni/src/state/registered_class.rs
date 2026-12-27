@@ -29,12 +29,11 @@ impl Mrb {
     /// holds in this interpreter. The `TypedData` macros register each
     /// class they name through it.
     ///
-    /// Each segment of `path` is fetched as a constant of the segment
-    /// before it, the first as a constant of `Object`, so
-    /// `c"Outer::Inner"` names a nested class. Surfaces an `Err` when a
-    /// segment resolves to no constant, when the path resolves to a
-    /// value that is not a class, or when that class cannot be a
-    /// data class.
+    /// Each segment of `path` is fetched as a constant of the segment before
+    /// it, the first as a constant of `Object`, so `c"Outer::Inner"` names a
+    /// nested class. Returns an `Err` when a segment resolves to no constant,
+    /// when the path resolves to a value that is not a class, or when that
+    /// class cannot be a data class.
     #[doc(hidden)]
     pub fn register_class(
         &self,

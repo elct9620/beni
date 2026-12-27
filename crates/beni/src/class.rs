@@ -403,7 +403,7 @@ pub trait Class: crate::Module {
     /// `mrb_obj_new(mrb, self, argc, argv)` — construct an instance as
     /// Ruby's built-in `Class#new` does: allocate as `obj_alloc` does,
     /// then run `initialize` with `args` and no block. The class's own
-    /// `new` is never called. Surfaces an `Err` when allocation or
+    /// `new` is never called. Returns an `Err` when allocation or
     /// `initialize` raises.
     fn new_instance<A: crate::ArgList>(self, mrb: &Mrb, args: A) -> Result<Self::Instance, Error>;
 

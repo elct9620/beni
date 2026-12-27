@@ -270,7 +270,7 @@ pub trait Module: Object + private::ClassLike {
     }
 
     /// `mrb_const_get(mrb, self, sym)` — fetch constant `name` from
-    /// `self` through `TryConvert` into `U`. Surfaces an `Err` when the
+    /// `self` through `TryConvert` into `U`. Returns an `Err` when the
     /// name resolves to no constant, its `const_missing` hook raises, or
     /// the value does not convert.
     #[inline]
@@ -283,7 +283,7 @@ pub trait Module: Object + private::ClassLike {
     }
 
     /// `mrb_const_set(mrb, self, sym, val)` — assign constant `name` on
-    /// `self` to `val`. Surfaces an `Err` when `self` is frozen or its
+    /// `self` to `val`. Returns an `Err` when `self` is frozen or its
     /// `const_added` hook raises.
     #[inline]
     fn const_set<T: IntoId, U: TryIntoValue>(
@@ -319,7 +319,7 @@ pub trait Module: Object + private::ClassLike {
 
     /// `mrb_cv_get(mrb, self, sym)` — read class variable `name` from
     /// `self`, walking the ancestry, through `TryConvert` into `U`.
-    /// Surfaces an `Err` when the name resolves to no class variable or
+    /// Returns an `Err` when the name resolves to no class variable or
     /// the value does not convert.
     #[inline]
     fn cvar_get<T: IntoId, U: TryConvert>(self, mrb: &Mrb, name: T) -> Result<U, Error> {
@@ -337,7 +337,7 @@ pub trait Module: Object + private::ClassLike {
     }
 
     /// `mrb_cv_set(mrb, self, sym, val)` — assign class variable `name`
-    /// on `self` to `val`. Surfaces an `Err` when `self` is frozen;
+    /// on `self` to `val`. Returns an `Err` when `self` is frozen;
     /// `mrb_mod_cv_set`, the raw-`RClass*` form, stays in `sys`.
     #[inline]
     fn cvar_set<T: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: T, val: U) -> Result<(), Error> {

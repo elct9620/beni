@@ -281,7 +281,7 @@ impl Float {
     }
 
     /// The `Integer` this float truncates toward zero, the way Ruby's
-    /// `Float#to_i` does — `3.9` to `3`, `-3.9` to `-3`. Surfaces an `Err`
+    /// `Float#to_i` does — `3.9` to `3`, `-3.9` to `-3`. Returns an `Err`
     /// carrying a `RangeError` for an infinite or NaN float. Mirrors
     /// mruby's `mrb_float_to_integer`.
     pub fn to_integer(self, mrb: &Mrb) -> Result<Integer, Error> {
@@ -317,12 +317,12 @@ impl Exception {
     }
 
     /// `MRB_EXC_EXIT_STATUS(mrb, self)` — the status `exit` gave this
-    /// exception, as the running release's macro reads it: `exit(3)` gives
-    /// 3, `exit(true)` 0, `exit(false)` 1. magnus leaves this to a
-    /// `status` call, but mruby 4.0 defines no `SystemExit#status` and
-    /// keeps the status under the hidden name `status`
-    /// (`f_exit`, `vendor/mruby/mrbgems/mruby-exit/src/mruby_exit.c`), which no
-    /// instance-variable read reaches. Surfaces an `Err` carrying mruby's
+    /// exception, as the running release's macro reads it: `exit(3)` gives 3,
+    /// `exit(true)` 0, `exit(false)` 1. magnus leaves this to a `status`
+    /// call, but mruby 4.0 defines no `SystemExit#status` and keeps the
+    /// status under the hidden name `status` (`f_exit`,
+    /// `vendor/mruby/mrbgems/mruby-exit/src/mruby_exit.c`), which no
+    /// instance-variable read reaches. Returns an `Err` carrying mruby's
     /// exception when the status held is absent or not integer-convertible
     /// (`TypeError`), or a bigint beyond the configured integer width
     /// (`RangeError`).

@@ -44,7 +44,7 @@ impl Id {
     }
 
     /// `mrb_sym_name(mrb, id)` — the id's name as an owned `String`.
-    /// Surfaces an `Err` carrying an `ArgumentError` for a name that is not
+    /// Returns an `Err` carrying an `ArgumentError` for a name that is not
     /// UTF-8, as magnus's `Id::name` errs, with mruby's wording for invalid
     /// UTF-8; mruby has no `EncodingError`. Copies where magnus borrows a
     /// `&'static str`: a short symbol name unpacks into a per-read scratch

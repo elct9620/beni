@@ -25,7 +25,7 @@ pub enum Error {
     /// object and no backtrace behind it.
     Syntax(ParseMessage),
     /// A Rust panic caught at the FFI boundary, carrying the panic
-    /// payload's message. Surfaced to Rust callers (a `Gem::init` body,
+    /// payload's message. Returned to Rust callers (a `Gem::init` body,
     /// `sys::catch_unwind`); inside a registered method the panic is
     /// re-raised to the Ruby caller as a `RuntimeError` instead.
     Panic(String),

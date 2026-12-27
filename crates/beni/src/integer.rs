@@ -200,7 +200,7 @@ impl Integer {
     }
 
     /// Render to a new `RString` in `base`, the way Ruby's
-    /// `Integer#to_s(base)` does — `12345` to `"3039"` in base 16. Surfaces
+    /// `Integer#to_s(base)` does — `12345` to `"3039"` in base 16. Returns
     /// an `Err` carrying an `ArgumentError` for a `base` outside 2 through
     /// 36. Mirrors mruby's `mrb_integer_to_str`.
     pub fn to_r_string_radix(self, mrb: &Mrb, base: i32) -> Result<RString, Error> {

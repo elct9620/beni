@@ -74,7 +74,7 @@ pub trait Object: ReprValue {
 
     /// `mrb_iv_get(mrb, self, sym)` — read instance variable `name` from
     /// `self` through `TryConvert` into `U`; an unset variable reads as
-    /// `nil`. Surfaces only the name's or the conversion's `Err`.
+    /// `nil`. Returns only the name's or the conversion's `Err`.
     #[inline]
     fn ivar_get<T: IntoId, U: TryConvert>(self, mrb: &Mrb, name: T) -> Result<U, Error> {
         let sym = ivar_id(mrb, self.as_value(), name)?.to_raw();
@@ -87,7 +87,7 @@ pub trait Object: ReprValue {
     }
 
     /// `mrb_iv_set(mrb, self, sym, val)` — assign instance variable
-    /// `name` on `self` to `val`. Surfaces an `Err` when `self` is frozen.
+    /// `name` on `self` to `val`. Returns an `Err` when `self` is frozen.
     #[inline]
     fn ivar_set<T: IntoId, U: TryIntoValue>(self, mrb: &Mrb, name: T, val: U) -> Result<(), Error> {
         let sym = ivar_id(mrb, self.as_value(), name)?.to_raw();
@@ -117,7 +117,7 @@ pub trait Object: ReprValue {
     /// from `self`, returning `Some` of its former value through
     /// `TryConvert`, as `ivar_get` reads one, or `None` when it is
     /// absent — distinct from a variable removed while holding `nil`.
-    /// Surfaces an `Err` when `self` is frozen or the former value does
+    /// Returns an `Err` when `self` is frozen or the former value does
     /// not convert.
     #[inline]
     fn ivar_remove<T: IntoId, U: TryConvert>(self, mrb: &Mrb, name: T) -> Result<Option<U>, Error> {
@@ -213,7 +213,7 @@ pub trait Object: ReprValue {
     /// class, Ruby's `singleton_class`: the per-instance eigenclass that
     /// holds methods defined on that one object, distinct from the
     /// regular class `ReprValue::class` returns. Created on first read
-    /// and stable across re-reads. Surfaces an `Err` carrying a
+    /// and stable across re-reads. Returns an `Err` carrying a
     /// `TypeError` only where mruby gives the object no singleton class.
     /// The raw `RClass*` form (`mrb_singleton_class_ptr`) stays behind
     /// `beni::sys`.
