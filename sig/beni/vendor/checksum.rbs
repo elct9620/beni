@@ -16,7 +16,7 @@ module Beni
 
       def verify_against_expected: (String actual, String checksum_path) -> void
 
-      def verify_against_pinned: (String actual, String checksum_path) -> void
+      def verify_or_pin_first_use: (String actual, String checksum_path) -> void
     end
   end
 end

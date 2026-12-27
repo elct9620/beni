@@ -31,7 +31,7 @@ module Beni
       def verify_or_pin
         actual = sha256
         checksum_path = "#{@path}.sha256"
-        expected? ? verify_against_expected(actual, checksum_path) : verify_against_pinned(actual, checksum_path)
+        expected? ? verify_against_expected(actual, checksum_path) : verify_or_pin_first_use(actual, checksum_path)
         actual
       end
 
@@ -53,7 +53,7 @@ module Beni
         File.write(checksum_path, "#{actual}\n")
       end
 
-      def verify_against_pinned(actual, checksum_path)
+      def verify_or_pin_first_use(actual, checksum_path)
         if File.exist?(checksum_path)
           pinned = File.read(checksum_path).strip
           return if actual == pinned
