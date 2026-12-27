@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.33.0](https://github.com/elct9620/beni/compare/v0.32.0...v0.33.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* **beni:** `RArray::entries` is `RArray::iter`, and
+
+### Features
+
+* **beni:** collect when a Rust allocation finds no memory ([992669e](https://github.com/elct9620/beni/commit/992669e57940a1c6fda9b3f811e7083aa6156fd4))
+* **beni:** keep a payload dropped by a failed allocation until its interpreter is used ([8e76b74](https://github.com/elct9620/beni/commit/8e76b7484427002f8f23c9ea81ce0ec051f40b55))
+* **beni:** let an error escape an arena scope ([320f9c0](https://github.com/elct9620/beni/commit/320f9c09112498d3270d30a99148d2fdde0893cc))
+
+
+### Bug Fixes
+
+* **beni:** keep a pair's conversion error past the walk that ends on it ([0eff7ff](https://github.com/elct9620/beni/commit/0eff7ff3cdec53e14218c00c6e6eb7d5db99514c))
+* **beni:** keep a payload's Drop from disturbing its collection ([2428c1b](https://github.com/elct9620/beni/commit/2428c1b86a73e66e99b360573574bce0564052d7))
+* **beni:** keep the exception of a failed conversion alive ([ce1d9e8](https://github.com/elct9620/beni/commit/ce1d9e84f1fa2e47cbf8c0e29c5875276b5b3a6b))
+
+
+### Code Refactoring
+
+* **beni:** name the array iterator as Rust collections do ([0230017](https://github.com/elct9620/beni/commit/0230017359ff2f1d03b45ec3be4a4d8536fd8d18))
+
 ## [0.32.0](https://github.com/elct9620/beni/compare/v0.31.0...v0.32.0) (2026-12-25)
 
 
