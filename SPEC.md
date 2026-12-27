@@ -2041,7 +2041,7 @@ The collector ignores requests while it is disabled, while an `ObjectSpace` walk
 
 ##### Emergency collection closures
 
-However the closure ends, its interpreter is no longer the one collected. A later failed allocation on that thread collects the enclosing closure's interpreter, or none.
+Once the closure ends in one of these ways, a later failed allocation on its thread collects what it would have before the closure ran.
 
 | Closure ends by | `with_emergency_gc` |
 |---|---|
