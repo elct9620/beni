@@ -1700,7 +1700,7 @@ A Rust-owned value backs an mruby object through the data-object mechanism (`CDA
 
 | Trait item | Meaning |
 |---|---|
-| data type | a `'static` descriptor carrying the name mruby diagnostics show; its release drops the payload |
+| data type | a `'static` descriptor carrying the name mruby diagnostics show; its release hook drops the payload |
 | class | the class its values wrap as, optionally per value: that class or a subclass |
 | `register_classes` | makes the class the implementation's own `class` returns a data class in one interpreter |
 
@@ -1736,18 +1736,18 @@ A `TypedData` value wraps as a new instance of the class its type names for it, 
 |---|---|
 | wrap, type keeping its contract | does not fail |
 | wrap into a class that cannot carry data | contract broken: reclaims the payload and panics rather than raising across the boundary |
-| data object collected | the collector releases the payload, on whichever thread reaches the interpreter |
+| data object collected | the collector frees the payload, on whichever thread reaches the interpreter |
 
-The mruby garbage collector owns a wrapped payload and releases it on whichever thread reaches the interpreter, so a type is `TypedData` only if it can cross threads. The collector never traces into a payload. A value a payload keeps past the frame that stored it stays valid only through a GC validity rule exemption. The exemptions are a hidden instance variable of its data object, or a root.
+The mruby garbage collector owns a wrapped payload and frees it on whichever thread reaches the interpreter, so a type is `TypedData` only if it can cross threads. The collector never traces into a payload. A value a payload keeps past the frame that stored it stays valid only through a GC validity rule exemption. The exemptions are a hidden instance variable of its data object, or a root.
 
-##### Payload release
+##### Freeing a payload
 
-A payload's `Drop` may use the interpreter releasing it. That interpreter collects nothing until the `Drop` ends, then collects as it did before. A release has no caller to report to, so whatever the `Drop` ends in stays inside it.
+A payload's `Drop` may use the interpreter freeing it. That interpreter collects nothing until the `Drop` ends, then collects as it did before. The release hook has no caller to report to, so whatever the `Drop` ends in stays inside it.
 
-| `Drop` | Release |
+| `Drop` | Outcome |
 |---|---|
 | asks for a collection, or allocates | no collection starts |
-| panics, or raises an exception nothing inside it rescues | the panic or exception is discarded, and the release goes on |
+| panics, or raises an exception nothing inside it rescues | the panic or exception is discarded, and the collection goes on |
 | rescues or discards an exception while the interpreter is raising another | the other exception is raised as it would have been |
 
 ##### Payload access
@@ -2040,13 +2040,13 @@ The consumer installs the allocator as the process's global one; beni installs n
 | inside nested closures | the innermost closure's interpreter is the one collected |
 | outside every closure, or on another thread | the request fails, nothing collected |
 
-The collector ignores requests while it is disabled, while an `ObjectSpace` iteration runs, and while it releases a payload.
+The collector ignores requests while it is disabled, while an `ObjectSpace` iteration runs, and while it frees a payload.
 
 ##### Deferred drops
 
 A Rust allocation may run anywhere, under a lock or a `RefCell` borrow a payload's `Drop` takes too. A collection it starts therefore runs no `Drop` the type's author has not declared safe there.
 
-| Payload such a collection releases | Its `Drop` |
+| Payload such a collection frees | Its `Drop` |
 |---|---|
 | a type with nothing to drop | none; its memory is free for the second try |
 | a type declared `free_immediately` | runs in the collection |
@@ -2061,7 +2061,7 @@ A deferred `Drop` runs at the first of these. Each is a call the consumer makes 
 | `Mrb::gc_start` | run after the cycle |
 | the interpreter closes | run before the close |
 
-`DataType::free_immediately` makes the declaration, mirroring `magnus`'s `DataTypeBuilder::free_immediately`. It suits a `Drop` that takes no lock and no borrow. Every other collection drops each payload as it releases it, declared or not.
+`DataType::free_immediately` makes the declaration, mirroring `magnus`'s `DataTypeBuilder::free_immediately`. It suits a `Drop` that takes no lock and no borrow. Every other collection drops each payload as it frees it, declared or not.
 
 ##### Emergency collection closures
 
@@ -2736,7 +2736,7 @@ as `>= 4.1` or `< 4.1`.
 | parse message | the line, column, and message text beni reports one compiler diagnostic in — an error or a warning; a failure the compiler recorded no diagnostic for is reported in the same shape |
 | exception class | `Exception` itself or an ordinary class descending from it — never a singleton class — so every instance it allocates is an exception; the class an `ExceptionClass` handle names |
 | data object | an mruby object in the `CDATA` layout, holding a Rust-owned payload of one data type or none |
-| payload | the Rust value an object holds: a data object owns its own until the collector releases it, and an inline struct stores its own as plain data to copy out |
+| payload | the Rust value an object holds: a data object owns its own until the collector frees it, and an inline struct stores its own as plain data to copy out |
 | data class | a class whose instances are data objects |
 | registered class | the class one interpreter holds for a macro-implemented `TypedData` type, for one of its enum variants, or for an `InlineStruct` type; `register_classes` registers it, and every naming of the type's class reads it |
 | instance-variable holder | an object mruby lets hold instance variables — a plain object, a class or module (a singleton class included), a hash, a data object, or an exception; reached through `RObject`, `RClass`, `RModule`, `ClassOrModule`, `ExceptionClass`, `RHash`, `RTypedData`, `Obj<T>`, or `Exception` |

@@ -173,8 +173,8 @@ pub(crate) fn into_payload<T>(mrb: &Mrb, data: T) -> *mut core::ffi::c_void {
 impl Mrb {
     /// Run `free`, which runs a payload's `Drop`, so that it leaves the
     /// collection and any raise it interrupts as it found them. The object
-    /// being released is still in the heap, so a collection started here
-    /// would release it again; and the hook has no error channel, so a
+    /// being freed is still in the heap, so a collection started here
+    /// would free it again; and the hook has no error channel, so a
     /// panic or a raise ends here.
     fn isolate_free(&self, free: impl FnOnce()) {
         let _scope = self.arena_scope();
