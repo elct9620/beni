@@ -8,7 +8,7 @@
 //! never runs on a fiber of its own (`mruby-fiber/src/fiber.c`
 //! raises `FiberError` for a block backed by a C function).
 
-use crate::method::private::{ReturnValue, Trampoline};
+use crate::method::private::{ReturnValue, TrampolineToken};
 use crate::state::args::ArgsCopy;
 use crate::value::private::ReprValue as _;
 use crate::{sys::AsRawValue, Error, Fiber, Mrb, Proc, ReprValue, TryConvert, Value};
@@ -95,7 +95,7 @@ pub struct FiberYield {
 }
 
 impl ReturnValue for FiberYield {
-    fn into_return_value(self, mrb: &Mrb, _: Trampoline) -> Result<Value, Error> {
+    fn into_return_value(self, mrb: &Mrb, _: TrampolineToken) -> Result<Value, Error> {
         let (argc, argv) = crate::state::args::argv_from_slice(self.args.as_slice());
         mrb.protect(|inner| {
             // SAFETY: `inner` is the live VM inside the protected frame;
@@ -109,8 +109,8 @@ impl ReturnValue for FiberYield {
 }
 
 impl ReturnValue for Result<FiberYield, Error> {
-    fn into_return_value(self, mrb: &Mrb, trampoline: Trampoline) -> Result<Value, Error> {
-        self.and_then(|suspension| suspension.into_return_value(mrb, trampoline))
+    fn into_return_value(self, mrb: &Mrb, token: TrampolineToken) -> Result<Value, Error> {
+        self.and_then(|suspension| suspension.into_return_value(mrb, token))
     }
 }
 

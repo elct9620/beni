@@ -30,7 +30,7 @@ pub fn derive_typed_data(input: TokenStream) -> TokenStream {
 
 /// Derive `beni::InlineStruct` for a plain-data struct from a
 /// `#[beni(class = "...")]` attribute, together with the by-value
-/// `TryConvert` and `IntoValue` its copies cross through.
+/// `TryConvert` and `IntoValue` that convert its copies.
 #[proc_macro_derive(InlineStruct, attributes(beni))]
 pub fn derive_inline_struct(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);

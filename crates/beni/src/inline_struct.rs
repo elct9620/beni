@@ -210,7 +210,7 @@ impl RClass {
                 ),
             ));
         }
-        mrb.register_inline_owner(self, T::inline_type().tag())?;
+        mrb.register_inline_type(self, T::inline_type().tag())?;
         // SAFETY: `self` is a live class of the VM borrowed as `mrb`; the
         // shim only rewrites its instance-type flag bits.
         unsafe { sys::mrb_set_instance_tt_func(self.as_internal(), sys::MRB_TT_ISTRUCT) };
@@ -219,7 +219,7 @@ impl RClass {
 }
 
 fn is_inline_class_of<T: InlineStruct>(mrb: &Mrb, class: RClass) -> bool {
-    mrb.inline_owner(class) == Some(T::inline_type().tag())
+    mrb.inline_type_tag(class) == Some(T::inline_type().tag())
 }
 
 /// Asserts that `T` fits mruby's inline-struct payload; evaluated wherever

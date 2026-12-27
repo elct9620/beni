@@ -20,8 +20,8 @@ use crate::{sys::AsRawValue, Class, Error, Mrb, RArray, RClass, ReprValue, TryCo
 use beni_sys as sys;
 use core::ffi::CStr;
 
-/// The classes inline-struct types own, as pairs `[class, tag, …]`.
-static INLINE_OWNERS: Lazy<RArray> = Lazy::new(|mrb| mrb.hidden_ary_new());
+/// The inline-struct type each class belongs to, as pairs `[class, tag, …]`.
+static INLINE_TYPES: Lazy<RArray> = Lazy::new(|mrb| mrb.hidden_ary_new());
 
 impl Mrb {
     /// Resolve `path` from `Object`, make the class it names a data class
@@ -62,11 +62,11 @@ impl Mrb {
 
     /// Record `class` as belonging to the inline-struct type
     /// whose descriptor sits at `tag`, unless it already does.
-    pub(crate) fn register_inline_owner(&self, class: RClass, tag: *const ()) -> Result<(), Error> {
-        if self.inline_owner(class) == Some(tag) {
+    pub(crate) fn register_inline_type(&self, class: RClass, tag: *const ()) -> Result<(), Error> {
+        if self.inline_type_tag(class) == Some(tag) {
             return Ok(());
         }
-        self.push_pair(self.get_inner(&INLINE_OWNERS), class, tag)
+        self.push_pair(self.get_inner(&INLINE_TYPES), class, tag)
     }
 
     /// Append the pair `class, tag` to `pairs`.
@@ -81,15 +81,15 @@ impl Mrb {
     /// The tag of the inline-struct type `class` belongs to: the one
     /// held for the nearest class in its ancestry the record holds, read
     /// by pointer identity alone, so no Ruby a program defines runs.
-    pub(crate) fn inline_owner(&self, class: RClass) -> Option<*const ()> {
-        let owners = Lazy::try_get_inner(&INLINE_OWNERS, self)?;
+    pub(crate) fn inline_type_tag(&self, class: RClass) -> Option<*const ()> {
+        let types = Lazy::try_get_inner(&INLINE_TYPES, self)?;
         let mut current = class.as_internal();
         while !current.is_null() {
             // SAFETY: `current` walks the live superclass chain of a
             // class from this interpreter.
             let raw = unsafe { &*current };
             if raw.tt() != sys::MRB_TT_ICLASS {
-                if let Some(tag) = owner_of(owners, current) {
+                if let Some(tag) = type_tag_of(types, current) {
                     return Some(tag);
                 }
             }
@@ -122,9 +122,9 @@ impl Mrb {
     }
 }
 
-/// The tag `owners` holds for `class`, compared by class pointer.
-fn owner_of(owners: RArray, class: *mut sys::RClass) -> Option<*const ()> {
-    pairs(owners).find_map(|(held, tag)| {
+/// The tag `types` holds for `class`, compared by class pointer.
+fn type_tag_of(types: RArray, class: *mut sys::RClass) -> Option<*const ()> {
+    pairs(types).find_map(|(held, tag)| {
         // SAFETY: the record holds a class at every even index.
         let held = unsafe { sys::mrb_obj_ptr_func(held.as_raw()) } as *mut sys::RClass;
         (held == class).then_some(tag)

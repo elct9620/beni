@@ -1,7 +1,7 @@
 //! GC roots on `Mrb`.
 //!
 //! The arena reaches only as far as the C frame that opened it, so a
-//! value a Rust caller holds past that frame needs a root — a hold that
+//! value a Rust caller holds past that frame needs a root, which
 //! keeps it reachable for the collector independently of the arena and
 //! of any Ruby reference to it.
 //!

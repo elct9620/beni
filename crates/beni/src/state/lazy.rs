@@ -63,10 +63,10 @@ impl<T: ReprValue> Lazy<T> {
     /// nothing. Mirrors magnus's `Lazy::try_get_inner`, reading the
     /// interpreter that holds the value.
     pub fn try_get_inner(this: &Self, mrb: &Mrb) -> Option<T> {
-        let held = mrb.lazy_entry(this.index())?;
+        let value = mrb.lazy_entry(this.index())?;
         // SAFETY: a held entry holds the value this `Lazy` computed or was
         // given, a `T`.
-        Some(unsafe { <T as crate::value::private::ReprValue>::from_value_unchecked(held) })
+        Some(unsafe { <T as crate::value::private::ReprValue>::from_value_unchecked(value) })
     }
 
     /// Set the value `mrb` holds, in place of whatever it held.
@@ -75,17 +75,17 @@ impl<T: ReprValue> Lazy<T> {
     }
 
     fn index(&self) -> usize {
-        let held = self.index.load(Ordering::Acquire);
-        if held != 0 {
-            return held as usize - 1;
+        let index = self.index.load(Ordering::Acquire);
+        if index != 0 {
+            return index as usize - 1;
         }
-        let taken = NEXT_INDEX.fetch_add(1, Ordering::Relaxed) + 1;
+        let next = NEXT_INDEX.fetch_add(1, Ordering::Relaxed) + 1;
         match self
             .index
-            .compare_exchange(0, taken, Ordering::AcqRel, Ordering::Acquire)
+            .compare_exchange(0, next, Ordering::AcqRel, Ordering::Acquire)
         {
-            Ok(_) => taken as usize - 1,
-            Err(raced) => raced as usize - 1,
+            Ok(_) => next as usize - 1,
+            Err(current) => current as usize - 1,
         }
     }
 }
@@ -94,8 +94,8 @@ impl<T: ReprValue> InnerValue for &Lazy<T> {
     type Value = T;
 
     fn get_inner_with(self, mrb: &Mrb) -> T {
-        if let Some(held) = Lazy::try_get_inner(self, mrb) {
-            return held;
+        if let Some(value) = Lazy::try_get_inner(self, mrb) {
+            return value;
         }
         let value = (self.func)(mrb);
         Lazy::set(self, mrb, value);
@@ -120,8 +120,8 @@ impl Mrb {
         }
         // SAFETY: the record, held under its global for the interpreter's
         // lifetime, keeps every value it holds reachable.
-        let held = unsafe { record.entry_unprotected(index) };
-        Qundef::from_value(held).is_none().then_some(held)
+        let value = unsafe { record.entry_unprotected(index) };
+        Qundef::from_value(value).is_none().then_some(value)
     }
 
     fn set_lazy_entry(&self, index: usize, value: Value) {

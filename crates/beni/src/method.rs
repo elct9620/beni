@@ -157,7 +157,7 @@ where
 ///     fn into_return_value(
 ///         self,
 ///         _: &beni::Mrb,
-///         _: beni::method::private::Trampoline,
+///         _: beni::method::private::TrampolineToken,
 ///     ) -> Result<beni::Value, beni::Error> {
 ///         unimplemented!()
 ///     }
@@ -224,13 +224,13 @@ pub(crate) mod private {
     /// return. Only this crate makes one, so no caller outside a
     /// trampoline can run a projection — a fiber yield's switches fibers,
     /// which mruby allows only as a method's return.
-    pub struct Trampoline(pub(super) ());
+    pub struct TrampolineToken(pub(super) ());
 
     /// The projection sealing `ReturnValue` to this crate.
     pub trait ReturnValue {
         /// Project the body's return into the value domain, or the
         /// error the trampoline raises to the Ruby caller.
-        fn into_return_value(self, mrb: &Mrb, trampoline: Trampoline) -> Result<Value, Error>;
+        fn into_return_value(self, mrb: &Mrb, token: TrampolineToken) -> Result<Value, Error>;
     }
 
     impl<T, E> ReturnValue for Result<T, E>
@@ -239,7 +239,7 @@ pub(crate) mod private {
         E: IntoError,
     {
         #[inline]
-        fn into_return_value(self, mrb: &Mrb, _: Trampoline) -> Result<Value, Error> {
+        fn into_return_value(self, mrb: &Mrb, _: TrampolineToken) -> Result<Value, Error> {
             self.map_err(|err| err.into_error(mrb))
                 .and_then(|val| val.try_into_value(mrb))
         }
@@ -250,7 +250,7 @@ pub(crate) mod private {
         T: TryIntoValue,
     {
         #[inline]
-        fn into_return_value(self, mrb: &Mrb, _: Trampoline) -> Result<Value, Error> {
+        fn into_return_value(self, mrb: &Mrb, _: TrampolineToken) -> Result<Value, Error> {
             self.try_into_value(mrb)
         }
     }
@@ -415,7 +415,7 @@ macro_rules! define_fixed_arity_trait {
                 $(let self_ = <$s as TryConvert>::try_convert(self_, mrb)?;)?
                 $(let $arg = <$t as TryConvert>::try_convert($arg, mrb)?;)*
                 (self)(mrb $(, receiver::<$s>(self_))? $(, $arg)*)
-                    .into_return_value(mrb, private::Trampoline(()))
+                    .into_return_value(mrb, private::TrampolineToken(()))
             }
 
             /// Trampoline entry: `call_convert_value` inside the panic
@@ -639,7 +639,7 @@ macro_rules! define_any_arity_trait {
                 crate::state::args::with_args(mrb, |$copy| -> Result<Res, Error> {
                     Ok((self)(mrb $(, receiver::<$s>(self_))?, $read))
                 })?
-                .into_return_value(mrb, private::Trampoline(()))
+                .into_return_value(mrb, private::TrampolineToken(()))
             }
 
             /// Trampoline entry: `call_convert_value` inside the panic
