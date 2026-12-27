@@ -23,7 +23,7 @@ next run starts from a shorter list.
 
 The repo can measure what is *not bound yet*. It cannot measure what *should be bound*.
 
-That second question is answered by SPEC.md, and it outranks the
+SPEC.md decides that second question, and it outranks the
 measurement whenever the two disagree. Nearly every candidate a survey produces is a
 deliberate decision rather than a defect — a symbol that stays in `sys` because no
 wrapper can encode its invariant is *correctly* absent, however often mrbgems call it.
@@ -64,7 +64,7 @@ jobs that running it afterwards cannot:
 - It proves the toolchain is staged. `api:coverage` reads the generated `bindings.rs`
   when an archive is present and **infers** the surface when it is not — so an unstaged
   environment yields a survey that looks authoritative and isn't.
-- It settles priority. A red default task on a clean `main` outranks any coverage gap;
+- It decides priority. A red default task on a clean `main` outranks any coverage gap;
   when that happens it *becomes* this run's single item and the lens survey is skipped.
 
 Then run the lens's survey command, and read `docs/api_coverage.md` for what the manifest
@@ -78,7 +78,7 @@ candidates first, and anything below it will still be there next week. Say in th
 where you stopped, so a reader never mistakes a bounded pass for an exhaustive one.
 
 Walk each candidate through the gate below, in order, stopping at the first source that
-settles it. Record which source settled it and the file or commit that did — the report
+decides it. Record which source decided it and the file or commit that did — the report
 needs those sentences more than the fix does.
 
 1. **SPEC.md** — the source of truth. A behaviour SPEC describes but the crates lack is an
@@ -91,7 +91,7 @@ needs those sentences more than the fix does.
 3. **`.api_coverage.yml`** — the manifest records, per symbol, that it is
    graduated (`typed`), covered by an item that subsumes it (`subsumed`), kept off
    the typed surface for want of a shape (`declined`), or absent from this ABI
-   (`conditional`). A symbol in any of them is settled; consult this before
+   (`conditional`). A symbol in any of them is decided; consult this before
    deriving anything, since the whole point of the record is that nobody re-derives
    it. `rake api:priority` already drops what is recorded, so a candidate reaching
    you is one nobody has ruled on.
@@ -102,7 +102,7 @@ needs those sentences more than the fix does.
    most expensive mistake available here, because it costs a full round to rediscover
    what the revert already learned.
 
-Whatever the gate settles on, check the load-bearing claim in `vendor/mruby` before
+Whatever the gate decides, check the load-bearing claim in `vendor/mruby` before
 acting on it. A commit message, a manifest note, and a SPEC sentence all state what
 someone believed at the time; the vendored source states what mruby does. The repo's one
 revert exists because a graduation was built on a premise nobody checked against
@@ -114,9 +114,9 @@ one an embedder never touches.
 
 ### 3. Recording a decision closes a gap too
 
-A candidate the gate settles as a decision is not a dead end. Writing it into
-`declined` or `conditional` with the authority that settled it is real work
-closing a real gap: the reasoning you just did becomes the answer every later run
+A candidate the gate finds to be a decision is not a dead end. Writing it into
+`declined` or `conditional` with the authority that decided it is real work
+closing a real gap: the reasoning you just did becomes the record every later run
 reads instead of redoing. It is also the cheapest round available — a manifest
 entry, no code — so prefer it over leaving the survey unchanged.
 
@@ -124,7 +124,7 @@ Two rules keep that from becoming a way to inflate the ratio. The first is one q
 **could a typed shape carry this?** Where one could — a typed item that does not exist yet,
 or a shape nobody has scoped — the symbol is not declined and stays unrecorded, as the
 work it is. Only where no typed shape can carry the value at all does it leave the
-measure. The second is that a reason unable to name what settles it — a SPEC statement,
+measure. The second is that a reason unable to cite its source — a SPEC statement,
 the graduation rule, or a vendored source symbol — is not ready to record.
 
 ### 4. Choose the one, by what a wrong binding costs the consumer
@@ -143,8 +143,8 @@ Write one sentence naming the symbol, the Rust items that will bind it, the SPEC
 that authorizes it, and the files expected to change.
 
 This step is what lets the round proceed without a human. `coding:inspect` asks the user
-about whatever its target leaves unsettled, and there is nobody to answer — so the target
-has to leave nothing unsettled. If the sentence cannot be written without asking a
+about whatever its target leaves undecided, and there is nobody to answer — so the target
+has to leave nothing undecided. If the sentence cannot be written without asking a
 question, the gap is ambiguous: stop and report the question rather than guessing an
 answer nobody is present to correct.
 
@@ -160,7 +160,7 @@ This sentence is also the round's confirmed work list, which is what makes the s
 
 Branch from `main` as `maintain/<lens>/<symbol>`, then:
 
-1. `coding:inspect` with the intent sentence as its target — settle the scope against the
+1. `coding:inspect` with the intent sentence as its target — check the scope against the
    code before writing anything.
 2. Implement: `coding:write` when the change adds a capability to the typed surface,
    `coding:refactor` when it only restructures what is already there. Where SPEC is
@@ -219,7 +219,7 @@ they are where a wrong call would hide.
 
 Gate: `bundle exec rake` <green|red> · Survey: <N> candidates · Eligible: <N>
 
-| Candidate | Verdict | Settled by |
+| Candidate | Verdict | Decided by |
 |---|---|---|
 | `mrb_foo_bar` | taken | SPEC.md §… "the wrapper reads it through a typed handle" — described, not implemented |
 | `mrb_ci_baz` | declined | graduation rule — call-frame index, no typed item to add |
@@ -235,7 +235,7 @@ Gate: `bundle exec rake` <green|red> · Survey: <N> candidates · Eligible: <N>
 <eligible gaps not taken, in order>
 ```
 
-A verdict names the state that settled the candidate, so the table reads the same way the
+A verdict names the state that decided the candidate, so the table reads the same way the
 manifest does. Say for each recorded verdict whether this run wrote it down or found it
 already written — the first is work done, the second is work saved.
 

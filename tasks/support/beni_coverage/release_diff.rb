@@ -13,7 +13,7 @@ module BeniCoverage
   # is compared.
   module ReleaseDiff
     Result = Data.define(:same, :changed, :undefined, :callees) do
-      # The names whose answers may differ: those that changed, then the
+      # The names whose results may differ: those that changed, then the
       # same ones calling a changed definition.
       def leads = changed.map(&:name) + callees.map(&:name)
     end

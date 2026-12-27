@@ -5,10 +5,10 @@ require "open3"
 module BeniCoverage
   # What the C functions beni calls return on each supported release,
   # read by running Ruby code that reaches them: +ReleaseDiff+ says a
-  # definition changed, a probe says whether its answers did. Each probe
+  # definition changed, a probe says whether its results did. Each probe
   # under +tasks/probes/+ is named for one C function and reaches it
   # through a Ruby method whose C body calls it on every supported
-  # release. An answer that differs is a lead to weigh against SPEC,
+  # release. A result that differs is a lead to weigh against SPEC,
   # never a verdict, so the query gates nothing.
   #
   # Each release runs an mruby executable built once from upstream's
@@ -17,8 +17,8 @@ module BeniCoverage
   module Probe
     DIR = File.expand_path("../../probes", __dir__)
 
-    # One case of a probe whose answers differ across releases.
-    Case = Data.define(:label, :answers)
+    # One case of a probe whose results differ across releases.
+    Case = Data.define(:label, :results)
 
     module_function
 
@@ -61,28 +61,28 @@ module BeniCoverage
       Releases.stage(Beni::Vendor.prism(vendor_dir:, version: pair[:version], sha256: pair[:sha256]))
     end
 
-    # Each release's answers to +name+'s probe, label to answer.
+    # Each release's results of +name+'s probe, label to result.
     def run(name, interpreters, dir = DIR)
       interpreters.transform_values do |mruby|
         output, status = Open3.capture2e(mruby, "-r", File.join(dir, "prelude.rb"), File.join(dir, "#{name}.rb"))
-        found = answers(output)
+        found = results(output)
         status.success? ? found : found.merge("the probe itself" => "exit #{status.exitstatus}")
       end
     end
 
-    # The prelude's lines, each a label and an answer split by a tab.
-    def answers(output)
+    # The prelude's lines, each a label and a result split by a tab.
+    def results(output)
       output.each_line(chomp: true).filter_map { |line| line.split("\t", 2) if line.include?("\t") }.to_h
     end
 
-    # The cases of one probe whose answer is not the same on every
+    # The cases of one probe whose result is not the same on every
     # release in +outputs+; a case a release never reached reads there
     # as missing.
     def differing(outputs)
       labels = outputs.values.flat_map(&:keys).uniq
       labels.filter_map do |label|
-        answers = outputs.transform_values { |found| found.fetch(label, "(missing)") }
-        Case.new(label:, answers:) if answers.values.uniq.size > 1
+        results = outputs.transform_values { |found| found.fetch(label, "(missing)") }
+        Case.new(label:, results:) if results.values.uniq.size > 1
       end
     end
   end

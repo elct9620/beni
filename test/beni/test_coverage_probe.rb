@@ -41,15 +41,15 @@ class TestCoverageProbe < Minitest::Test
     assert_match "mrb_absent", error.message
   end
 
-  def test_only_cases_whose_answers_differ_across_releases_are_reported
+  def test_only_cases_whose_results_differ_across_releases_are_reported
     cases = Probe.differing(
       "4.0.0" => { "kept" => "1", "moved" => "0", "dropped" => "nil" },
       "4.1.0" => { "kept" => "1", "moved" => "nil" }
     )
 
     assert_equal [
-      BeniCoverage::Probe::Case.new(label: "moved", answers: { "4.0.0" => "0", "4.1.0" => "nil" }),
-      BeniCoverage::Probe::Case.new(label: "dropped", answers: { "4.0.0" => "nil", "4.1.0" => "(missing)" })
+      BeniCoverage::Probe::Case.new(label: "moved", results: { "4.0.0" => "0", "4.1.0" => "nil" }),
+      BeniCoverage::Probe::Case.new(label: "dropped", results: { "4.0.0" => "nil", "4.1.0" => "(missing)" })
     ], cases
   end
 

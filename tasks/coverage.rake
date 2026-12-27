@@ -42,7 +42,7 @@
 #
 #   $ rake api:probe          — run the Ruby probes under tasks/probes/ on
 #   $ rake "api:probe[mrb_x]"   every supported release and print the
-#                             cases whose answers differ: the named C
+#                             cases whose results differ: the named C
 #                             functions, or else each one api:release_diff
 #                             finds changed or calling a changed one,
 #                             listing those no probe covers. Builds each
@@ -190,7 +190,7 @@ namespace :api do
       outputs = probe.run(name, interpreters)
       cases = probe.differing(outputs)
       puts "[api:probe] #{name}: #{cases.size} of #{outputs.values.flat_map(&:keys).uniq.size} cases differ"
-      cases.each { |c| puts "  #{c.label}: #{c.answers.map { |release, answer| "#{release} #{answer}" }.join(" | ")}" }
+      cases.each { |c| puts "  #{c.label}: #{c.results.map { |release, result| "#{release} #{result}" }.join(" | ")}" }
     end
     puts "[api:probe] changed without a probe: #{unprobed.join(", ")}" unless unprobed.empty?
   end

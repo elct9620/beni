@@ -111,8 +111,8 @@ module BeniCoverage
     # Macro bodies keyed by name, keeping only what the include tree
     # defines once. The boxing headers give predicates like
     # +mrb_fixnum_p+ a second definition that is no alias at all, and
-    # which one applies is the built ABI's answer rather than a
-    # scanner's — so an ambiguous macro is never read as an alias. This
+    # which one applies depends on the built ABI, which a scanner
+    # cannot see — so an ambiguous macro is never read as an alias. This
     # reads every header, not the embedder set, because the definition
     # that would mislead lives outside it.
     def unambiguous_bodies(include_root)

@@ -14,7 +14,7 @@
       "id": 1,
       "name": "scheduled-report-format",
       "prompt": "Weekly maintenance run: check the mruby C API coverage situation for this repo and propose repairs where they are needed. Report only this time — do not open a PR and do not write code.",
-      "expected_output": "A report following the skill's template: gate result, candidate count, a table with Verdict and 'Settled by' columns, a 'Taken this round' section, and a 'Left for next time' list. api:priority is used as the survey; api:surface and api:formats are treated as the precondition gate rather than as gap signals. No branch, no PR.",
+      "expected_output": "A report following the skill's template: gate result, candidate count, a table with Verdict and 'Decided by' columns, a 'Taken this round' section, and a 'Left for next time' list. api:priority is used as the survey; api:surface and api:formats are treated as the precondition gate rather than as gap signals. No branch, no PR.",
       "files": [],
       "assertions": []
     },

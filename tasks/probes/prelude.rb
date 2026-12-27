@@ -4,10 +4,10 @@
 # prints its label and what it returns there, or the class of what it
 # raises: a message can carry an object address that differs every run.
 def probe(label)
-  answer = begin
+  result = begin
     yield.inspect
   rescue StandardError => e
     "raises #{e.class}"
   end
-  puts "#{label}\t#{answer}"
+  puts "#{label}\t#{result}"
 end

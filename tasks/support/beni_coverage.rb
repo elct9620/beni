@@ -24,7 +24,7 @@ require_relative "beni_coverage/report"
 # Pure-Ruby helpers backing the +api:coverage+ rake task. Builds the
 # +docs/api_coverage.md+ tracking index. A symbol is covered by one of
 # four sources, set aside for a recorded reason, or still owed — and
-# +Coverage+ is what makes those the only three answers:
+# +Coverage+ is what makes those the only three outcomes:
 #
 #   inventory — mruby's public embedder surface (+Surface+), scanned
 #               from the vendored headers. The denominator; always
@@ -61,7 +61,7 @@ require_relative "beni_coverage/report"
 # releases (+ReleaseDiff+), so a new
 # release's changes under beni are counted rather than recalled. The
 # +probe+ query runs Ruby code reaching those functions on each release
-# (+Probe+), so a changed definition's answers are compared, not guessed.
+# (+Probe+), so a changed definition's results are compared, not guessed.
 #
 # The +priority+ query is a separate concern from the report: it orders
 # the not-yet-typed surface by what downstream calls (+Frequency+,
