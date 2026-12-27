@@ -240,7 +240,7 @@ An archive states its own version in the header tree staged beside it. No upper 
 | at or above the minimum supported mruby release | builds |
 | below it | the `beni-sys` build fails, named by the version its own headers record |
 | headers state no version | fails the same way |
-| a release the crates have not reconciled with | not rejected; its changes surface as compile failures |
+| a release the crates have not reconciled with | not rejected; its changes appear as compile failures |
 | a release candidate | builds as the release it declares |
 | an earlier patch release of a supported release series | builds as its series; beni verifies each supported series against its newest patch release only |
 
@@ -433,7 +433,7 @@ Numeric handles read out as Rust numbers, mirroring `magnus`:
 | `Float` | `f64` | `Float::to_f64` |
 
 An integer read yields the Integer's value wherever the target's range holds it,
-whichever tag carries it, and otherwise surfaces an `Err` carrying the
+whichever tag carries it, and otherwise returns an `Err` carrying the
 `RangeError` the TryConvert numbers rules name for a Rust integer. A `Fixnum` read into `i64` or `i128` is total and returns the
 value itself; every other integer read returns a `Result`, a `Fixnum` read into
 `isize` included, since a 64-bit configured integer width on a 32-bit target
@@ -511,7 +511,7 @@ converts through `TryConvert`.
 
 `TryConvert` returns the converted value, or an `Err` carrying the exception
 mruby raises for the same mismatch, worded as mruby words it. It runs no user
-Ruby. Each rule names what converts. Every other value surfaces the `TypeError`
+Ruby. Each rule names what converts. Every other value is rejected with the `TypeError`
 "*value* cannot be converted to *target*", unless the rule names another error:
 
 | Placeholder | Names |
@@ -599,14 +599,14 @@ element by its own type's rule:
 | `Vec<T>` / `[T; N]` / a tuple of 1 to 12 elements | an Array | `Array` |
 | `HashMap<K, V>` / `BTreeMap<K, V>` | a Hash, each key and value | `Hash` |
 
-Bytes that are not UTF-8 where UTF-8 is required surface the `ArgumentError`
+Bytes that are not UTF-8 where UTF-8 is required are rejected with the `ArgumentError`
 "invalid UTF-8 byte sequence". For `char`, a string of any other length than one
-character surfaces the `TypeError` with *target* `char`. For `CString`, an
-embedded NUL surfaces the `ArgumentError` mruby raises for it. No path protocol
+character is rejected with the `TypeError` with *target* `char`. For `CString`, an
+embedded NUL is rejected with the `ArgumentError` mruby raises for it. No path protocol
 applies — mruby has no `to_path`.
 
-A sequence surfaces the first element's `Err`, a map the first `Err`. A
-fixed-length target converts an Array of exactly its length, and surfaces the
+A sequence returns the first element's `Err`, a map the first `Err`. A
+fixed-length target converts an Array of exactly its length, and returns the
 `TypeError` "expected Array of length *N*" for any other.
 
 | Target | Element types | An element stays reachable |
@@ -629,7 +629,7 @@ Data targets convert a data object or an inline struct:
 | `&T` / `Obj<T>` for `T: TypedData` | a data object holding a payload of `T`'s data type | reference to the payload, or typed handle |
 | `Inline<T>`, or a `T` the `InlineStruct` macros implement, for `T: InlineStruct` | an inline struct whose class belongs to `T` | typed handle, or a copy of the payload |
 
-Every other value surfaces a `TypeError`. For `&T` / `Obj<T>` it is the one
+Every other value is rejected with a `TypeError`. For `&T` / `Obj<T>` it is the one
 mruby's own data-type check raises:
 
 | Target | Value | `TypeError` message |
@@ -699,7 +699,7 @@ Rust reads an mruby string's bytes these ways. The reads below never raise. A St
 
 ##### Fallible Reads
 
-A string handle also reads its bytes in ways that surface an `Err`:
+A string handle also reads its bytes in ways that return an `Err`:
 
 | Read | Yields | `Err` when |
 |---|---|---|
@@ -802,7 +802,7 @@ Beyond reading and appending, a string offers these operations:
 | concatenate with another string | `String#+` | a new string |
 
 The intern creates the symbol when it does not yet exist, and dispatches nothing.
-Like every creating intern, it surfaces an `Err` for bytes too long to name a
+Like every creating intern, it returns an `Err` for bytes too long to name a
 symbol.
 
 The concatenation anchors on mruby's own `mrb_str_plus`. The result is a freshly
@@ -913,7 +913,7 @@ How long a symbol lives depends on how it was interned and on the release:
 Ruby references a symbol through a method or variable name, a value it holds,
 a frame, or code it can still run. An `Id` or `Symbol` held only by Rust keeps
 no symbol alive. Once a symbol is swept, an `Id` of it names nothing: every name
-read surfaces the `RangeError` below, and interning the same name again yields
+read returns the `RangeError` below, and interning the same name again yields
 a different id. No id is ever reused, so a swept id never names another symbol.
 The static intern is the form for a name a Rust holder keeps.
 
@@ -943,7 +943,7 @@ placement and shape. All are non-dispatching reads returning a `Result`.
 | name as owned bytes | the raw name bytes with their true length, embedded NUL bytes included and unescaped | — |
 | dump form | the name's symbol-literal representation, quoted and escaped when the name is not a plain identifier — Ruby's `Symbol#inspect` without the leading colon | — |
 
-Every read also surfaces the `RangeError` "symbol id out of range" for an id the
+Every read also returns the `RangeError` "symbol id out of range" for an id the
 interpreter holds no name for: an id breaking the interpreter pairing, or the id
 of a swept symbol.
 
@@ -1021,7 +1021,7 @@ An `Exception` handle reports whether `exit` raised it and the status `exit` gav
 | exit test | whether the exception carries the flag `exit` sets; `raise SystemExit` and every other raise leave it unset |
 | exit status | the status as an `i32`, read as the running release's `MRB_EXC_EXIT_STATUS` reads it: `exit(3)` gives 3, `exit(true)` 0, `exit(false)` 1 |
 
-The exit status surfaces an `Err` carrying mruby's exception when that macro cannot read the status held as an integer: the status is absent or not integer-convertible (`TypeError`), or a bigint beyond the configured integer width (`RangeError`). On mruby 4.0 only an exception `exit` did not raise holds no status; from mruby 4.1, Ruby can rebind or remove `@status` on any exception.
+Reading the exit status returns an `Err` carrying mruby's exception when that macro cannot read the status held as an integer: the status is absent or not integer-convertible (`TypeError`), or a bigint beyond the configured integer width (`RangeError`). On mruby 4.0 only an exception `exit` did not raise holds no status; from mruby 4.1, Ruby can rebind or remove `@status` on any exception.
 
 ##### Raw helpers
 
@@ -1030,9 +1030,9 @@ The exit status surfaces an `Err` carrying mruby's exception when that macro can
 | Helper | Behavior |
 |---|---|
 | `sys::protect` | runs a body inside mruby's protected frame and returns its value |
-| `sys::catch_unwind` | surfaces a panic in its closure as an `Err` carrying the panic's message |
+| `sys::catch_unwind` | returns a panic in its closure as an `Err` carrying the panic's message |
 
-Under `sys::protect`, an exception a raw binding raises surfaces as an `Err` carrying it. The raise leaves the frames it crosses without returning through them. Whether their destructors run on the way is not guaranteed. So the code making that raw call keeps its own frames free of anything that could need dropping. A panic in the body aborts the process.
+Under `sys::protect`, an exception a raw binding raises is returned as an `Err` carrying it. The raise leaves the frames it crosses without returning through them. Whether their destructors run on the way is not guaranteed. So the code making that raw call keeps its own frames free of anything that could need dropping. A panic in the body aborts the process.
 
 `sys::catch_unwind` is the boundary a Rust closure handed to mruby as a C callback needs.
 
@@ -1072,7 +1072,7 @@ warn writes on every call: mruby keeps no verbose switch, where `magnus`'s `Ruby
 #### Containers
 
 A container operation takes each key or value through `TryIntoValue`, whose
-`Err` surfaces before the operation acts. It reads each element or value out
+`Err` is returned before the operation acts. It reads each element or value out
 through `TryConvert` into the type its caller names, mirroring `magnus`'s
 signatures. The typed array carries Ruby `Array`'s surface:
 
@@ -1125,11 +1125,11 @@ Splice is Ruby's `ary[head, len] = rpl`: it removes the `len` elements starting 
 
 ##### Join and conversion
 
-Join renders the elements into one string, separated by a given separator. Each element's `to_s` runs, and a raise inside it surfaces as an `Err`. An absent separator concatenates the renderings with nothing between them.
+Join renders the elements into one string, separated by a given separator. Each element's `to_s` runs, and a raise inside it is returned as an `Err`. An absent separator concatenates the renderings with nothing between them.
 
 Conversion to a Rust sequence converts each element through `TryConvert`, mirroring `magnus`'s `RArray::to_vec` and `to_array`:
 
-| Target | Condition | `Err` surfaced |
+| Target | Condition | `Err` returned |
 |---|---|---|
 | a Rust vector of an owned type | any length | the first element's `Err` |
 | a fixed-length Rust array | the array holds exactly that many elements | the first element's `Err` |
@@ -1151,7 +1151,7 @@ A typed hash constructs empty, or empty with a preallocated capacity. The capaci
 | duplicate | copy it |
 | keys / values | read as typed arrays; an `Err` past the array length limit |
 | size / emptiness | the entry count, and whether it holds no entries |
-| convert to a Rust map | each key and value through `TryConvert` into owned types, as a Rust hash map or ordered map, converting each pair as the iteration visits it; surfaces the first `Err`, and a conversion's panic as iterate surfaces a closure's; before mruby 4.1, an `Err` past half the array length limit in pairs |
+| convert to a Rust map | each key and value through `TryConvert` into owned types, as a Rust hash map or ordered map, converting each pair as the iteration visits it; returns the first `Err`, and a conversion's panic as iterate returns a closure's; before mruby 4.1, an `Err` past half the array length limit in pairs |
 | iterate | visit each key-value pair in insertion order |
 
 Assign, read, and read with a default carry `magnus`'s `RHash` names: a key or value given converts through `TryIntoValue`, and a value read converts through `TryConvert`, its rejection an `Err`. The Rust map conversion mirrors `magnus`'s `RHash::to_hash_map` and `to_btree_map`.
@@ -1164,10 +1164,10 @@ Iterate mirrors `magnus`'s `RHash::foreach` without its delete signal, which `mr
 |---|---|
 | the hash holds more pairs than half the array length limit | an `Err` carrying `ArgumentError`, before any visit |
 | the closure stops | the iteration ends before the remaining pairs |
-| a pair fails its conversion, or the closure returns an `Err` | the iteration ends before the remaining pairs; iterate surfaces that `Err` |
-| a visit changes the hash's pairs and the running release rejects it | the iteration ends before the remaining pairs; iterate surfaces an `Err` carrying the error mruby raises for it, unless the closure returned an `Err` or panicked on that visit, which iterate surfaces instead |
+| a pair fails its conversion, or the closure returns an `Err` | the iteration ends before the remaining pairs; iterate returns that `Err` |
+| a visit changes the hash's pairs and the running release rejects it | the iteration ends before the remaining pairs; iterate returns an `Err` carrying the error mruby raises for it, unless the closure returned an `Err` or panicked on that visit, which iterate returns instead |
 | a visit changes the hash's pairs and the iteration continues | which pairs it still visits is unspecified; each pair it hands over is one the hash held during the iteration |
-| the closure or a conversion panics | the iteration ends before the remaining pairs; iterate surfaces an `Err` carrying the panic's message, and the panic never crosses into mruby's frames |
+| the closure or a conversion panics | the iteration ends before the remaining pairs; iterate returns an `Err` carrying the panic's message, and the panic never crosses into mruby's frames |
 
 #### Value operations
 
@@ -1194,7 +1194,7 @@ These operations test identity, equality, order, and type:
 | class | the class the value belongs to |
 | `respond_to?` | whether the value responds to a named method; a total predicate |
 
-A comparison yields nothing when `mrb_cmp` finds the two values incomparable. It may run a user-defined `<=>`, and a raise inside it surfaces as an `Err`. It is distinct from equality: it ranks rather than tests sameness, so the two may disagree on the same pair.
+A comparison yields nothing when `mrb_cmp` finds the two values incomparable. It may run a user-defined `<=>`, and a raise inside it is returned as an `Err`. It is distinct from equality: it ranks rather than tests sameness, so the two may disagree on the same pair.
 
 For `instance_of?`, only the class the value belongs to matches, so neither a superclass nor a module ever does.
 
@@ -1283,7 +1283,7 @@ A holder's named instance variables support these operations:
 | remove | the former value through `TryConvert`; `None` when absent, unlike a removed `nil` | when the holder is frozen, or the former value fails to convert |
 | iterate | every set instance variable whose name the holder allows | see below |
 
-The iteration hands each set variable's name as a typed symbol, and its value, to a closure that signals whether to continue or stop. Stopping ends the iteration before the remaining variables. It visits the variables and the values they held when the iteration began. A closure that assigns, removes, or adds the holder's instance variables changes the holder but never the visited set. The iteration dispatches no Ruby and surfaces no `Err`; for a holder that holds no instance variables, it visits nothing. A closure panic ends the iteration before the remaining variables and resurfaces on the Rust side, never crossing into mruby's frames.
+The iteration hands each set variable's name as a typed symbol, and its value, to a closure that signals whether to continue or stop. Stopping ends the iteration before the remaining variables. It visits the variables and the values they held when the iteration began. A closure that assigns, removes, or adds the holder's instance variables changes the holder but never the visited set. The iteration dispatches no Ruby and returns no `Err`; for a holder that holds no instance variables, it visits nothing. A closure panic ends the iteration before the remaining variables and resumes on the Rust side, never crossing into mruby's frames.
 
 ##### Class variables and constants
 
@@ -1388,7 +1388,7 @@ Methods register on those handles through the `Module` trait, and singleton meth
 
 A global function registers on the live `Mrb` handle as a module function of `Kernel`, callable bare from any receiver, mirroring `magnus`'s `define_global_function`.
 
-Removal strips the definition rather than masking ancestor lookups, which distinguishes it from undefinition. A definition, registration, alias, module inclusion or prepend, undefinition, or removal mruby rejects surfaces as a Rust `Err`. Rejections include a cyclic include or prepend and undefining a name absent from the handle and its ancestors. They also include removing a name not defined directly on the handle.
+Removal strips the definition rather than masking ancestor lookups, which distinguishes it from undefinition. A definition, registration, alias, module inclusion or prepend, undefinition, or removal mruby rejects returns a Rust `Err`. Rejections include a cyclic include or prepend and undefining a name absent from the handle and its ancestors. They also include removing a name not defined directly on the handle.
 
 ##### Class trait
 
@@ -1420,7 +1420,7 @@ A key too long to intern names no symbol, and is rejected as too long before its
 
 | Operation | Outcome for a too-long key |
 |---|---|
-| one that can report failure | surfaces the intern's `Err` as its own, without acting |
+| one that can report failure | returns the intern's `Err` as its own, without acting |
 | total predicate | `false` |
 | total read | `nil` |
 | total removal | nothing done |
@@ -1442,7 +1442,7 @@ An identifier character is an ASCII letter or digit, `_`, or any non-ASCII byte.
 
 ##### Rejected names
 
-An instance-variable, class-variable, or constant name its id type does not allow is rejected before the operation acts. The rejection surfaces as a Rust `Err` carrying a `NameError` whose `name` is that name. A total predicate returns `false` instead.
+An instance-variable, class-variable, or constant name its id type does not allow is rejected before the operation acts. The rejection is returned as a Rust `Err` carrying a `NameError` whose `name` is that name. A total predicate returns `false` instead.
 
 | Id type | Rejection message |
 |---|---|
@@ -1620,7 +1620,7 @@ Handing the slice over leaves the frame unchanged, so a scan read still finds th
 | single-argument read | the one required argument | `Result` |
 | arity check | whether a count lies within a range of counts, mirroring `magnus`'s `Ruby::check_arity` | `Result` |
 
-A call not fitting a read's shape surfaces as an `Err` carrying the exception raised for the mismatch. Mismatches are too few or too many positionals, a wrong argument type, or a missing required block. Nothing raises past the body, which decides how the failure leaves it. The single-argument read's shape is exactly one positional; the keyword hash stands in for it when the call passed keywords and no positional. The arity check reads no frame: a count outside its range is the mismatch, carrying the `ArgumentError` mruby raises for a wrong argument count.
+A call not fitting a read's shape returns an `Err` carrying the exception raised for the mismatch. Mismatches are too few or too many positionals, a wrong argument type, or a missing required block. Nothing raises past the body, which decides how the failure leaves it. The single-argument read's shape is exactly one positional; the keyword hash stands in for it when the call passed keywords and no positional. The arity check reads no frame: a count outside its range is the mismatch, carrying the `ArgumentError` mruby raises for a wrong argument count.
 
 A registered method also reads the name its call reached it by, so one function registered under several names tells them apart. The read is a total read on the `Mrb` handle returning an `Id`, and `magnus` offers no counterpart.
 
@@ -1672,7 +1672,7 @@ The named keyword read mirrors `magnus`'s `get_kwargs`. It takes a keyword hash 
 
 ##### Instance construction
 
-Constructing an instance of a class handle does what Ruby's built-in `Class#new` does. It allocates as the bare allocation does, then runs `initialize` with an argument list. A class's own `new`, Ruby-defined or not, is never called. A raising `initialize` or an allocation that raises surfaces as a Rust `Err`. This mirrors `magnus`'s `Class::new_instance`.
+Constructing an instance of a class handle does what Ruby's built-in `Class#new` does. It allocates as the bare allocation does, then runs `initialize` with an argument list. A class's own `new`, Ruby-defined or not, is never called. An exception `initialize` or the allocation raises is returned as a Rust `Err`. This mirrors `magnus`'s `Class::new_instance`.
 
 A module function registers on a module handle in one call and becomes two methods, the way `Math.sqrt` is callable both ways.
 
@@ -1685,7 +1685,7 @@ Class methods need no separate form: a singleton method defined on a class is it
 
 ##### Bare allocation
 
-A class handle allocates an instance without running `initialize`, mirroring `magnus`'s `Class::obj_alloc`. The allocation dispatches no Ruby: a class's own `allocate` or `new`, Ruby-defined or not, is never called. The instance is the one mruby's built-in `allocate` makes. A class mruby does not allocate for surfaces a Rust `Err` carrying mruby's `TypeError`, checked in this order.
+A class handle allocates an instance without running `initialize`, mirroring `magnus`'s `Class::obj_alloc`. The allocation dispatches no Ruby: a class's own `allocate` or `new`, Ruby-defined or not, is never called. The instance is the one mruby's built-in `allocate` makes. A class mruby does not allocate for is rejected with a Rust `Err` carrying mruby's `TypeError`, checked in this order.
 
 | Class | Result |
 |---|---|
@@ -1784,7 +1784,7 @@ mruby's `dup` and `clone` of a data object copy the object without its payload, 
 | `dup` | returns a clone of the receiver's payload |
 | `clone` | copies the receiver as mruby's `clone` does; returns the copy as `Obj<T>` |
 
-A method returning `dup`'s result wraps it as a new instance. `clone` installs a clone of the payload into the copy, unless the copy's `initialize_copy` installed one of its own, which the copy keeps. It keeps the receiver's singleton class and frozen state and runs its `initialize_copy`. It takes no arguments, as mruby's own does not: an argument surfaces the `ArgumentError` mruby raises for a wrong argument count. A raising `initialize_copy` surfaces as an `Err`.
+A method returning `dup`'s result wraps it as a new instance. `clone` installs a clone of the payload into the copy, unless the copy's `initialize_copy` installed one of its own, which the copy keeps. It keeps the receiver's singleton class and frozen state and runs its `initialize_copy`. It takes no arguments, as mruby's own does not: an argument is rejected with the `ArgumentError` mruby raises for a wrong argument count. A raising `initialize_copy` is returned as an `Err`.
 
 ##### Data object comparisons
 
@@ -1833,7 +1833,7 @@ A segment is fetched as the typed surface fetches any constant. No `const_get` m
 3. Undefine the class's default allocator.
 4. Register the class with the interpreter, for the type's own `class` or for that enum variant.
 
-It surfaces an `Err` when a path resolves to no class, resolves to a value that is not a class, or names a class that cannot be a data class. Registering a type again resolves each path again and replaces the class registered for it. The embedder calls `register_classes` for each type in each interpreter while installing its gems, before any Ruby program runs, so every path resolves against the classes the embedder defined.
+It returns an `Err` when a path resolves to no class, resolves to a value that is not a class, or names a class that cannot be a data class. Registering a type again resolves each path again and replaces the class registered for it. The embedder calls `register_classes` for each type in each interpreter while installing its gems, before any Ruby program runs, so every path resolves against the classes the embedder defined.
 
 mruby hands a class its superclass's instance layout and allocator state when the class is defined.
 
@@ -1879,7 +1879,7 @@ A generated `InlineStruct::class` returns the type's registered class, and panic
 
 ##### Inline struct handle
 
-An inline struct converts back only to the type its class belongs to. A value converts to `T` when it is an inline struct whose class belongs to `T`. Any other value surfaces the `TypeError` "wrong argument type *value* (expected *T name*)", *value* named as mruby's own type check names it.
+An inline struct converts back only to the type its class belongs to. A value converts to `T` when it is an inline struct whose class belongs to `T`. Any other value is rejected with the `TypeError` "wrong argument type *value* (expected *T name*)", *value* named as mruby's own type check names it.
 
 `Inline<T>` is the typed handle over an inline struct of `T`, mirroring `Obj<T>`. Nothing hands out a reference into the payload.
 
@@ -1888,7 +1888,7 @@ An inline struct converts back only to the type its class belongs to. A value co
 | `Inline::new` | wraps a value as a new instance of the type's class |
 | `get` | returns a copy of the payload |
 | `set` | replaces the whole payload |
-| `set` on a frozen receiver | surfaces mruby's `FrozenError`; payload unchanged |
+| `set` on a frozen receiver | returns mruby's `FrozenError`; payload unchanged |
 
 Wrapping into a class whose instances are not inline structs breaks the trait's contract, and the wrap panics rather than raising across the boundary. Wrapping into an inline-struct class of another type breaks it too: the wrap completes, and the value converts as that type, its payload read as plain bytes. mruby's `dup` and `clone` of an inline struct copy its payload, so a copy converts as the original does. Ruby's `new` and `allocate` raise as for any class whose allocator is undefined, so a type defines the constructor its Ruby callers use.
 
@@ -2098,11 +2098,11 @@ trait Gem {
 }
 ```
 
-The embedder invokes each gem's `init` with the live interpreter handle during interpreter setup. The gem defines its classes, modules, and methods there. An `Err` from `init` aborts setup and surfaces to the embedder.
+The embedder invokes each gem's `init` with the live interpreter handle during interpreter setup. The gem defines its classes, modules, and methods there. An `Err` from `init` aborts setup and returns to the embedder.
 
 ##### Block calls
 
-A typed `Proc` handle wraps an mruby block. `Proc::call` invokes it with an argument list under exception protection, returning the block's value through `TryConvert` into the requested type. A non-local exit surfaces as a Rust `Err` instead of unwinding across FFI.
+A typed `Proc` handle wraps an mruby block. `Proc::call` invokes it with an argument list under exception protection, returning the block's value through `TryConvert` into the requested type. A non-local exit is returned as a Rust `Err` instead of unwinding across FFI.
 
 | Block exits by | `Proc::call` returns |
 |---|---|
@@ -2145,7 +2145,7 @@ A Proc returns its compiled form as a byte buffer of its own — the bytecode a 
 | backed by a C function | `Err` carrying an exception |
 | dump mruby cannot complete | `Err` carrying an exception |
 
-Both failures surface as every other failure the typed surface reports does. A dump carries the instructions alone. The line numbers a loaded program's exceptions are backtraced from, and the local variable names, are each carried only when the caller asks for that one.
+Both failures are returned as every other failure the typed surface reports is. A dump carries the instructions alone. The line numbers a loaded program's exceptions are backtraced from, and the local variable names, are each carried only when the caller asks for that one.
 
 #### Fibers
 
@@ -2295,7 +2295,7 @@ A program read from a blob is invoked through `Proc::call`, and invoking it runs
 
 ##### Bytecode failures
 
-Both operations fail the same way on a blob they cannot read, and only a load runs a program that can raise. A load's result the target rejects surfaces that conversion's `Err`.
+Both operations fail the same way on a blob they cannot read, and only a load runs a program that can raise. A load's result the target rejects returns that conversion's `Err`.
 
 | Outcome | Returns |
 |---|---|
@@ -2348,7 +2348,7 @@ The filename is stamped onto everything compiled through it, so the exceptions t
 
 ##### Loads and compiles
 
-The source is a byte slice carrying its own length, so it needs no terminating NUL; the bytes need not be valid UTF-8. Failures surface as a Rust `Err`, distinguished by what the error carries rather than by the text of a message.
+The source is a byte slice carrying its own length, so it needs no terminating NUL; the bytes need not be valid UTF-8. Failures are returned as a Rust `Err`, distinguished by what the error carries rather than by the text of a message.
 
 | Failure | `Err` carries |
 |---|---|
@@ -2397,7 +2397,7 @@ The compiler's diagnostics never reach the process's standard error. The returne
 
 ##### Contextless loads
 
-`Mrb` compiles and runs Ruby source text without being given a compiler context, converting the program's result through `TryConvert` into the type the caller names, mirroring `magnus`'s `eval`. It borrows a context with no filename for the load and releases it when the load returns. A failure surfaces exactly as under a caller's context: a parse failure as a parse message, a codegen failure or a raise as the exception; a result the target rejects surfaces that conversion's `Err`. Source that is not UTF-8 loads under a caller's context.
+`Mrb` compiles and runs Ruby source text without being given a compiler context, converting the program's result through `TryConvert` into the type the caller names, mirroring `magnus`'s `eval`. It borrows a context with no filename for the load and releases it when the load returns. A failure is returned exactly as under a caller's context: a parse failure as a parse message, a codegen failure or a raise as the exception; a result the target rejects returns that conversion's `Err`. Source that is not UTF-8 loads under a caller's context.
 
 | Context | Filename stamp | Captured warnings |
 |---|---|---|
@@ -2671,57 +2671,57 @@ as `>= 4.1` or `< 4.1`.
 | A `beni` build that receives no integer-width metadata, no float-width metadata, or no release metadata | `beni` build fails and names the metadata it expected |
 | A `beni` build that receives no debug-hook metadata or no bigint metadata | the build fails, naming the metadata it expected |
 | `Mrb::open` failing to produce an interpreter | returns an error, never aborts |
-| An exception raised by a raw binding inside a `sys::protect` body | surfaced as a Rust `Err` carrying the exception, the pending exception cleared from the handle; never unwinds past the caller |
-| An allocation the interpreter cannot satisfy, inside a typed operation | mruby's out-of-memory raise, outside every total or never-raising statement. An operation that surfaces `Err` surfaces it as one carrying that exception; inside one that surfaces none — a conversion into a value, a read or render stated to never raise — it reaches the nearest mruby frame that rescues it, and ends the process where none does |
+| An exception raised by a raw binding inside a `sys::protect` body | returned as a Rust `Err` carrying the exception, the pending exception cleared from the handle; never unwinds past the caller |
+| An allocation the interpreter cannot satisfy, inside a typed operation | mruby's out-of-memory raise, outside every total or never-raising statement. An operation that returns `Err` returns it as one carrying that exception; inside one that returns none — a conversion into a value, a read or render stated to never raise — it reaches the nearest mruby frame that rescues it, and ends the process where none does |
 | A string or array past its length limit, or a hash capacity past mruby's table, built through the typed surface | a Rust `Err` carrying `ArgumentError`, never unwinding across FFI; from a method's or proc's return, raised to its caller |
-| A typed array, hash, or string mutation, an instance-variable or constant assignment or removal, or a class-variable assignment that the running release's C function rejects, as for a frozen receiver, or a class-variable read resolving to no class variable | surfaced as a Rust `Err`, never unwinds across FFI |
-| A Ruby method invoked through a value's dispatch, an object `dup` running `initialize_copy` or string coercion running `to_s`, an array join rendering an element via `to_s`, an instance construction running `initialize`, a constant fetch running a `const_missing` hook or resolving to no constant, a constant assignment running a `const_added` hook, a hash read / assignment / fetch / key test / deletion / merge running a key's `hash`/`eql?`, or a hash read running an absent-key `default` lookup, raising; a current-fiber read finding `Fiber` naming no class, or `Fiber.current` raising or returning anything but a Fiber | surfaced as a Rust `Err`, never unwinds across FFI |
-| A numeric conversion of a non-numeric value, or of an infinite / NaN float to integer, or a String-tag coercion of a value carrying no String tag | surfaced as a Rust `Err`, never unwinds across FFI |
-| A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as a symbol-or-name key | surfaced as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure behaves instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
-| From mruby 4.1, a new name given to a creating intern other than the static one, or carried by a program being compiled, while a sweep leaves the interpreter at its limit of dynamic symbols | surfaced as a Rust `Err` carrying the `RuntimeError` "symbol table overflow", never unwinds across FFI |
-| A name the instance-variable, class-variable, or constant id type does not allow, given to an operation of that type | surfaced as a Rust `Err` carrying the id type's `NameError`, without acting; a total predicate returns `false` |
-| A class whose instances are neither plain objects nor data objects — a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number — made a data class | surfaced as a Rust `Err` carrying a `TypeError`; the class stays as it was |
+| A typed array, hash, or string mutation, an instance-variable or constant assignment or removal, or a class-variable assignment that the running release's C function rejects, as for a frozen receiver, or a class-variable read resolving to no class variable | returned as a Rust `Err`, never unwinds across FFI |
+| A Ruby method invoked through a value's dispatch, an object `dup` running `initialize_copy` or string coercion running `to_s`, an array join rendering an element via `to_s`, an instance construction running `initialize`, a constant fetch running a `const_missing` hook or resolving to no constant, a constant assignment running a `const_added` hook, a hash read / assignment / fetch / key test / deletion / merge running a key's `hash`/`eql?`, or a hash read running an absent-key `default` lookup, raising; a current-fiber read finding `Fiber` naming no class, or `Fiber.current` raising or returning anything but a Fiber | returned as a Rust `Err`, never unwinds across FFI |
+| A numeric conversion of a non-numeric value, or of an infinite / NaN float to integer, or a String-tag coercion of a value carrying no String tag | returned as a Rust `Err`, never unwinds across FFI |
+| A name of `UINT16_MAX` bytes or more given to a creating intern, to a string's coercion to a symbol, or as a symbol-or-name key | returned as a Rust `Err` carrying the `ArgumentError`, never unwinds across FFI; an operation that reports no failure behaves instead as it does for a name nothing is bound under — a predicate `false`, a read `nil`, a removal a no-op |
+| From mruby 4.1, a new name given to a creating intern other than the static one, or carried by a program being compiled, while a sweep leaves the interpreter at its limit of dynamic symbols | returned as a Rust `Err` carrying the `RuntimeError` "symbol table overflow", never unwinds across FFI |
+| A name the instance-variable, class-variable, or constant id type does not allow, given to an operation of that type | returned as a Rust `Err` carrying the id type's `NameError`, without acting; a total predicate returns `false` |
+| A class whose instances are neither plain objects nor data objects — a singleton class, or a class whose instances have a built-in layout such as an exception, a string, or a number — made a data class | returned as a Rust `Err` carrying a `TypeError`; the class stays as it was |
 | A `TypedData` value wrapped as an instance of a class that is no data class, breaking the `TypedData` contract | the payload not yet handed to a data object is reclaimed, never leaked, and the wrap panics; nothing unwinds across FFI |
-| A `TypedData` type's classes registered with an interpreter where a path resolves to no class, resolves to a value that is not a class, or names a class that cannot be a data class | surfaced as a Rust `Err`; whichever classes it registered before the failure stay registered |
-| An `InlineStruct` type's class registered with an interpreter where the path resolves to no class or to a value that is not a class, or names a class whose instances are not plain objects and that does not belong to the same type | surfaced as a Rust `Err`; the class stays as it was |
+| A `TypedData` type's classes registered with an interpreter where a path resolves to no class, resolves to a value that is not a class, or names a class that cannot be a data class | returned as a Rust `Err`; whichever classes it registered before the failure stay registered |
+| An `InlineStruct` type's class registered with an interpreter where the path resolves to no class or to a value that is not a class, or names a class whose instances are not plain objects and that does not belong to the same type | returned as a Rust `Err`; the class stays as it was |
 | An `InlineStruct` value wrapped as an instance of a class whose instances are not inline structs, breaking the `InlineStruct` contract | the wrap panics; nothing unwinds across FFI |
-| A value converted to an inline struct of a type it is not, or an inline struct's payload replaced while it is frozen | surfaced as a Rust `Err` carrying the `TypeError` or `FrozenError`, never unwinds across FFI |
+| A value converted to an inline struct of a type it is not, or an inline struct's payload replaced while it is frozen | returned as a Rust `Err` carrying the `TypeError` or `FrozenError`, never unwinds across FFI |
 | A macro-implemented `TypedData` type naming a class — through a wrap or `TypedData::class` — before that class is registered with the interpreter, or a macro-implemented `InlineStruct` type naming its class before it is registered | panics, naming the `register_classes` call that registers it; a value being wrapped is dropped, never leaked, and nothing unwinds across FFI |
-| Ruby's `new` or `allocate` on a class whose default allocator is undefined | raises mruby's `TypeError` "allocator undefined for *class*"; reached through the typed surface, surfaced as a Rust `Err` |
-| A bare allocation of a singleton class, of a class whose default allocator is undefined, or of a class whose instances are of an immediate or C-pointer type | surfaced as a Rust `Err` carrying mruby's `TypeError`; nothing is allocated |
+| Ruby's `new` or `allocate` on a class whose default allocator is undefined | raises mruby's `TypeError` "allocator undefined for *class*"; reached through the typed surface, returned as a Rust `Err` |
+| A bare allocation of a singleton class, of a class whose default allocator is undefined, or of a class whose instances are of an immediate or C-pointer type | returned as a Rust `Err` carrying mruby's `TypeError`; nothing is allocated |
 | A `wrap` or `TypedData` derive missing `class`, given an attribute the macros do not accept, a value holding a NUL byte, or a `class` path holding an empty segment, or applied to a type with generic parameters or lifetimes | a compile error naming the offending attribute, value, or generics; nothing is generated |
 | An `InlineStruct` derive or `wrap(inline)` applied to an enum, a union, or a type with generic parameters or lifetimes, given an attribute it does not accept, or applied to a type that is not `bytemuck::Pod` or exceeds three pointer widths in size or a pointer's alignment | a compile error; nothing usable is generated |
 | Installing user data into an interpreter whose slot already holds a value | rejected; the offered value handed back and the held value unchanged |
 | Installing a payload into a data object that already holds one | rejected; the offered payload handed back and the held payload unchanged |
-| A hash iteration the running release ends because a visit changed its pairs — by its iterate closure or by a pair's conversion re-entering the VM | surfaced as a Rust `Err` carrying the error mruby raises, never unwinds across FFI; the iteration hands over only pairs the hash held during the iteration |
-| Dumping a Proc backed by a C function, or a dump mruby cannot complete | surfaced as a Rust `Err` carrying an exception, no bytes produced |
-| A precompiled bytecode blob the interpreter cannot read as a program | surfaced as a Rust `Err` carrying a `ScriptError` whose message names which structural check failed; nothing runs |
-| A precompiled bytecode program raising while it runs | surfaced as a Rust `Err` carrying the exception, the pending exception cleared from the handle |
-| A block invoked through `Proc::call` exiting via a non-local `break` or `return` | the escaping mruby break object surfaces as a Rust `Err`, inspectable as a typed break view; beni does not classify the exit into an outcome |
+| A hash iteration the running release ends because a visit changed its pairs — by its iterate closure or by a pair's conversion re-entering the VM | returned as a Rust `Err` carrying the error mruby raises, never unwinds across FFI; the iteration hands over only pairs the hash held during the iteration |
+| Dumping a Proc backed by a C function, or a dump mruby cannot complete | returned as a Rust `Err` carrying an exception, no bytes produced |
+| A precompiled bytecode blob the interpreter cannot read as a program | returned as a Rust `Err` carrying a `ScriptError` whose message names which structural check failed; nothing runs |
+| A precompiled bytecode program raising while it runs | returned as a Rust `Err` carrying the exception, the pending exception cleared from the handle |
+| A block invoked through `Proc::call` exiting via a non-local `break` or `return` | the escaping mruby break object is returned as a Rust `Err`, inspectable as a typed break view; beni does not classify the exit into an outcome |
 | Creating a compiler context against a live interpreter failing | returns no context, never aborts |
-| A codegen step failing, or the program raising while it runs, under a compiler context | surfaced as a Rust `Err` carrying the exception, the pending exception cleared from the handle, never unwinds across FFI |
-| A load or compile under a compiler context whose filename is `UINT16_MAX` bytes or more | surfaced as a Rust `Err` carrying the `ArgumentError`, the pending exception cleared from the handle, never a parse message; setting the filename succeeds |
-| Source that does not parse | surfaced as a Rust `Err` carrying a parse message with the first recorded diagnostic's line, column, and text; nothing written to standard error |
-| Source that does not parse, the compiler having recorded no diagnostic | surfaced as a Rust `Err` carrying a parse message with zero line, zero column, and empty text |
-| Allocating the context a load borrows failing | the load surfaces as a Rust `Err` carrying a parse message with zero line, zero column, and empty text, never aborts |
+| A codegen step failing, or the program raising while it runs, under a compiler context | returned as a Rust `Err` carrying the exception, the pending exception cleared from the handle, never unwinds across FFI |
+| A load or compile under a compiler context whose filename is `UINT16_MAX` bytes or more | returned as a Rust `Err` carrying the `ArgumentError`, the pending exception cleared from the handle, never a parse message; setting the filename succeeds |
+| Source that does not parse | returned as a Rust `Err` carrying a parse message with the first recorded diagnostic's line, column, and text; nothing written to standard error |
+| Source that does not parse, the compiler having recorded no diagnostic | returned as a Rust `Err` carrying a parse message with zero line, zero column, and empty text |
+| Allocating the context a load borrows failing | the load returns a Rust `Err` carrying a parse message with zero line, zero column, and empty text, never aborts |
 | A load under a caller's compiler context producing compiler warnings | the load's outcome is unchanged; the context returns the warnings as parse messages |
 | A load under a borrowed compiler context producing compiler warnings | the load's outcome is unchanged; the warnings reach no caller, and none are written to standard error |
-| Compiling source without running it, where the source does not parse or a codegen step fails | the same `Err` a load that runs surfaces, and no compiled program is produced |
+| Compiling source without running it, where the source does not parse or a codegen step fails | the same `Err` a load that runs returns, and no compiled program is produced |
 | A consumer whose code calls an operation the `compiler` or `fiber` feature carries, against an archive built without that feature's gem | both crates build, and the consumer's own link fails on the symbols the archive does not carry |
-| A fiber created from a `Proc` backed by a C function; resumed when finished, running, already resumed, transferred to, or never initialized; or tested for liveness when never initialized | surfaced as a Rust `Err` carrying mruby's `FiberError`, never unwinds across FFI |
-| A fiber's block raising while a resume runs it | surfaced as a Rust `Err` carrying the exception; the resumer's fiber is current again and the interpreter stays usable |
+| A fiber created from a `Proc` backed by a C function; resumed when finished, running, already resumed, transferred to, or never initialized; or tested for liveness when never initialized | returned as a Rust `Err` carrying mruby's `FiberError`, never unwinds across FFI |
+| A fiber's block raising while a resume runs it | returned as a Rust `Err` carrying the exception; the resumer's fiber is current again and the interpreter stays usable |
 | A registered method returning a fiber yield outside a resumed fiber, or with a call from C or Rust code into Ruby between the fiber's block and the method | mruby's `FiberError` raised to the method's Ruby caller; no fiber switches |
-| A class defined under a name bound to anything but an ordinary class with the given superclass, or mruby raising during class or module definition, method registration, method aliasing, method undefinition or removal, or module inclusion or prepend (including a cyclic include or prepend) | surfaced as a Rust `Err`, never unwinds across FFI |
-| Rust panic raised inside any closure the safe wrapper invokes (`Gem::init` body, registered method, Rust-defined proc body, virtual global getter or setter, hash iterate closure, a closure run through `sys::catch_unwind`) | caught at the FFI boundary; surfaced as a Rust `Err` to the Rust caller (`Gem::init` body, hash iterate closure, `sys::catch_unwind`) or as an mruby exception to the caller (registered method, Rust-defined proc body, virtual global getter or setter); never unwinds into mruby's C frames |
+| A class defined under a name bound to anything but an ordinary class with the given superclass, or mruby raising during class or module definition, method registration, method aliasing, method undefinition or removal, or module inclusion or prepend (including a cyclic include or prepend) | returned as a Rust `Err`, never unwinds across FFI |
+| Rust panic raised inside any closure the safe wrapper invokes (`Gem::init` body, registered method, Rust-defined proc body, virtual global getter or setter, hash iterate closure, a closure run through `sys::catch_unwind`) | caught at the FFI boundary; returned as a Rust `Err` to the Rust caller (`Gem::init` body, hash iterate closure, `sys::catch_unwind`) or as an mruby exception to the caller (registered method, Rust-defined proc body, virtual global getter or setter); never unwinds into mruby's C frames |
 | A code fetch hook returning `Err` or panicking | an exception raised in place of the next instruction, rescuable there |
 | A Rust-defined proc's closure called again, through its proc or a copy of it, while it is already running | `RuntimeError` raised to the second caller; the running call is unaffected |
-| An exception beni builds on its own whose class constant is missing or names no exception class | the `Exception` mruby raises for that constant, surfaced where the original exception would have been — a Rust `Err` or a raise to the Ruby caller; no `const_missing` runs and nothing unwinds across FFI |
-| A warning message longer than the longest string the interpreter holds, in an archive built with standard I/O | surfaced as a Rust `Err` carrying mruby's `ArgumentError`; nothing is written |
+| An exception beni builds on its own whose class constant is missing or names no exception class | the `Exception` mruby raises for that constant, reported where the original exception would have been — a Rust `Err` or a raise to the Ruby caller; no `const_missing` runs and nothing unwinds across FFI |
+| A warning message longer than the longest string the interpreter holds, in an archive built with standard I/O | returned as a Rust `Err` carrying mruby's `ArgumentError`; nothing is written |
 | Rust panic raised inside a `sys::protect` body | the process aborts at the FFI boundary; never unwinds into mruby's C frames |
 | Registered method whose receiver or argument fails `TryConvert` conversion | the exception the conversion's `Err` carries raised to the Ruby caller, the closure body never runs |
-| A registered method body's scan, single-argument, named keyword, or block read that the call does not fit — a wrong positional count, an argument or keyword value of the wrong type, a missing required block, a missing required keyword, or an unnamed keyword with no rest to collect it | surfaced to the body as a Rust `Err` carrying the exception raised for the mismatch; nothing raises past the body |
+| A registered method body's scan, single-argument, named keyword, or block read that the call does not fit — a wrong positional count, an argument or keyword value of the wrong type, a missing required block, a missing required keyword, or an unnamed keyword with no rest to collect it | returned to the body as a Rust `Err` carrying the exception raised for the mismatch; nothing raises past the body |
 | A heap region buffer too small to hold one heap page | no pages are added and the count is zero; the interpreter keeps allocating as before |
-| `Gem::init` returns `Err` | interpreter setup aborts, the error surfaces to the embedder |
+| `Gem::init` returns `Err` | interpreter setup aborts, the error returns to the embedder |
 
 ## Terminology
 
