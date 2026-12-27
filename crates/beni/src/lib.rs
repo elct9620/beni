@@ -201,9 +201,17 @@ pub use typed_data::{RTypedData, TypedData};
 /// the type's classes are registered carries neither, and wrapping into
 /// it panics.
 ///
-/// The attributes magnus accepts beyond `class` and `name` are GC and
-/// Ractor hints mruby's data type has no counterpart for, and are
-/// compile errors, as is a generic type:
+/// A bare `free_immediately` declares the type's data type with
+/// `DataType::free_immediately`:
+///
+/// ```
+/// #[beni::wrap(class = "Point", free_immediately)]
+/// struct Point(Vec<u8>);
+/// ```
+///
+/// The other attributes magnus accepts are GC and Ractor hints mruby's
+/// data type has no counterpart for, and are compile errors, as is a
+/// generic type:
 ///
 /// ```compile_fail
 /// #[beni::wrap(class = "Point", mark)]
@@ -217,11 +225,6 @@ pub use typed_data::{RTypedData, TypedData};
 ///
 /// ```compile_fail
 /// #[beni::wrap(class = "Point", compact)]
-/// struct Point;
-/// ```
-///
-/// ```compile_fail
-/// #[beni::wrap(class = "Point", free_immediately)]
 /// struct Point;
 /// ```
 ///

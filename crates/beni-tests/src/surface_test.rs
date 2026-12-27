@@ -305,6 +305,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = RArray::store::<Value>;
     let _ = RArray::unshift::<Value>;
     let _ = DataType::<u8>::new;
+    let _ = DataType::<u8>::free_immediately;
     let _ = Error::new;
     let _ = RHash::clear;
     let _ = RHash::has_key::<Value>;

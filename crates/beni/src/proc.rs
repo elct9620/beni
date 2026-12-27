@@ -116,7 +116,7 @@ impl Mrb {
     /// environment, keep the data object reachable and the collector drops
     /// the body with the last of them.
     fn proc_with_body(&self, body: Box<dyn ProcBody>) -> Proc {
-        let ptr = Box::into_raw(Box::new(body));
+        let ptr = crate::data::into_payload(self, body);
         // SAFETY: `self` is alive; `Object` accepts a data object
         // (`mrb_obj_alloc`, `vendor/mruby/src/gc.c`), and `PROC_BODY` is `'static`
         // and frees exactly the box handed over here.
@@ -124,7 +124,7 @@ impl Mrb {
             sys::mrb_data_object_alloc(
                 self.as_ptr(),
                 self.class_object().as_internal(),
-                ptr.cast(),
+                ptr,
                 PROC_BODY.as_raw(),
             )
         };

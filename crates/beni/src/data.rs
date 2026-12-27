@@ -7,9 +7,11 @@
 //! compares descriptors by identity, so a data object's data type proves its
 //! payload's Rust type; `typed_data` wraps and reads through it.
 
+use crate::emergency_gc::{self, Kept};
 use crate::{Error, Mrb, RClass};
 use beni_sys as sys;
 use core::marker::PhantomData;
+use core::mem::{needs_drop, offset_of, MaybeUninit};
 
 /// A `'static` descriptor binding an mruby data type to the Rust type
 /// `T` it carries. Declare one per wrapped type as a `static`:
@@ -49,23 +51,60 @@ impl<T> DataType<T> {
         }
     }
 
+    /// Drop a payload in the collection that releases it even where a
+    /// failed Rust allocation started that collection, which otherwise
+    /// keeps the payload until the interpreter is next used. Its memory is
+    /// then there for the allocation.
+    ///
+    /// Such a collection starts wherever Rust allocates, so enable this
+    /// where `T`'s `Drop` takes no lock and no `RefCell` borrow that code
+    /// may hold while it allocates. Mirrors magnus's
+    /// `DataTypeBuilder::free_immediately`, which CRuby reads in every
+    /// collection; mruby's other collections drop every payload at once.
+    pub const fn free_immediately(mut self) -> Self {
+        self.raw.dfree = Some(Self::dfree_immediately);
+        self
+    }
+
     /// mruby's release hook for this type: drop the boxed `T` the
     /// data object owned. Registered in the `mrb_data_type` and invoked by
     /// the GC (a C frame) in the middle of a collection.
     unsafe extern "C" fn dfree(mrb: *mut sys::mrb_state, ptr: *mut core::ffi::c_void) {
+        if needs_drop::<T>() && !ptr.is_null() && emergency_gc::is_collecting(mrb) {
+            // SAFETY: a payload that needs dropping is a `Payload<T>`, which
+            // nothing reaches once its data object is collected.
+            unsafe {
+                let kept = ptr.byte_add(offset_of!(Payload<T>, kept)).cast::<Kept>();
+                emergency_gc::keep(kept, mrb, Self::release_kept);
+            }
+            return;
+        }
+        // SAFETY: forwarded from mruby.
+        unsafe { Self::dfree_immediately(mrb, ptr) };
+    }
+
+    /// `dfree` for a type declared `free_immediately`.
+    unsafe extern "C" fn dfree_immediately(mrb: *mut sys::mrb_state, ptr: *mut core::ffi::c_void) {
         if ptr.is_null() {
             return;
         }
-        // SAFETY: `ptr` was produced by `Box::into_raw::<T>` by a wrap or a
-        // copy against this same descriptor, so it is a live `Box<T>` the
-        // GC is now releasing.
-        let release = || unsafe { Self::release(ptr as *mut T) };
-        if core::mem::needs_drop::<T>() {
+        // SAFETY: `ptr` came from `into_payload::<T>`, and the GC is now
+        // releasing it.
+        let release = || unsafe { Self::release(ptr.cast()) };
+        if needs_drop::<T>() {
             // SAFETY: mruby passes the live state that owns the object.
             unsafe { Mrb::borrow_raw(&mrb) }.isolate_release(release);
         } else {
             release();
         }
+    }
+
+    /// Drop the payload `kept` sits in, once its interpreter is in use again.
+    unsafe fn release_kept(kept: *mut Kept, mrb: &Mrb) {
+        // SAFETY: `kept` is the field `dfree` reached from the payload.
+        let payload = unsafe { kept.byte_sub(offset_of!(Payload<T>, kept)) };
+        // SAFETY: as above; a payload is kept once.
+        mrb.isolate_release(|| unsafe { Self::release(payload.cast()) });
     }
 
     /// Drop the boxed payload in a frame of its own. A raise leaving `T`'s
@@ -75,11 +114,16 @@ impl<T> DataType<T> {
     ///
     /// # Safety
     ///
-    /// `payload` came from `Box::into_raw` and is released once.
+    /// `payload` came from `into_payload` and is released once.
     #[inline(never)]
     unsafe fn release(payload: *mut T) {
-        // SAFETY: forwarded from the caller.
-        drop(unsafe { Box::from_raw(payload) });
+        if needs_drop::<T>() {
+            // SAFETY: forwarded from the caller; `into_payload` boxed it so.
+            drop(unsafe { Box::from_raw(payload.cast::<Payload<T>>()) });
+        } else {
+            // SAFETY: as above.
+            drop(unsafe { Box::from_raw(payload) });
+        }
     }
 
     /// Pointer to the underlying `mrb_data_type`. mruby stores this in
@@ -96,6 +140,31 @@ impl<T> DataType<T> {
         // SAFETY: `struct_name` came from the `&'static CStr` handed to
         // `DataType::new`.
         unsafe { core::ffi::CStr::from_ptr(self.raw.struct_name) }.to_string_lossy()
+    }
+}
+
+/// A payload that needs dropping, beside the room to keep it past its data
+/// object. The room is part of the payload because it is used when no
+/// memory is left. `value` comes first, so a pointer to one is a pointer
+/// to the other.
+#[repr(C)]
+struct Payload<T> {
+    value: T,
+    kept: MaybeUninit<Kept>,
+}
+
+/// Box `data` as the payload a `DataType<T>` releases. Any payload kept
+/// before is dropped first, so none waits past the next one made.
+pub(crate) fn into_payload<T>(mrb: &Mrb, data: T) -> *mut core::ffi::c_void {
+    if needs_drop::<T>() {
+        emergency_gc::release_kept(mrb);
+        Box::into_raw(Box::new(Payload {
+            value: data,
+            kept: MaybeUninit::uninit(),
+        }))
+        .cast()
+    } else {
+        Box::into_raw(Box::new(data)).cast()
     }
 }
 

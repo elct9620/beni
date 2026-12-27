@@ -229,6 +229,7 @@ impl Mrb {
         // SAFETY: `self.state` is alive by the `&self` borrow;
         // `mrb_full_gc` only triggers collection on it.
         unsafe { sys::mrb_full_gc(self.as_ptr()) };
+        crate::emergency_gc::release_kept(self);
     }
 
     /// Advance the incremental collector by a single step. Total: it

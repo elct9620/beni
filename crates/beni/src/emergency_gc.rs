@@ -18,6 +18,90 @@ thread_local! {
     /// NULL. Reading it allocates nothing: it is const-initialized and
     /// needs no drop.
     static COLLECTED: Cell<*mut sys::mrb_state> = const { Cell::new(null_mut()) };
+
+    /// The interpreter a failed allocation is collecting now, or NULL.
+    static COLLECTING: Cell<*mut sys::mrb_state> = const { Cell::new(null_mut()) };
+
+    /// The payloads such collections kept, newest first.
+    static KEPT: Cell<*mut Kept> = const { Cell::new(null_mut()) };
+
+    /// The interpreter whose kept payloads are being dropped, or NULL.
+    static RELEASING: Cell<*mut sys::mrb_state> = const { Cell::new(null_mut()) };
+}
+
+/// A payload whose data object a failed allocation collected. Its `Drop`
+/// is the consumer's code, and the allocation may stand anywhere in it, so
+/// the `Drop` waits until that code uses the interpreter.
+pub(crate) struct Kept {
+    mrb: *mut sys::mrb_state,
+    next: *mut Kept,
+    release: unsafe fn(*mut Kept, &Mrb),
+}
+
+/// Whether a failed allocation is collecting `mrb`.
+pub(crate) fn is_collecting(mrb: *mut sys::mrb_state) -> bool {
+    COLLECTING.try_with(Cell::get).unwrap_or(null_mut()) == mrb
+}
+
+/// Keep a payload for `release_kept` to pass to `release`.
+///
+/// # Safety
+///
+/// `kept` is writable, and stays in place until `release` takes it.
+pub(crate) unsafe fn keep(
+    kept: *mut Kept,
+    mrb: *mut sys::mrb_state,
+    release: unsafe fn(*mut Kept, &Mrb),
+) {
+    let next = KEPT.replace(kept);
+    // SAFETY: forwarded from the caller.
+    unsafe { kept.write(Kept { mrb, next, release }) };
+}
+
+/// Drop the payloads kept for `mrb`. A failed allocation collecting it, or
+/// a kept payload's own `Drop`, leaves them for the next call.
+#[inline]
+pub(crate) fn release_kept(mrb: &Mrb) {
+    if !KEPT.try_with(Cell::get).unwrap_or(null_mut()).is_null() {
+        release_each_kept(mrb);
+    }
+}
+
+#[cold]
+fn release_each_kept(mrb: &Mrb) {
+    if is_collecting(mrb.as_ptr()) || RELEASING.get() == mrb.as_ptr() {
+        return;
+    }
+    let outside = RELEASING.replace(mrb.as_ptr());
+    while let Some(kept) = take_kept(mrb.as_ptr()) {
+        // SAFETY: `keep` recorded `release` beside the payload, now taken
+        // off the list.
+        unsafe { ((*kept).release)(kept, mrb) };
+    }
+    RELEASING.set(outside);
+}
+
+/// Take the newest payload kept for `mrb` off the list.
+fn take_kept(mrb: *mut sys::mrb_state) -> Option<*mut Kept> {
+    let mut previous: *mut Kept = null_mut();
+    let mut kept = KEPT.get();
+    while !kept.is_null() {
+        // SAFETY: a listed payload stays in place until it is taken off.
+        let next = unsafe { (*kept).next };
+        // SAFETY: as above.
+        if unsafe { (*kept).mrb } == mrb {
+            if previous.is_null() {
+                KEPT.set(next);
+            } else {
+                // SAFETY: as above.
+                unsafe { (*previous).next = next };
+            }
+            return Some(kept);
+        }
+        previous = kept;
+        kept = next;
+    }
+    None
 }
 
 /// A global allocator that collects when `A` has no memory for a request,
@@ -93,18 +177,22 @@ fn collect() -> bool {
     }
     // SAFETY: a named interpreter is alive: `with_emergency_gc` borrows it
     // while it is named, and `forget` ends a name that outlasts the borrow.
-    unsafe { Mrb::borrow_raw(&mrb) }.gc_start();
+    let mrb = unsafe { Mrb::borrow_raw(&mrb) };
+    let outside = COLLECTING.replace(mrb.as_ptr());
+    mrb.gc_start();
+    COLLECTING.set(outside);
     true
 }
 
-/// Stop naming `mrb` on this thread as it closes. A name outlasts its
-/// closure where another interpreter's exception left it.
+/// Leave nothing of `mrb` on this thread as it closes. Its name and its
+/// kept payloads outlast a closure another interpreter's exception left.
 pub(crate) fn forget(mrb: &Mrb) {
     let _ = COLLECTED.try_with(|collected| {
         if collected.get() == mrb.as_ptr() {
             collected.set(null_mut());
         }
     });
+    release_kept(mrb);
 }
 
 impl Mrb {
@@ -114,9 +202,13 @@ impl Mrb {
     /// the process's global allocator is an `EmergencyGcAllocator`;
     /// without one it only runs `f`.
     ///
-    /// Such a collection drops payloads, so `f` allocates nothing while it
-    /// holds a lock a payload's `Drop` takes. A collector disabled or busy
-    /// ignores the request, as it does `Mrb::gc_start`.
+    /// An allocation may stand anywhere in `f`, under a lock too, so a
+    /// payload with a `Drop` is kept rather than dropped there. It is
+    /// dropped once `f` ends, or sooner as another is wrapped or
+    /// `Mrb::gc_start` runs.
+    /// `DataType::free_immediately` declares a type not to wait. A
+    /// collector disabled or busy ignores the request, as it does
+    /// `Mrb::gc_start`.
     ///
     /// The value `f` returns, a panic in it, and an exception it leaves to
     /// mruby all continue to the caller. Where another interpreter's
@@ -141,6 +233,7 @@ impl Mrb {
         };
         COLLECTED.set(outside);
         if let Some(exc) = raised {
+            release_kept(self);
             // SAFETY: `exc` is the exception `f` left to the frame outside
             // this one, and `ended` holds `None`, as `f` never returned.
             unsafe { sys::mrb_exc_raise(self.as_ptr(), exc.as_raw()) }
@@ -148,6 +241,7 @@ impl Mrb {
         // SAFETY: the protected frame lowered the index and wrote no slot,
         // so raising it back protects what `f` handed out again.
         unsafe { sys::mrb_gc_arena_restore_func(self.as_ptr(), arena) };
+        release_kept(self);
         match ManuallyDrop::into_inner(ended) {
             Some(Ok(value)) => value,
             Some(Err(panic)) => std::panic::resume_unwind(panic),

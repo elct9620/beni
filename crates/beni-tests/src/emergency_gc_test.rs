@@ -8,6 +8,7 @@ use core::cell::Cell;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::{Arc, Mutex};
 
 thread_local! {
     static EXHAUSTION: Cell<Exhaustion> = const { Cell::new(Exhaustion::None) };
@@ -95,7 +96,7 @@ fn finds_memory(failures: usize) -> bool {
     found
 }
 
-#[beni::wrap(class = "BeniEmergencyHolder", name = "BeniGarbage")]
+#[beni::wrap(class = "BeniEmergencyHolder", name = "BeniGarbage", free_immediately)]
 struct Garbage {
     allocates: bool,
 }
@@ -360,4 +361,153 @@ fn a_conversion_holds_what_it_reads_through_a_collection_at_every_allocation() {
     let (list, map) = (list.expect("strings convert"), map.expect("pairs convert"));
     assert!((0..40).all(|i| list[i] == "s".repeat(i)));
     assert!((0..40).all(|i| map[&i.to_string()] == "v".repeat(i)));
+}
+
+/// What code under test and a payload's `Drop` both lock.
+type Table = Arc<Mutex<usize>>;
+
+/// A payload whose `Drop` takes a lock.
+#[beni::wrap(class = "BeniEmergencyHolder", name = "BeniLocking")]
+struct Locking {
+    dropped: Table,
+}
+impl Drop for Locking {
+    fn drop(&mut self) {
+        *self.dropped.lock().expect("no holder panicked") += 1;
+    }
+}
+
+/// Leave `count` payloads only a collection releases, each counting its
+/// `Drop` under the lock returned.
+fn leave_locking(mrb: &Mrb, count: usize) -> Table {
+    let class = mrb
+        .define_class(c"BeniEmergencyHolder", mrb.class_object())
+        .expect("defining the data class must succeed");
+    Locking::register_classes(mrb).expect("registering an ordinary class must succeed");
+    let dropped = Table::default();
+    let _scope = mrb.arena_scope();
+    for _ in 0..count {
+        let dropped = dropped.clone();
+        mrb.wrap_as(Locking { dropped }, class);
+    }
+    dropped
+}
+
+fn dropped(table: &Table) -> usize {
+    *table.lock().expect("no holder panicked")
+}
+
+#[test]
+fn an_allocation_under_a_lock_a_drop_takes_returns() {
+    let mrb = open_mrb();
+    let table = leave_locking(&mrb, 3);
+
+    mrb.with_emergency_gc(|| {
+        let held = table.lock().expect("no holder panicked");
+        assert!(finds_memory(1));
+        assert_eq!(*held, 0, "no payload is dropped under the lock");
+    });
+
+    assert_eq!(dropped(&table), 3, "each is dropped once the closure ends");
+}
+
+#[test]
+fn a_proc_body_is_kept_like_any_payload() {
+    let mrb = open_mrb();
+    let table = Table::default();
+    let counted = Locking {
+        dropped: table.clone(),
+    };
+    {
+        let _scope = mrb.arena_scope();
+        mrb.proc_from_fn(move |_, _, _| dropped(&counted.dropped) as i32);
+    }
+
+    mrb.with_emergency_gc(|| {
+        let _held = table.lock().expect("no holder panicked");
+        finds_memory(1);
+    });
+
+    assert_eq!(dropped(&table), 1);
+}
+
+#[test]
+fn a_kept_payload_is_dropped_as_the_closure_uses_the_interpreter() {
+    type Uses = fn(&Mrb);
+    let uses: [(&str, Uses); 2] = [
+        ("wraps", |mrb| drop(leave_locking(mrb, 1))),
+        ("collects", |mrb| mrb.gc_start()),
+    ];
+    for (name, uses) in uses {
+        let mrb = open_mrb();
+        let table = leave_locking(&mrb, 2);
+
+        mrb.with_emergency_gc(|| {
+            finds_memory(1);
+            assert_eq!(dropped(&table), 0, "{name}");
+            uses(&mrb);
+            assert_eq!(dropped(&table), 2, "{name}");
+        });
+    }
+}
+
+#[test]
+fn a_kept_payload_is_dropped_by_the_interpreter_that_kept_it() {
+    let (outer, inner) = (open_mrb(), open_mrb());
+    let table = leave_locking(&outer, 1);
+
+    outer.with_emergency_gc(|| {
+        finds_memory(1);
+        inner.with_emergency_gc(|| finds_memory(1));
+        inner.gc_start();
+        assert_eq!(dropped(&table), 0);
+    });
+
+    assert_eq!(dropped(&table), 1);
+}
+
+fn collect_then_raise(mrb: &Mrb, _self: Value) {
+    mrb.with_emergency_gc(|| {
+        finds_memory(1);
+        raise(mrb, c"left");
+    });
+}
+
+#[test]
+fn an_exception_leaving_the_closure_passes_the_payloads_it_drops() {
+    let mrb = open_mrb();
+    let table = leave_locking(&mrb, 2);
+    mrb.class_object()
+        .define_method(
+            &mrb,
+            c"collect_then_raise",
+            beni::method!(collect_then_raise, 0),
+        )
+        .expect("defining a method must succeed");
+
+    let message: RString = mrb
+        .eval("begin; collect_then_raise; rescue => e; e.message; end")
+        .expect("the exception is rescued");
+
+    assert_eq!(message.owned_bytes(&mrb), b"left");
+    assert_eq!(dropped(&table), 2);
+}
+
+#[test]
+fn a_kept_payload_outliving_its_closure_is_dropped_as_the_interpreter_closes() {
+    let (outer, inner) = (open_mrb(), open_mrb());
+    let table = leave_locking(&inner, 1);
+
+    let left = beni::sys::protect(&outer, |outer| {
+        inner.with_emergency_gc(|| {
+            finds_memory(1);
+            raise(outer, c"past the inner closure");
+        });
+        beni::value::qnil().as_value()
+    });
+    assert!(left.is_err());
+    assert_eq!(dropped(&table), 0);
+    drop(inner);
+
+    assert_eq!(dropped(&table), 1);
 }

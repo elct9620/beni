@@ -1,6 +1,6 @@
 use crate::attr::{
-    beni_attribute, class_and_name, class_ident, derive_attribute, registered_class,
-    reject_field_attributes, variant_class, RegisteredClass,
+    beni_attribute, class_ident, derive_attribute, registered_class, reject_field_attributes,
+    typed_data_attribute, variant_class, RegisteredClass, TypeAttribute,
 };
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -38,7 +38,12 @@ fn inline_requested(attrs: TokenStream) -> Option<TokenStream> {
 pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
     let attr = derive_attribute(&input, "TypedData")?;
 
-    let (class, name) = class_and_name(attr)?;
+    let TypeAttribute {
+        class,
+        name,
+        free_immediately,
+    } = typed_data_attribute(attr)?;
+    let free_immediately = free_immediately.then(|| quote!(.free_immediately()));
 
     let ident = &input.ident;
     let own = registered_class(class_ident("CLASS"), &class, "TypedData")?;
@@ -65,7 +70,8 @@ pub fn expand_derive(input: DeriveInput) -> Result<TokenStream, Error> {
                 }
 
                 fn data_type() -> &'static ::beni::DataType<Self> {
-                    static DATA_TYPE: ::beni::DataType<#ident> = ::beni::DataType::new(#name);
+                    static DATA_TYPE: ::beni::DataType<#ident> =
+                        ::beni::DataType::new(#name)#free_immediately;
                     &DATA_TYPE
                 }
 

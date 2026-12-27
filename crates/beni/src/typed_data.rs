@@ -141,12 +141,12 @@ impl RTypedData {
             self.0.class(mrb).as_value().inspect(mrb),
             T::class(mrb).as_value().inspect(mrb),
         );
-        let payload = Box::into_raw(Box::new(data));
+        let payload = crate::data::into_payload(mrb, data);
         // SAFETY: the data object holds no payload, so nothing is released or
         // lost; the box is handed to it under `T`'s data type, whose
         // release hook drops it with the data object.
         unsafe {
-            sys::mrb_data_init(self.0.as_raw(), payload.cast(), T::data_type().as_raw());
+            sys::mrb_data_init(self.0.as_raw(), payload, T::data_type().as_raw());
         }
         Ok(())
     }
@@ -242,10 +242,10 @@ impl Mrb {
                 class.as_value().inspect(self)
             );
         }
-        let ptr = Box::into_raw(Box::new(data)) as *mut core::ffi::c_void;
+        let ptr = crate::data::into_payload(self, data);
         // SAFETY: `self` is alive; `class` is from the same VM and
         // allocates data objects, so the allocation does not raise;
-        // `ptr` is a freshly leaked `Box<T>`; the data type is
+        // `ptr` is a fresh payload of `T`; the data type is
         // `'static`, so it outlives the data object.
         let rdata = unsafe {
             sys::mrb_data_object_alloc(
