@@ -29,7 +29,7 @@ fn range_new_carries_the_exclusive_flag() {
 }
 
 #[test]
-fn range_new_surfaces_incomparable_bounds_as_err() {
+fn range_new_returns_incomparable_bounds_as_err() {
     let mrb = open_mrb();
 
     // A String and an Integer share no ordering, so mruby raises
@@ -163,7 +163,7 @@ fn a_range_nothing_initialized_is_no_range_handle() {
             assert_eq!(exc.classname(&mrb), "ArgumentError");
             assert_eq!(Error::Exception(exc).message(&mrb), "uninitialized range");
         }
-        Err(other) => panic!("surfaced a non-exception error: {other:?}"),
+        Err(other) => panic!("returned a non-exception error: {other:?}"),
         Ok(_) => panic!("an uninitialized Range must not convert"),
     }
 

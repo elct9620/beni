@@ -1,5 +1,5 @@
 //! mruby's string and array length limits reached from Rust: each
-//! surfaces as an `Err` carrying `ArgumentError`, never a raise across
+//! returns an `Err` carrying `ArgumentError`, never a raise across
 //! Rust frames.
 
 use crate::support::open_mrb;

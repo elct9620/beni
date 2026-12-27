@@ -110,7 +110,7 @@ mod bigint {
     }
 
     #[test]
-    fn an_arbitrary_width_integer_outside_the_target_surfaces_mrubys_wording() {
+    fn an_arbitrary_width_integer_outside_the_target_returns_mrubys_wording() {
         let mrb = open_mrb();
 
         assert_eq!(
@@ -257,7 +257,7 @@ fn a_fixed_width_integer_reads_out_as_every_rust_integer_its_range_holds() {
 }
 
 #[test]
-fn a_fixed_width_integer_outside_the_target_surfaces_its_value_out_of_range() {
+fn a_fixed_width_integer_outside_the_target_returns_its_value_out_of_range() {
     let mrb = open_mrb();
     let out_of_range = |result: Result<u8, beni::Error>| match result {
         Ok(n) => panic!("{n} must not fit"),

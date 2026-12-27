@@ -168,7 +168,7 @@ fn from_value_discriminates_the_symbol_tag() {
 }
 
 #[test]
-fn a_name_too_long_to_be_a_symbol_surfaces_as_argument_error() {
+fn a_name_too_long_to_be_a_symbol_returns_argument_error() {
     let mrb = open_mrb();
     let argument_error = mrb
         .exc_get(c"ArgumentError")

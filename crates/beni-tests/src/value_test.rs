@@ -58,7 +58,7 @@ fn funcall_passes_the_argument_slice_to_the_method() {
 }
 
 #[test]
-fn funcall_surfaces_a_raised_exception_as_err() {
+fn funcall_returns_a_raised_exception_as_err() {
     let mrb = open_mrb();
 
     // Dispatching an undefined method raises `NoMethodError`, which the
@@ -134,7 +134,7 @@ fn funcall_with_block_yields_to_the_passed_block() {
 }
 
 #[test]
-fn funcall_with_block_surfaces_a_raised_exception_as_err() {
+fn funcall_with_block_returns_a_raised_exception_as_err() {
     let mrb = open_mrb();
 
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
@@ -361,7 +361,7 @@ fn object_id_is_stable_per_object_and_follows_a_floats_value() {
 }
 
 #[test]
-fn equal_surfaces_a_raising_user_method_as_err() {
+fn equal_returns_a_raising_user_method_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"eq_test.rb");
@@ -376,13 +376,13 @@ fn equal_surfaces_a_raising_user_method_as_err() {
     );
 
     // Comparing dispatches the user `==`, which raises — the raise
-    // surfaces as Err instead of unwinding across the call.
+    // returns an Err instead of unwinding across the call.
     let other = mrb.str_new(b"x").unwrap().as_value();
     assert!(matches!(obj.equal(&mrb, other), Err(Error::Exception(_))));
 }
 
 #[test]
-fn eql_surfaces_a_raising_user_method_as_err() {
+fn eql_returns_a_raising_user_method_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"eql_test.rb");
@@ -402,7 +402,7 @@ fn eql_surfaces_a_raising_user_method_as_err() {
     // itself returns true without reaching the raising eql?.
     assert!(matches!(obj.eql(&mrb, obj), Ok(true)));
 
-    // Distinct objects reach the dispatch — which raises, surfacing
+    // Distinct objects reach the dispatch — which raises, returning
     // as Err rather than unwinding across the call, the eql?
     // counterpart to the `==` path above.
     let other = mrb.str_new(b"x").unwrap().as_value();
@@ -521,7 +521,7 @@ fn cmp_ranks_a_custom_spaceship_by_sign_not_magnitude() {
 }
 
 #[test]
-fn cmp_surfaces_a_raising_user_method_as_err() {
+fn cmp_returns_a_raising_user_method_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"cmp_test.rb");
@@ -538,13 +538,13 @@ fn cmp_surfaces_a_raising_user_method_as_err() {
     );
 
     // Comparing dispatches the user `<=>`, which raises — the raise
-    // surfaces as Err rather than unwinding across the call.
+    // returns an Err rather than unwinding across the call.
     let other = mrb.str_new(b"x").unwrap().as_value();
     assert!(matches!(obj.cmp(&mrb, other), Err(Error::Exception(_))));
 }
 
 #[test]
-fn dup_and_clone_surface_a_raising_initialize_copy_as_err() {
+fn dup_and_clone_return_a_raising_initialize_copy_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"copy_test.rb");
@@ -560,7 +560,7 @@ fn dup_and_clone_surface_a_raising_initialize_copy_as_err() {
         pending_exception(&mrb).to_string(&mrb)
     );
 
-    // Both copies run `initialize_copy`, which raises — surfaced as
+    // Both copies run `initialize_copy`, which raises — returned as
     // Err instead of unwinding across the call.
     assert!(matches!(obj.dup(&mrb), Err(Error::Exception(_))));
     assert!(matches!(
@@ -577,7 +577,7 @@ fn check_frozen_guards_frozen_and_immediate_receivers() {
     let mutable = mrb.str_new(b"open").unwrap().as_value();
     assert!(matches!(mutable.check_frozen(&mrb), Ok(())));
 
-    // Freezing it flips the guard to a `FrozenError`, surfaced as Err
+    // Freezing it flips the guard to a `FrozenError`, returned as Err
     // rather than unwinding across the call. The protect frame leaves
     // no pending exception behind.
     mutable.freeze(&mrb);
@@ -663,7 +663,7 @@ fn to_r_string_renders_the_default_form_for_a_non_string_to_s() {
 }
 
 #[test]
-fn to_r_string_surfaces_a_raising_to_s_as_err() {
+fn to_r_string_returns_a_raising_to_s_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"to_r_string_test.rb");
@@ -709,7 +709,7 @@ fn to_r_string_renders_a_symbol_and_a_class_without_their_to_s() {
 }
 
 #[test]
-fn to_r_string_surfaces_a_raising_inspect_of_a_singleton_class_as_err() {
+fn to_r_string_returns_a_raising_inspect_of_a_singleton_class_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"to_r_string_test.rb");
@@ -829,7 +829,7 @@ fn to_ary_spreads_or_wraps_each_value_kind() {
         Err(Error::Exception(exc)) => {
             assert_eq!(exc.class(&mrb).name(&mrb), "TypeError");
         }
-        _ => panic!("a non-array non-nil to_a surfaces a TypeError Err"),
+        _ => panic!("a non-array non-nil to_a returns a TypeError Err"),
     }
 }
 
@@ -871,14 +871,14 @@ fn dup_copies_state_into_an_independent_object() {
 }
 
 #[test]
-fn ivar_set_surfaces_a_frozen_receiver_as_err() {
+fn ivar_set_returns_a_frozen_receiver_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"ivar_set_test.rb");
     let x = mrb.intern(b"@x").expect("the name interns");
     let one = 1i32.into_value(&mrb);
 
-    // A frozen receiver rejects the assignment — surfaced as Err
+    // A frozen receiver rejects the assignment — returned as Err
     // instead of unwinding across the call.
     let frozen = cxt
         .load_nstring(b"Object.new.freeze")
@@ -892,7 +892,7 @@ fn ivar_set_surfaces_a_frozen_receiver_as_err() {
 }
 
 #[test]
-fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
+fn const_get_reads_a_constant_and_returns_an_absent_one_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"const_get_test.rb");
@@ -912,7 +912,7 @@ fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
         7
     );
 
-    // An absent constant raises NameError — surfaced as Err instead
+    // An absent constant raises NameError — returned as Err instead
     // of unwinding across the call.
     let missing = mrb.intern(b"BENI_MISSING").expect("the name interns");
     assert!(matches!(
@@ -922,7 +922,7 @@ fn const_get_reads_a_constant_and_surfaces_an_absent_one_as_err() {
 }
 
 #[test]
-fn cvar_get_reads_a_class_variable_and_surfaces_an_absent_one_as_err() {
+fn cvar_get_reads_a_class_variable_and_returns_an_absent_one_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"cvar_get_test.rb");
@@ -942,7 +942,7 @@ fn cvar_get_reads_a_class_variable_and_surfaces_an_absent_one_as_err() {
         3
     );
 
-    // An absent class variable raises NameError — surfaced as Err
+    // An absent class variable raises NameError — returned as Err
     // instead of unwinding across the call.
     let missing = mrb.intern(b"@@beni_missing").expect("the name interns");
     assert!(matches!(
@@ -1049,7 +1049,7 @@ fn const_defined_at_holds_only_for_the_receivers_own_constant() {
 }
 
 #[test]
-fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
+fn cvar_set_assigns_a_class_variable_and_returns_a_frozen_receiver_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"cvar_set_test.rb");
@@ -1072,7 +1072,7 @@ fn cvar_set_assigns_a_class_variable_and_surfaces_a_frozen_receiver_as_err() {
         5
     );
 
-    // A frozen receiver rejects the assignment — surfaced as Err
+    // A frozen receiver rejects the assignment — returned as Err
     // instead of unwinding across the call.
     let frozen = cxt
         .load_nstring(b"BeniCvWriteHost.freeze")
@@ -1199,12 +1199,12 @@ fn ivar_remove_distinguishes_absent_from_a_removed_nil() {
 }
 
 #[test]
-fn ivar_remove_surfaces_a_frozen_holder_as_err() {
+fn ivar_remove_returns_a_frozen_holder_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"ivar_remove_frozen_test.rb");
 
-    // A frozen instance-variable holder rejects removal — surfaced as
+    // A frozen instance-variable holder rejects removal — returned as
     // Err instead of unwinding across the call.
     let frozen = cxt
         .load_nstring(b"o = Object.new; o.instance_variable_set(:@x, 1); o.freeze; o")
@@ -1263,7 +1263,7 @@ fn as_break_views_a_real_escaping_break() {
         .expect("the name interns");
 
     // The block is captured via `&` so it stays non-orphan: `break
-    // 88` surfaces as an RBreak the yielder catches, and `as_break`
+    // 88` is returned as an RBreak the yielder catches, and `as_break`
     // reads its carried value back out.
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"break_test.rb");
@@ -1451,7 +1451,7 @@ fn arithmetic_rejects_a_numeric_it_does_not_know() {
 }
 
 #[test]
-fn arithmetic_surfaces_integer_overflow_as_err() {
+fn arithmetic_returns_integer_overflow_as_err() {
     let mrb = open_mrb();
 
     // An integer result past the configured width has two lawful
@@ -1464,7 +1464,7 @@ fn arithmetic_surfaces_integer_overflow_as_err() {
         .expect("an integer converts to an Integer handle");
     match max.add::<_, Value>(&mrb, integer(&mrb, 1)) {
         Err(Error::Exception(exc)) => {
-            // A fixed-width config stays strict: the surfaced exception is
+            // A fixed-width config stays strict: the returned exception is
             // exactly the RangeError the SPEC mandates for that config.
             assert_eq!(exc.classname(&mrb), "RangeError");
         }
@@ -1683,7 +1683,7 @@ fn ivar_foreach_keeps_snapshot_values_alive_across_removal_and_gc() {
 }
 
 #[test]
-fn ivar_foreach_resurfaces_a_closure_panic_on_the_rust_side() {
+fn ivar_foreach_resumes_a_closure_panic_on_the_rust_side() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"ivar_foreach_panic.rb");

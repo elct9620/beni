@@ -65,7 +65,7 @@ fn init_gem_installs_the_gem_surface() {
 }
 
 #[test]
-fn init_gem_surfaces_init_err_to_the_embedder() {
+fn init_gem_returns_init_err_to_the_embedder() {
     let mrb = open_mrb();
 
     let err = mrb

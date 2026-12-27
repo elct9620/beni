@@ -13,7 +13,7 @@ fn protect_returns_the_body_value_on_success() {
 }
 
 #[test]
-fn protect_surfaces_a_raw_binding_raise_as_err_on_a_clean_handle() {
+fn protect_returns_a_raw_binding_raise_as_err_on_a_clean_handle() {
     let mrb = open_mrb();
 
     let err = beni::sys::protect(&mrb, |m| {
@@ -46,7 +46,7 @@ fn catch_unwind_returns_the_closure_value() {
 }
 
 #[test]
-fn catch_unwind_surfaces_a_panic_as_err_carrying_its_message() {
+fn catch_unwind_returns_a_panic_as_err_carrying_its_message() {
     let err = beni::sys::catch_unwind(|| -> i32 { panic!("boom from a callback") })
         .expect_err("a panic inside the closure must surface as Err");
 

@@ -16,7 +16,7 @@ fn load_nstring_evaluates_source_under_the_stamped_filename() {
 }
 
 #[test]
-fn load_nstring_surfaces_a_raise_as_an_exception_error() {
+fn load_nstring_returns_a_raise_as_an_exception_error() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
@@ -39,7 +39,7 @@ fn load_nstring_surfaces_a_raise_as_an_exception_error() {
 }
 
 #[test]
-fn load_nstring_surfaces_a_parse_failure_with_its_location() {
+fn load_nstring_returns_a_parse_failure_with_its_location() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
@@ -225,7 +225,7 @@ fn compile_inside_a_method_of_another_class_runs_at_the_top_level() {
 }
 
 #[test]
-fn compile_surfaces_a_parse_failure_the_way_a_load_does() {
+fn compile_returns_a_parse_failure_the_way_a_load_does() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the compiler context must succeed");
     cxt.filename(c"ccontext_test.rb");
@@ -405,7 +405,7 @@ fn a_filename_one_byte_short_of_the_limit_loads() {
 fn raised_backtrace(mrb: &Mrb, cxt: &Ccontext<'_>) -> Vec<String> {
     match cxt
         .load_nstring::<beni::Value>(b"raise 'stop'")
-        .expect_err("the raise surfaces")
+        .expect_err("the raise is returned")
     {
         Error::Exception(exc) => Error::Exception(exc).backtrace(mrb),
         other => panic!("a raise must surface as Error::Exception, got {other}"),
@@ -443,7 +443,7 @@ fn setting_a_filename_again_replaces_the_one_before() {
 /// symbol slot held, that intern raises.
 #[cfg(mruby_gte_4_1)]
 #[test]
-fn compile_surfaces_a_raise_while_generating_as_err() {
+fn compile_returns_a_raise_while_generating_as_err() {
     let _sweep = crate::support::sweep_lock();
     let mrb = open_mrb();
     let held = mrb.ary_new();

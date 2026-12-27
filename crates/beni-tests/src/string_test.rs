@@ -50,7 +50,7 @@ fn buf_append_appends_another_string_in_place() {
 }
 
 #[test]
-fn buf_append_surfaces_frozen_receiver_as_err() {
+fn buf_append_returns_frozen_receiver_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"frozen_test.rb");
@@ -71,7 +71,7 @@ fn buf_append_surfaces_frozen_receiver_as_err() {
 }
 
 #[test]
-fn cat_surfaces_frozen_receiver_as_err() {
+fn cat_returns_frozen_receiver_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"frozen_test.rb");
@@ -193,7 +193,7 @@ fn eq_tests_byte_equality() {
 }
 
 #[test]
-fn intern_surfaces_bytes_too_long_to_be_a_symbol_as_argument_error() {
+fn intern_returns_bytes_too_long_to_be_a_symbol_as_argument_error() {
     let mrb = open_mrb();
     let argument_error = mrb
         .exc_get(c"ArgumentError")
@@ -255,7 +255,7 @@ fn concat_coerces_a_non_string_argument_in_place() {
 }
 
 #[test]
-fn concat_surfaces_frozen_receiver_as_err() {
+fn concat_returns_frozen_receiver_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"frozen_test.rb");
@@ -293,7 +293,7 @@ fn resize_truncates_and_extends_in_place() {
 }
 
 #[test]
-fn resize_surfaces_frozen_receiver_as_err() {
+fn resize_returns_frozen_receiver_as_err() {
     let mrb = open_mrb();
     let mut cxt = Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"frozen_test.rb");
@@ -307,7 +307,7 @@ fn resize_surfaces_frozen_receiver_as_err() {
 }
 
 #[test]
-fn resize_past_the_integer_range_surfaces_mrubys_argument_error() {
+fn resize_past_the_integer_range_returns_mrubys_argument_error() {
     let mrb = open_mrb();
     let s = mrb.str_new(b"abc").unwrap();
 
@@ -349,7 +349,7 @@ fn a_c_string_converts_into_a_string_of_its_bytes_before_the_nul() {
 }
 
 #[test]
-fn to_c_string_surfaces_an_embedded_nul_as_err() {
+fn to_c_string_returns_an_embedded_nul_as_err() {
     let mrb = open_mrb();
 
     // A C string cannot carry an embedded NUL, so the read yields the
@@ -570,7 +570,7 @@ fn to_integer_parses_in_the_requested_base() {
 }
 
 #[test]
-fn to_integer_surfaces_invalid_input_as_err() {
+fn to_integer_returns_invalid_input_as_err() {
     let mrb = open_mrb();
 
     // Trailing junk is rejected by the strict parse — unlike Ruby's
@@ -591,7 +591,7 @@ fn to_integer_surfaces_invalid_input_as_err() {
 
 #[cfg(not(mrb_bigint))]
 #[test]
-fn an_integer_parse_past_the_configured_width_surfaces_a_range_error() {
+fn an_integer_parse_past_the_configured_width_returns_a_range_error() {
     let mrb = open_mrb();
     let past = mrb.str_new(b"99999999999999999999").unwrap();
 
@@ -709,7 +709,7 @@ fn a_lenient_integer_parse_reads_malformed_content_without_raising() {
 }
 
 #[test]
-fn a_lenient_integer_parse_surfaces_an_illegal_radix_as_err() {
+fn a_lenient_integer_parse_returns_an_illegal_radix_as_err() {
     let mrb = open_mrb();
 
     // A radix outside the 2-through-36 / 0-prefix domain is the one input
@@ -722,7 +722,7 @@ fn a_lenient_integer_parse_surfaces_an_illegal_radix_as_err() {
 }
 
 #[test]
-fn to_integer_surfaces_a_negative_base_past_any_radix_as_err() {
+fn to_integer_returns_a_negative_base_past_any_radix_as_err() {
     let mrb = open_mrb();
 
     // A negative base names the radix it negates, so one past -36 is as
@@ -762,7 +762,7 @@ fn to_dbl_parses_a_float_string() {
 }
 
 #[test]
-fn to_dbl_surfaces_invalid_input_as_err() {
+fn to_dbl_returns_invalid_input_as_err() {
     let mrb = open_mrb();
 
     // Trailing junk is rejected by the strict parse — unlike Ruby's

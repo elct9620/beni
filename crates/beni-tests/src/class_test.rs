@@ -176,7 +176,7 @@ fn nested_definition_accepts_a_symbol_key() {
 }
 
 #[test]
-fn define_class_surfaces_mruby_rejection_as_err() {
+fn define_class_returns_mruby_rejection_as_err() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -201,7 +201,7 @@ fn define_class_surfaces_mruby_rejection_as_err() {
 }
 
 #[test]
-fn class_get_surfaces_name_error_for_missing_class() {
+fn class_get_returns_name_error_for_missing_class() {
     let mrb = open_mrb();
 
     // mruby raises NameError for a missing constant (vendored
@@ -246,7 +246,7 @@ fn module_get_fetches_a_nested_module_by_either_key() {
 }
 
 #[test]
-fn module_get_surfaces_err_for_missing_and_non_module() {
+fn module_get_returns_err_for_missing_and_non_module() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -262,7 +262,7 @@ fn module_get_surfaces_err_for_missing_and_non_module() {
     assert!(matches!(missing, Error::Exception(_)));
 
     // A nested class is not a module: mruby raises TypeError, also
-    // surfaced as Err.
+    // returned as Err.
     outer
         .define_class(&mrb, c"NotAModule", object)
         .expect("defining the nested class must succeed");
@@ -301,7 +301,7 @@ fn const_defined_at_returns_a_total_bool_within_a_namespace() {
 }
 
 #[test]
-fn new_instance_surfaces_a_raising_initialize_as_err() {
+fn new_instance_returns_a_raising_initialize_as_err() {
     let mrb = open_mrb();
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"new_instance_test.rb");
@@ -313,7 +313,7 @@ fn new_instance_surfaces_a_raising_initialize_as_err() {
         "defining the class must not raise"
     );
 
-    // Constructing runs the raising initialize — surfaced as Err
+    // Constructing runs the raising initialize — returned as Err
     // instead of long-jumping across the call.
     let class = mrb
         .class_get(c"BeniBoomInit")
@@ -325,7 +325,7 @@ fn new_instance_surfaces_a_raising_initialize_as_err() {
 }
 
 #[test]
-fn registering_onto_a_frozen_class_surfaces_as_err() {
+fn registering_onto_a_frozen_class_returns_err() {
     let mrb = open_mrb();
     let mut cxt = beni::Ccontext::new(&mrb).expect("allocating the context must succeed");
     cxt.filename(c"frozen_reg.rb");
@@ -689,7 +689,7 @@ fn prepend_module_overrides_the_receiver_and_rejects_a_cyclic_prepend() {
 }
 
 #[test]
-fn define_alias_surfaces_name_error_for_missing_original() {
+fn define_alias_returns_name_error_for_missing_original() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -751,7 +751,7 @@ fn undef_method_marks_a_method_undefined_on_the_handle() {
 }
 
 #[test]
-fn undef_method_surfaces_name_error_for_absent_method() {
+fn undef_method_returns_name_error_for_absent_method() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -761,7 +761,7 @@ fn undef_method_surfaces_name_error_for_absent_method() {
 
     // The name key routes through the raising `_id` form (the string
     // C function does not raise), so undefining a name absent from the
-    // handle and its ancestors surfaces as Err, not a longjmp.
+    // handle and its ancestors returns an Err, not a longjmp.
     let err = class
         .undef_method(&mrb, c"no_such_method")
         .expect_err("undefining an absent method must surface as Err");
@@ -808,7 +808,7 @@ fn remove_method_strips_a_method_defined_on_the_handle() {
 }
 
 #[test]
-fn remove_method_surfaces_name_error_for_absent_method() {
+fn remove_method_returns_name_error_for_absent_method() {
     let mrb = open_mrb();
     let object = mrb.class_object();
 
@@ -859,7 +859,7 @@ fn undef_singleton_method_marks_a_class_method_undefined() {
     cxt.load_nstring::<beni::Value>(b"BeniUndefClassMethod.class_answer")
         .expect_err("dispatching an undefined class method must raise");
 
-    // Undefining an absent class method surfaces as Err.
+    // Undefining an absent class method returns an Err.
     let err = class
         .undef_singleton_method(&mrb, c"never_defined")
         .expect_err("undefining an absent class method must surface as Err");
@@ -1281,7 +1281,7 @@ fn exception_class_undefines_its_default_allocator_through_the_class_trait() {
 }
 
 #[test]
-fn a_name_key_too_long_to_intern_surfaces_as_the_operations_own_argument_error() {
+fn a_name_key_too_long_to_intern_returns_the_operations_own_argument_error() {
     let mrb = open_mrb();
     let argument_error = mrb
         .exc_get(c"ArgumentError")

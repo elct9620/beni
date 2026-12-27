@@ -21,7 +21,7 @@ fn eval_evaluates_a_valid_expression_to_its_value() {
 }
 
 #[test]
-fn eval_surfaces_a_raising_script_as_err() {
+fn eval_returns_a_raising_script_as_err() {
     let mrb = open_mrb();
 
     let err = mrb
@@ -39,7 +39,7 @@ fn eval_surfaces_a_raising_script_as_err() {
 }
 
 #[test]
-fn eval_surfaces_a_parse_failure_with_its_location() {
+fn eval_returns_a_parse_failure_with_its_location() {
     let mrb = open_mrb();
 
     let err = mrb

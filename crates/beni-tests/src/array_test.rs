@@ -106,7 +106,7 @@ fn store_writes_grows_and_counts_from_the_tail() {
 }
 
 #[test]
-fn store_out_of_range_index_surfaces_err() {
+fn store_out_of_range_index_returns_err() {
     let mrb = open_mrb();
     let ary = mrb.ary_new();
     ary.push(&mrb, mrb.str_new(b"only").unwrap().as_value())
@@ -148,7 +148,7 @@ fn len_and_is_empty_track_the_element_count() {
 }
 
 #[test]
-fn push_surfaces_frozen_receiver_as_err() {
+fn push_returns_frozen_receiver_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
@@ -421,7 +421,7 @@ fn splice_inserts_replaces_and_deletes_in_place() {
 }
 
 #[test]
-fn splice_surfaces_raising_edges_as_err() {
+fn splice_returns_raising_edges_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
@@ -512,7 +512,7 @@ fn join_renders_elements_with_a_separator() {
 }
 
 #[test]
-fn join_surfaces_a_raising_element_to_s_as_err() {
+fn join_returns_a_raising_element_to_s_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
@@ -643,7 +643,7 @@ fn join_holds_an_array_an_element_adds_and_then_drops() {
 }
 
 #[test]
-fn pop_surfaces_frozen_receiver_as_err() {
+fn pop_returns_frozen_receiver_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
@@ -651,7 +651,7 @@ fn pop_surfaces_frozen_receiver_as_err() {
     cxt.filename(c"frozen_pop.rb");
 
     // pop checks frozen state before touching the elements, so even a
-    // populated frozen array surfaces FrozenError as Err.
+    // populated frozen array returns FrozenError as Err.
     let frozen = RArray::from_value(
         cxt.load_nstring(b"[1].freeze")
             .expect("the test source must compile and run"),
@@ -664,7 +664,7 @@ fn pop_surfaces_frozen_receiver_as_err() {
 }
 
 #[test]
-fn remaining_mutators_surface_frozen_receiver_as_err() {
+fn remaining_mutators_return_frozen_receiver_as_err() {
     use beni::{Ccontext, FromValue, RArray};
 
     let mrb = open_mrb();
@@ -807,7 +807,7 @@ fn iter_reads_a_slot_changed_mid_iteration_as_its_current_value() {
 
     // The iteration reads each slot live, not from a snapshot taken at the
     // start. Overwriting a not-yet-visited slot mid-iteration therefore
-    // surfaces its current value when the iteration reaches it — a content
+    // reads its current value when the iteration reaches it — a content
     // snapshot would instead yield the value the slot held at the start.
     let mut iter = ary.iter(&mrb);
     assert_eq!(

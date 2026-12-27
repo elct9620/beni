@@ -375,7 +375,7 @@ fn an_integer_renders_renders_in_base_ten_and_other_radixes() {
 }
 
 #[test]
-fn an_integer_renders_surfaces_an_invalid_radix_as_err() {
+fn an_integer_renders_returns_an_invalid_radix_as_err() {
     let mrb = open_mrb();
 
     // A radix outside 2 through 36 raises ArgumentError, caught into
@@ -408,7 +408,7 @@ fn a_float_truncates_toward_zero() {
 }
 
 #[test]
-fn a_float_surfaces_infinity_and_nan_as_err() {
+fn a_float_returns_infinity_and_nan_as_err() {
     let mrb = open_mrb();
 
     // Infinity and NaN have no integer; mruby raises RangeError, caught

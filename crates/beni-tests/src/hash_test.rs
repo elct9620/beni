@@ -52,7 +52,7 @@ fn keys_returns_the_typed_key_array() {
 }
 
 #[test]
-fn set_surfaces_frozen_receiver_as_err() {
+fn set_returns_frozen_receiver_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
@@ -78,7 +78,7 @@ fn set_surfaces_frozen_receiver_as_err() {
 }
 
 #[test]
-fn keyed_operations_surface_a_raising_key_as_err() {
+fn keyed_operations_return_a_raising_key_as_err() {
     use beni::{Ccontext, Error};
 
     let mrb = open_mrb();
@@ -123,7 +123,7 @@ fn keyed_operations_surface_a_raising_key_as_err() {
 }
 
 #[test]
-fn read_surfaces_a_raising_default_as_err() {
+fn read_returns_a_raising_default_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
@@ -257,7 +257,7 @@ fn clear_empties_the_hash() {
 }
 
 #[test]
-fn clear_surfaces_frozen_receiver_as_err() {
+fn clear_returns_frozen_receiver_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
@@ -265,7 +265,7 @@ fn clear_surfaces_frozen_receiver_as_err() {
     cxt.filename(c"frozen_clear.rb");
 
     // clear checks frozen state before touching entries, so even a
-    // populated frozen hash surfaces FrozenError as Err.
+    // populated frozen hash returns FrozenError as Err.
     let frozen = RHash::from_value(
         cxt.load_nstring(b"{a: 1}.freeze")
             .expect("the test source must compile and run"),
@@ -300,7 +300,7 @@ fn dup_copies_independently() {
 }
 
 #[test]
-fn delete_surfaces_frozen_receiver_as_err() {
+fn delete_returns_frozen_receiver_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
@@ -308,7 +308,7 @@ fn delete_surfaces_frozen_receiver_as_err() {
     cxt.filename(c"frozen_del.rb");
 
     // delete checks frozen state before touching entries, so even a
-    // populated frozen hash surfaces FrozenError as Err.
+    // populated frozen hash returns FrozenError as Err.
     let frozen = RHash::from_value(
         cxt.load_nstring(b"{a: 1}.freeze")
             .expect("the test source must compile and run"),
@@ -321,7 +321,7 @@ fn delete_surfaces_frozen_receiver_as_err() {
 }
 
 #[test]
-fn update_surfaces_frozen_receiver_as_err() {
+fn update_returns_frozen_receiver_as_err() {
     use beni::{Ccontext, Error, FromValue, RHash};
 
     let mrb = open_mrb();
@@ -329,7 +329,7 @@ fn update_surfaces_frozen_receiver_as_err() {
     cxt.filename(c"frozen_update.rb");
 
     // merge checks frozen state before folding entries, so merging
-    // into a frozen hash surfaces FrozenError as Err.
+    // into a frozen hash returns FrozenError as Err.
     let frozen = RHash::from_value(
         cxt.load_nstring(b"{a: 1}.freeze")
             .expect("the test source must compile and run"),
@@ -429,14 +429,14 @@ fn foreach_ends_with_a_conversion_or_closure_err() {
             visited += 1;
             Err(Error::Panic("stop here".to_owned()))
         })
-        .expect_err("the closure's Err surfaces");
+        .expect_err("the closure's Err is returned");
     assert_eq!(visited, 1);
     assert!(matches!(err, Error::Panic(msg) if msg == "stop here"));
 }
 
 fn assert_hash_modified(mrb: &beni::Mrb, err: &beni::Error) {
     let beni::Error::Exception(exc) = err else {
-        panic!("a pair-count change surfaces mruby's exception, got {err:?}");
+        panic!("a pair-count change returns mruby's exception, got {err:?}");
     };
     assert_eq!(exc.classname(mrb), "RuntimeError");
     assert_eq!(err.message(mrb), "hash modified");
@@ -586,7 +586,7 @@ fn the_closures_own_err_or_panic_outranks_a_pair_count_change() {
                 .expect("the mid-iteration delete itself does not raise");
             Err(Error::Panic("the closure's own".to_owned()))
         })
-        .expect_err("the closure's Err surfaces");
+        .expect_err("the closure's Err is returned");
     assert!(matches!(err, Error::Panic(msg) if msg == "the closure's own"));
 
     let hash = abc_hash(&mrb);
@@ -596,7 +596,7 @@ fn the_closures_own_err_or_panic_outranks_a_pair_count_change() {
                 .expect("the mid-iteration delete itself does not raise");
             panic!("boom after deleting");
         })
-        .expect_err("the closure's panic surfaces");
+        .expect_err("the closure's panic is returned");
     assert!(matches!(err, Error::Panic(msg) if msg == "boom after deleting"));
 }
 
@@ -676,11 +676,11 @@ fn a_visits_own_values_do_not_outlast_the_walk() {
 }
 
 #[test]
-fn an_exception_a_visit_surfaces_stays_held_past_the_walk() {
+fn an_exception_a_visit_returns_stays_held_past_the_iteration() {
     assert_eq!(
         arena_growth_of_walk(8, true),
         arena_growth_of_walk(0, false) + 1,
-        "the iteration keeps exactly the exception it surfaces"
+        "the iteration keeps exactly the exception it returns"
     );
 }
 
@@ -697,7 +697,7 @@ fn foreach_returns_a_closure_panic_as_err() {
             visited.set(visited.get() + 1);
             panic!("boom in foreach closure");
         })
-        .expect_err("the closure panic surfaces as an Err");
+        .expect_err("the closure panic returns an Err");
 
     assert!(matches!(err, Error::Panic(msg) if msg == "boom in foreach closure"));
     assert_eq!(visited.get(), 1, "the iteration stopped at the first pair");

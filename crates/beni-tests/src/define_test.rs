@@ -36,7 +36,7 @@ fn new_creates_an_unnamed_usable_class() {
 }
 
 #[test]
-fn new_surfaces_err_for_a_rejected_superclass() {
+fn new_returns_err_for_a_rejected_superclass() {
     let mrb = open_mrb();
 
     // mruby rejects `Class` itself as a superclass; the typed form
@@ -51,7 +51,7 @@ fn new_surfaces_err_for_a_rejected_superclass() {
 }
 
 #[test]
-fn new_surfaces_err_for_a_singleton_superclass() {
+fn new_returns_err_for_a_singleton_superclass() {
     let mrb = open_mrb();
     let singleton = mrb
         .class_object()
@@ -131,7 +131,7 @@ fn module_get_fetches_a_defined_module() {
 }
 
 #[test]
-fn module_get_surfaces_name_error_for_missing_module() {
+fn module_get_returns_name_error_for_missing_module() {
     let mrb = open_mrb();
 
     // mruby raises NameError for a missing constant (vendored
@@ -187,7 +187,7 @@ fn exc_get_fetches_a_builtin_exception_class() {
 }
 
 #[test]
-fn exc_get_surfaces_err_for_a_non_exception_class() {
+fn exc_get_returns_err_for_a_non_exception_class() {
     let mrb = open_mrb();
 
     // `Object` is a class but not an Exception subclass; the
@@ -200,7 +200,7 @@ fn exc_get_surfaces_err_for_a_non_exception_class() {
 }
 
 #[test]
-fn exc_get_surfaces_err_for_missing_constant() {
+fn exc_get_returns_err_for_missing_constant() {
     let mrb = open_mrb();
 
     // mruby raises NameError for a missing constant — the typed
@@ -502,7 +502,7 @@ fn define_global_const_binds_a_top_level_constant() {
 }
 
 #[test]
-fn define_global_const_surfaces_a_frozen_object_as_err() {
+fn define_global_const_returns_a_frozen_object_as_err() {
     let mrb = open_mrb();
     mrb.eval::<beni::Value>("Object.freeze")
         .expect("freezing Object must succeed");
@@ -527,7 +527,7 @@ fn a_global_returns_its_absent_value_for_a_key_too_long_to_intern() {
 
     // The key names no symbol, so the read returns nil and the removal
     // does nothing, while the assignment — which has an `Err` to carry
-    // it in — surfaces the intern's own.
+    // it in — returns the intern's own.
     assert!(mrb
         .gv_get::<_, Value>(name.as_c_str())
         .expect("the global reads")
@@ -653,7 +653,7 @@ unsafe extern "C" fn nil_get(_mrb: *mut beni::sys::mrb_state) -> beni::sys::mrb_
 
 #[cfg(mruby_gte_4_1)]
 #[test]
-fn gv_set_surfaces_a_virtual_setters_raise_as_err() {
+fn gv_set_returns_a_virtual_setters_raise_as_err() {
     let mrb = open_mrb();
     let id = mrb
         .intern(b"$beni_rejecting")
@@ -692,7 +692,7 @@ unsafe extern "C" fn reject_get(mrb: *mut beni::sys::mrb_state) -> beni::sys::mr
 
 #[cfg(mruby_gte_4_1)]
 #[test]
-fn gv_get_surfaces_a_virtual_getters_raise_as_err() {
+fn gv_get_returns_a_virtual_getters_raise_as_err() {
     let mrb = open_mrb();
     let id = mrb
         .intern(b"$beni_unreadable")

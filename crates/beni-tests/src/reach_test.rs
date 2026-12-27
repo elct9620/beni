@@ -151,7 +151,7 @@ fn a_walk_err_exception_outlives_the_walk() {
         .foreach(&mrb, |_: Value, _: Value| -> Result<ForEach, beni::Error> {
             Err(beni::Error::Exception(mrb.wrap(Probe(&DROPS)).as_value()))
         })
-        .expect_err("the closure's Err surfaces");
+        .expect_err("the closure's Err is returned");
     mrb.gc_start();
 
     assert_held(&DROPS, "an iteration's Err exception");

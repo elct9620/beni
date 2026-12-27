@@ -18,7 +18,7 @@ fn id(mrb: &Mrb, name: &str) -> Id {
     mrb.intern(name.as_bytes()).expect("a short name interns")
 }
 
-/// The rejection an operation surfaces: the `NameError`'s message and the
+/// The rejection an operation returns: the `NameError`'s message and the
 /// name it carries.
 fn rejection(mrb: &Mrb, err: Error) -> (String, Option<Id>) {
     let Error::Exception(exc) = err else {

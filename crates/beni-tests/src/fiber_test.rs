@@ -84,7 +84,7 @@ fn a_slice_passed_across_a_switch_arrives_as_one_value() {
 }
 
 #[test]
-fn a_raise_inside_the_fiber_surfaces_and_leaves_the_resumer_current() {
+fn a_raise_inside_the_fiber_is_returned_and_leaves_the_resumer_current() {
     let mrb = open_mrb();
     let root = mrb.eval::<beni::Value>("Fiber.current").unwrap();
     let fiber = fiber(
@@ -175,7 +175,7 @@ fn a_resumed_value_converts_to_the_requested_type() {
     let type_error = mrb.exc_get("TypeError").unwrap();
     assert!(
         err.is_kind_of(&mrb, type_error),
-        "the conversion's error surfaces"
+        "the conversion's error is returned"
     );
 }
 
@@ -208,7 +208,7 @@ fn the_current_fiber_inside_a_resumed_fiber_is_that_fiber() {
 }
 
 #[test]
-fn a_redefined_current_fiber_read_surfaces_its_failure() {
+fn a_redefined_current_fiber_read_returns_its_failure() {
     let mrb = open_mrb();
     mrb.eval::<beni::Value>("def Fiber.current; :not_a_fiber; end")
         .unwrap();
@@ -235,7 +235,7 @@ fn a_redefined_current_fiber_read_surfaces_its_failure() {
 }
 
 #[test]
-fn a_current_fiber_read_without_a_fiber_class_surfaces_name_error() {
+fn a_current_fiber_read_without_a_fiber_class_returns_name_error() {
     let mrb = open_mrb();
     mrb.eval::<beni::Value>("Object.send(:remove_const, :Fiber)")
         .unwrap();

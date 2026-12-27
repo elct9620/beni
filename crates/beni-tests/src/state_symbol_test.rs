@@ -204,7 +204,7 @@ fn check_id_misses_a_name_too_long_to_intern_without_raising() {
 }
 
 #[test]
-fn creating_interns_surface_a_name_too_long_to_be_a_symbol_as_argument_error() {
+fn creating_interns_return_a_name_too_long_to_be_a_symbol_as_argument_error() {
     let mrb = open_mrb();
     let argument_error = mrb
         .exc_get(c"ArgumentError")

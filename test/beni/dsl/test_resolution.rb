@@ -84,7 +84,7 @@ module Beni
           target(:wasi) { toolchain "wasi-sdk" }
         end
 
-        # mruby leads the selection, so the configured version surfaces
+        # mruby leads the selection, so the configured version shows
         # as the head's even when other dependencies are selected.
         assert_equal "mruby", configuration.dependencies.first.name
         assert_equal "3.2.0", configuration.mruby_version

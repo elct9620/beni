@@ -99,7 +99,7 @@ fn the_data_type_is_named_after_the_class_unless_named_otherwise() {
 }
 
 #[test]
-fn a_path_naming_no_class_surfaces_an_error() {
+fn a_path_naming_no_class_returns_an_error() {
     let mrb = open_mrb();
     define(&mrb, "BeniWrapMissing = 1");
 
@@ -109,7 +109,7 @@ fn a_path_naming_no_class_surfaces_an_error() {
 }
 
 #[test]
-fn a_class_with_a_built_in_layout_surfaces_an_error() {
+fn a_class_with_a_built_in_layout_returns_an_error() {
     let mrb = open_mrb();
 
     let err =

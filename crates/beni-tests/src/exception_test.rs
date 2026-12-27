@@ -149,7 +149,7 @@ fn a_conversion_exception_whose_constant_is_removed_raises_what_mruby_raises() {
 }
 
 #[test]
-fn a_conversion_outside_any_call_surfaces_the_lookup_exception_as_err() {
+fn a_conversion_outside_any_call_returns_the_lookup_exception_as_err() {
     let mrb = open_mrb();
     let one = mrb
         .eval::<beni::Value>("Object.send(:remove_const, :TypeError); 1")

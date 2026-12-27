@@ -199,7 +199,7 @@ fn a_float_argument_truncates_into_an_integer_parameter() {
 }
 
 #[test]
-fn panicking_method_surfaces_as_ruby_exception() {
+fn panicking_method_raises_a_ruby_exception() {
     let mrb = open_mrb();
     let class = fresh_class(&mrb, c"BeniPanicker");
     class

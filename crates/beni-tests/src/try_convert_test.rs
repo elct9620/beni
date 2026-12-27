@@ -1,6 +1,6 @@
-//! `TryConvert`, the conversion a method's receiver and arguments cross:
+//! `TryConvert`, the conversion a method's receiver and arguments go through:
 //! what each target converts, and the exception — class and wording
-//! mruby's own — every other value surfaces.
+//! mruby's own — every other value is rejected with.
 
 use crate::support::{open_mrb, Is};
 use beni::prelude::*;
@@ -24,11 +24,11 @@ fn convert<T: TryConvert>(mrb: &Mrb, source: &str) -> T {
 }
 
 /// The class name and message of the exception converting `source`
-/// into `T` surfaces.
+/// into `T` returns.
 fn rejection<T: TryConvert>(mrb: &Mrb, source: &str) -> (String, String) {
     match T::try_convert(eval(mrb, source), mrb) {
         Err(Error::Exception(exc)) => (exc.classname(mrb), Error::Exception(exc).message(mrb)),
-        Err(other) => panic!("{source} surfaced a non-exception error: {other:?}"),
+        Err(other) => panic!("{source} returned a non-exception error: {other:?}"),
         Ok(_) => panic!("{source} must not convert"),
     }
 }

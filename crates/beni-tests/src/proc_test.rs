@@ -31,7 +31,7 @@ fn call_yields_to_the_block_and_returns_its_value() {
 }
 
 #[test]
-fn call_surfaces_a_raised_exception_as_err() {
+fn call_returns_a_raised_exception_as_err() {
     let mrb = open_mrb();
     let block = proc_from(&mrb, b"proc { raise 'boom from block' }");
 

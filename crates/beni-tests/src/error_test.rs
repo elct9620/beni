@@ -224,7 +224,7 @@ fn break_is_an_exception(mrb: &Mrb, _self: Value, _args: &[Value]) -> Result<Val
         .call::<_, beni::Value>(mrb, ())
         .expect_err("the block breaks out");
     let Error::Exception(escaped) = &err else {
-        panic!("a break surfaces as Error::Exception, got {err}");
+        panic!("a break is returned as Error::Exception, got {err}");
     };
     assert!(
         escaped.as_break().is_some(),
