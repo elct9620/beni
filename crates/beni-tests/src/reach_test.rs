@@ -2,12 +2,13 @@
 //! lets it go: each read hands the value to Rust, and a full collection
 //! afterwards must not reclaim what the caller still holds.
 
-use crate::support::open_mrb;
+use crate::support::{open_mrb, reuse_freed_slots};
 use beni::prelude::*;
 use beni::value::BoxValue;
 use beni::value::Lazy;
-use beni::{ForEach, IntoValue, Mrb, RObject, RString, ReprValue, TypedData, Value};
+use beni::{ForEach, IntoValue, Mrb, RObject, RString, ReprValue, TryIntoValue, TypedData, Value};
 use core::sync::atomic::{AtomicUsize, Ordering};
+use std::collections::HashMap;
 
 /// Payload whose `Drop` counts into the case's own counter — the only
 /// way to observe from Rust that the collector reclaimed its object.
@@ -152,6 +153,48 @@ fn a_walk_err_exception_outlives_the_walk() {
 
     assert_held(&DROPS, "a walk's Err exception");
     assert!(matches!(err, beni::Error::Exception(_)));
+}
+
+/// One element past mruby's default `MRB_ARY_LENGTH_MAX`, so converting it
+/// into an Array returns an `Err`.
+fn unconvertible() -> Vec<i32> {
+    vec![0; 131_073]
+}
+
+#[test]
+fn an_element_conversion_error_outlives_its_sequence() {
+    let mrb = open_mrb();
+
+    let read = mrb
+        .eval::<Vec<i32>>("[1, 'x']")
+        .expect_err("the last element is no integer");
+    let written = vec![vec![0], unconvertible()]
+        .try_into_value(&mrb)
+        .expect_err("the last element is past the limit");
+
+    reuse_freed_slots(&mrb);
+    assert_eq!(read.message(&mrb), "String cannot be converted to Integer");
+    assert_eq!(written.message(&mrb), "array size too big");
+}
+
+#[test]
+fn a_pair_conversion_error_outlives_its_map() {
+    let mrb = open_mrb();
+
+    let read = mrb
+        .eval::<HashMap<i32, i32>>("{ 1 => 'x' }")
+        .expect_err("the value is no integer");
+    let key = HashMap::from([(unconvertible(), 0)])
+        .try_into_value(&mrb)
+        .expect_err("the key is past the limit");
+    let value = HashMap::from([(0, unconvertible())])
+        .try_into_value(&mrb)
+        .expect_err("the value is past the limit");
+
+    reuse_freed_slots(&mrb);
+    assert_eq!(read.message(&mrb), "String cannot be converted to Integer");
+    assert_eq!(key.message(&mrb), "array size too big");
+    assert_eq!(value.message(&mrb), "array size too big");
 }
 
 #[test]

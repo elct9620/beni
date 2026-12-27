@@ -1,5 +1,5 @@
-use crate::support::open_mrb;
 use crate::support::OwnedBytes;
+use crate::support::{open_mrb, reuse_freed_slots};
 use beni::prelude::*;
 use beni::{Error, FromValue, Mrb, RString, Value};
 
@@ -115,14 +115,6 @@ fn escape_after_an_earlier_scope_ended_protects_only_its_survivor() {
     unsafe { beni::sys::mrb_full_gc(mrb.as_ptr()) };
     let survived = RString::from_value(survivor).expect("the survivor is String-tagged");
     assert_eq!(survived.owned_bytes(&mrb), b"survivor");
-}
-
-/// Collect, then allocate enough to reuse every slot the collection freed.
-fn reuse_freed_slots(mrb: &Mrb) {
-    mrb.gc_start();
-    for _ in 0..50 {
-        mrb.str_new(b"unrelated").unwrap();
-    }
 }
 
 #[test]

@@ -50,6 +50,15 @@ pub fn sweep_lock() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Collect, then allocate enough to reuse every slot the collection
+/// freed, so a value read after its object was reclaimed shows another's.
+pub fn reuse_freed_slots(mrb: &Mrb) {
+    mrb.gc_start();
+    for _ in 0..50 {
+        mrb.str_new(b"unrelated").unwrap();
+    }
+}
+
 /// Whether two handles name the same object — identity through the
 /// values they stand for, the comparison a consumer has for handles
 /// that carry no raw pointer of their own.

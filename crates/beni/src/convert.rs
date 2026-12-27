@@ -400,13 +400,15 @@ impl<T: IntoValueFromNative> TryIntoValue for Vec<T> {
         for item in self {
             // The array holds each element once pushed, so the element's
             // own arena slots release with its scope.
-            let _scope = mrb.arena_scope();
-            let v = item.try_into_value(mrb)?;
-            // SAFETY: `mrb` is alive and `ary` is the unfrozen Array just
-            // built with room for every element, a length the limit
-            // already admitted; the push raises nothing but the
-            // out-of-memory error every allocation may.
-            unsafe { sys::mrb_ary_push(mrb.as_ptr(), ary.as_value().as_raw(), v.as_raw()) };
+            let scope = mrb.arena_scope();
+            let pushed = item.try_into_value(mrb).map(|v| {
+                // SAFETY: `mrb` is alive and `ary` is the unfrozen Array just
+                // built with room for every element, a length the limit
+                // already admitted; the push raises nothing but the
+                // out-of-memory error every allocation may.
+                unsafe { sys::mrb_ary_push(mrb.as_ptr(), ary.as_value().as_raw(), v.as_raw()) };
+            });
+            scope.escape(pushed)?;
         }
         Ok(ary.as_value())
     }
@@ -430,22 +432,25 @@ where
     for (k, v) in pairs {
         // The hash holds each pair once stored, so the pair's own arena
         // slots release with its scope.
-        let _scope = mrb.arena_scope();
-        let key = k.try_into_value(mrb)?;
-        let val = v.try_into_value(mrb)?;
-        let _ = mrb.protect_unit(|mrb| {
-            // SAFETY: `mrb` is alive inside the protect frame and `hash`
-            // is the unfrozen Hash just built; storing the key may
-            // dispatch its `hash` or `eql?` and raise, caught by `protect`.
-            unsafe {
-                sys::mrb_hash_set(
-                    mrb.as_ptr(),
-                    hash.as_value().as_raw(),
-                    key.as_raw(),
-                    val.as_raw(),
-                )
-            };
+        let scope = mrb.arena_scope();
+        let stored = k.try_into_value(mrb).and_then(|key| {
+            let val = v.try_into_value(mrb)?;
+            let _ = mrb.protect_unit(|mrb| {
+                // SAFETY: `mrb` is alive inside the protect frame and `hash`
+                // is the unfrozen Hash just built; storing the key may
+                // dispatch its `hash` or `eql?` and raise, caught by `protect`.
+                unsafe {
+                    sys::mrb_hash_set(
+                        mrb.as_ptr(),
+                        hash.as_value().as_raw(),
+                        key.as_raw(),
+                        val.as_raw(),
+                    )
+                };
+            });
+            Ok(())
         });
+        scope.escape(stored)?;
     }
     Ok(hash.as_value())
 }

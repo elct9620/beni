@@ -493,8 +493,11 @@ impl RArray {
         let len = self.len();
         let mut values = Vec::with_capacity(len);
         for idx in 0..len {
-            let _held_while_converting = mrb.arena_scope();
-            values.push(self.entry(mrb, idx as isize)?);
+            let scope = mrb.arena_scope();
+            match self.entry(mrb, idx as isize) {
+                Ok(value) => values.push(value),
+                Err(err) => return Err(scope.escape(err)),
+            }
         }
         Ok(values)
     }
