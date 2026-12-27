@@ -47,6 +47,8 @@
 //!                      typed_data     (TypedData + RTypedData / Obj<T>)
 //!                      inline_struct  (InlineStruct + Inline<T>)
 //!                      ccontext       (Ccontext RAII)
+//!                      emergency_gc   (EmergencyGcAllocator, collecting
+//!                                      when Rust finds no memory)
 //!                      error / parse  (Error + ParseMessage — the shapes
 //!                                      a failure is reported in)
 //!
@@ -95,6 +97,7 @@ pub mod class;
 pub mod convert;
 pub mod data;
 pub mod debug;
+mod emergency_gc;
 pub mod error;
 #[cfg(feature = "fiber")]
 mod fiber;
@@ -140,6 +143,7 @@ pub use bundled::{Enumerator, RFile, Time};
 pub use class::{Class, ClassOrModule, ExceptionClass, RClass, RModule};
 pub use convert::{ArgList, FromValue, IntoValue, IntoValueFromNative, TryIntoValue};
 pub use data::DataType;
+pub use emergency_gc::EmergencyGcAllocator;
 pub use error::Error;
 pub use gem::Gem;
 pub use hash::{ForEach, RHash};

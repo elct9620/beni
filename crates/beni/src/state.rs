@@ -316,6 +316,7 @@ impl Drop for Mrb {
         #[cfg(mrb_debug_hook)]
         self.remove_code_fetch_hook();
         self.drop_user_data();
+        crate::emergency_gc::forget(self);
         let ud = self.ud_field();
         // SAFETY: `state` was produced by `mrb_open` in `Mrb::open`
         // and has not been closed elsewhere — `as_ptr` hands out

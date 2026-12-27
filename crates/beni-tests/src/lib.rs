@@ -17,6 +17,7 @@ mod data_test;
 #[cfg(mrb_debug_hook)]
 mod debug_test;
 mod define_test;
+mod emergency_gc_test;
 mod error_test;
 mod exception_test;
 mod factory_test;

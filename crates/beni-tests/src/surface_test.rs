@@ -366,6 +366,8 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = Mrb::exception_type_error;
     let _ = Mrb::exception_zero_div_error;
     let _ = Mrb::gc_start;
+    let _ = |mrb: &Mrb| Mrb::with_emergency_gc(mrb, || ());
+    let _ = beni::EmergencyGcAllocator::<std::alloc::System>::new;
     let _ = Mrb::gc_add_region;
     let _ = Mrb::gv_remove::<&core::ffi::CStr>;
     let _ = Mrb::hash_new_capa;
