@@ -112,7 +112,7 @@ impl Range {
         // A length wider than the configured integer width names no
         // reachable extent; saturate it up so the bounds resolve against
         // "as large as representable" rather than a wrapped value.
-        let len = crate::value::narrow_len(length);
+        let len = crate::value::saturating_len(length);
 
         mrb.protect_unit(|mrb| {
             let mut beg: sys::mrb_int = 0;

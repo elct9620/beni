@@ -39,7 +39,7 @@ impl Mrb {
     /// constructor covers both.
     #[inline]
     pub fn str_new(&self, bytes: &[u8]) -> Result<RString, Error> {
-        let len = crate::value::narrow_len(bytes.len());
+        let len = crate::value::saturating_len(bytes.len());
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `bytes`
             // outlives the synchronous call. `mrb_str_new` raises past the
@@ -84,7 +84,7 @@ impl Mrb {
     /// `Ruby::str_buf_new`.
     #[inline]
     pub fn str_buf_new(&self, capa: usize) -> Result<RString, Error> {
-        let capa = crate::value::narrow_len(capa);
+        let capa = crate::value::saturating_len(capa);
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;
             // `mrb_str_new_capa` raises past the length limit, caught by
@@ -109,7 +109,7 @@ impl Mrb {
     /// length for a string it does not copy, so this never fails.
     #[inline]
     pub fn str_new_static(&self, bytes: &'static [u8]) -> RString {
-        let len = crate::value::narrow_len(bytes.len());
+        let len = crate::value::saturating_len(bytes.len());
         // SAFETY: `self` is alive by the `&self` borrow; `bytes` is
         // `'static`, so the aliased buffer outlives the VM as mruby's
         // NOFREE contract requires. `mrb_str_new_static` always returns
@@ -143,7 +143,7 @@ impl Mrb {
     /// `Ruby::ary_new_capa`.
     #[inline]
     pub fn ary_new_capa(&self, capa: usize) -> Result<RArray, Error> {
-        let capa = crate::value::narrow_len(capa);
+        let capa = crate::value::saturating_len(capa);
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;
             // `mrb_ary_new_capa` raises past the length limit, caught by
@@ -161,13 +161,13 @@ impl Mrb {
     /// so `ObjectSpace.each_object` passes over it, as mruby hides its own
     /// root table (`mrb_gc_register`, `vendor/mruby/src/gc.c`). Never
     /// handed to a caller.
-    pub(crate) fn hidden_ary_new(&self) -> RArray {
+    pub(crate) fn ary_hidden_new(&self) -> RArray {
         Self::hide(self.ary_new())
     }
 
-    /// As `hidden_ary_new`, with room for `capa` elements, or the `Err`
+    /// As `ary_hidden_new`, with room for `capa` elements, or the `Err`
     /// `ary_new_capa` returns past the length limit.
-    pub(crate) fn hidden_ary_new_capa(&self, capa: usize) -> Result<RArray, Error> {
+    pub(crate) fn ary_hidden_new_capa(&self, capa: usize) -> Result<RArray, Error> {
         self.ary_new_capa(capa).map(Self::hide)
     }
 
@@ -225,7 +225,7 @@ impl Mrb {
         {
             return Err(crate::try_convert::argument_error(self, "hash too big"));
         }
-        let capa = crate::value::narrow_len(capa);
+        let capa = crate::value::saturating_len(capa);
         self.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame;
             // `mrb_hash_new_capa` raises past its capacity bound, caught by

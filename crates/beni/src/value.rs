@@ -243,7 +243,7 @@ pub trait ReprValue: private::ReprValue {
         // from the same VM by the interpreter pairing.
         let ptr = unsafe { sys::mrb_obj_classname(mrb.as_ptr(), self.as_value().0) };
         // SAFETY: mruby returns NULL or a C string valid for this call.
-        unsafe { crate::sys::owned_str(ptr) }.unwrap_or_default()
+        unsafe { crate::sys::c_str_to_string_lossy(ptr) }.unwrap_or_default()
     }
 
     /// The value rendered through `to_r_string` — its `to_s` — and
@@ -257,7 +257,7 @@ pub trait ReprValue: private::ReprValue {
     #[inline]
     fn to_string(self, mrb: &Mrb) -> String {
         match self.to_r_string(mrb).or_else(|_| self.any_to_s(mrb)) {
-            Ok(s) => s.as_value().string_lossy(mrb),
+            Ok(s) => s.as_value().to_string_lossy(mrb),
             Err(_) => self.classname(mrb),
         }
     }
@@ -277,7 +277,7 @@ pub trait ReprValue: private::ReprValue {
             Value::from_raw_unchecked(unsafe { sys::mrb_inspect(mrb.as_ptr(), self.as_value().0) })
         })
         .or_else(|_| self.any_to_s(mrb).map(ReprValue::as_value))
-        .map_or_else(|_| self.classname(mrb), |s| s.string_lossy(mrb))
+        .map_or_else(|_| self.classname(mrb), |s| s.to_string_lossy(mrb))
     }
 
     /// `mrb_any_to_s(mrb, self)` — the value's default `to_s` render as a
@@ -755,7 +755,7 @@ impl Value {
     /// instance reads its bytes the same way a plain String does, the
     /// rule the `FromValue` downcasts follow.
     #[inline]
-    pub(crate) fn string_lossy(self, mrb: &Mrb) -> String {
+    pub(crate) fn to_string_lossy(self, mrb: &Mrb) -> String {
         let Some(s) = RString::from_value(self) else {
             return String::new();
         };
@@ -787,7 +787,7 @@ impl Value {
     /// the receiver-checked half `Module::const_defined_at` and the
     /// crate's own class resolution share.
     #[inline]
-    pub(crate) fn defines_const_at(self, mrb: &Mrb, name: crate::Id) -> bool {
+    pub(crate) fn const_defined_at(self, mrb: &Mrb, name: crate::Id) -> bool {
         // SAFETY: `mrb` is alive; `self` is a class or module of the same
         // VM by the caller's contract.
         unsafe { sys::mrb_const_defined_at(mrb.as_ptr(), self.0, name.to_raw()) }
@@ -799,7 +799,7 @@ impl Value {
     /// `Err` when the name resolves to no constant or its `const_missing`
     /// hook raises.
     #[inline]
-    pub(crate) fn fetch_const(self, mrb: &Mrb, name: crate::Id) -> Result<Value, Error> {
+    pub(crate) fn const_get(self, mrb: &Mrb, name: crate::Id) -> Result<Value, Error> {
         mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // originates from the same VM. `mrb_const_get` raises
@@ -895,14 +895,14 @@ pub(crate) fn widen(n: sys::mrb_int) -> i64 {
 /// A length or count as the `mrb_int` mruby takes, saturating at
 /// `sys::mrb_int::MAX` past the configured integer width.
 #[inline]
-pub(crate) fn narrow_len(n: usize) -> sys::mrb_int {
+pub(crate) fn saturating_len(n: usize) -> sys::mrb_int {
     sys::mrb_int::try_from(n).unwrap_or(sys::mrb_int::MAX)
 }
 
 /// An index or offset as the `mrb_int` mruby takes, saturating at the
 /// nearer bound past the configured integer width.
 #[inline]
-pub(crate) fn narrow_index(n: isize) -> sys::mrb_int {
+pub(crate) fn saturating_index(n: isize) -> sys::mrb_int {
     sys::mrb_int::try_from(n).unwrap_or(if n < 0 {
         sys::mrb_int::MIN
     } else {

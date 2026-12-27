@@ -168,10 +168,10 @@ pub(crate) fn reopen_class(
     // `mrb_obj_value` only boxes the pointer.
     let outer =
         Value::from_raw_unchecked(unsafe { sys::mrb_obj_value(outer as *mut core::ffi::c_void) });
-    if !outer.defines_const_at(mrb, name) {
+    if !outer.const_defined_at(mrb, name) {
         return None;
     }
-    Some(outer.fetch_const(mrb, name).and_then(|bound| {
+    Some(outer.const_get(mrb, name).and_then(|bound| {
         let bytes = name.name_bytes(mrb).unwrap_or_default();
         let name = String::from_utf8_lossy(&bytes);
         let type_error = |message: String| Err(crate::try_convert::type_error(mrb, &message));
@@ -312,7 +312,7 @@ impl ExceptionClass {
     /// in place of the exception asked for.
     #[inline]
     pub(crate) fn exc_new(self, mrb: &Mrb, msg: &str) -> Value {
-        let len = crate::value::narrow_len(msg.len());
+        let len = crate::value::saturating_len(msg.len());
         let built = mrb.protect(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self` is an
             // exception class of the same VM, so the allocation cannot
@@ -444,7 +444,7 @@ pub trait Class: crate::Module {
         // from the same VM by the interpreter pairing.
         let ptr = unsafe { sys::mrb_class_name(mrb.as_ptr(), self.raw()) };
         // SAFETY: mruby returns NULL or a C string valid for this call.
-        unsafe { crate::sys::owned_str(ptr) }.unwrap_or_default()
+        unsafe { crate::sys::c_str_to_string_lossy(ptr) }.unwrap_or_default()
     }
 
     /// The general class handle on this same class, for the operations

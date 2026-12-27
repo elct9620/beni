@@ -323,6 +323,6 @@ impl Drop for Mrb {
         // and has not been closed elsewhere — `as_ptr` hands out
         // borrows but never takes ownership.
         unsafe { sys::mrb_close(self.state.as_ptr()) };
-        extra_data::release_extra_data(ud);
+        extra_data::drop_extra_data(ud);
     }
 }

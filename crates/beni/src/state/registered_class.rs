@@ -21,7 +21,7 @@ use beni_sys as sys;
 use core::ffi::CStr;
 
 /// The inline-struct type each class belongs to, as pairs `[class, tag, …]`.
-static INLINE_TYPES: Lazy<RArray> = Lazy::new(|mrb| mrb.hidden_ary_new());
+static INLINE_TYPES: Lazy<RArray> = Lazy::new(|mrb| mrb.ary_hidden_new());
 
 impl Mrb {
     /// Resolve `path` from `Object`, make the class it names a data class
@@ -116,7 +116,7 @@ impl Mrb {
         let mut named = self.class_object().as_value();
         for segment in segments(path.to_bytes()) {
             let name = crate::symbol::IdType::Const.intern(self, segment)?;
-            named = named.fetch_const(self, name)?;
+            named = named.const_get(self, name)?;
         }
         RClass::try_convert(named, self)
     }

@@ -108,7 +108,7 @@ impl ParseMessage {
         // SAFETY: the caller guarantees `slot` points at a live slot, and
         // the parser copies a diagnostic's text with its terminator into
         // its own pool.
-        let Some(message) = (unsafe { crate::sys::owned_str((*slot).message) }) else {
+        let Some(message) = (unsafe { crate::sys::c_str_to_string_lossy((*slot).message) }) else {
             return Self::without_diagnostic();
         };
         Self {

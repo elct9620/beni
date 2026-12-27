@@ -126,7 +126,7 @@ impl Mrb {
 
     fn set_lazy_entry(&self, index: usize, value: Value) {
         let record = self.lazy_record().unwrap_or_else(|| {
-            let record = self.hidden_ary_new();
+            let record = self.ary_hidden_new();
             let name = self
                 .intern_static(RECORD_GLOBAL)
                 .expect("interning a short static name only allocates");

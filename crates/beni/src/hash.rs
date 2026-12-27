@@ -335,7 +335,7 @@ impl RHash {
     /// An empty Array with room for every pair, key then value, hidden
     /// from Ruby so no visit can take back what it holds.
     fn pair_buffer(self, mrb: &Mrb) -> Result<RArray, Error> {
-        mrb.hidden_ary_new_capa(2 * self.len())
+        mrb.ary_hidden_new_capa(2 * self.len())
     }
 
     /// Run `func` over each pair, pushing each pair into `buffer` first when

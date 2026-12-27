@@ -63,7 +63,7 @@ impl Error {
         };
         frames
             .iter(mrb)
-            .map(|frame| frame.string_lossy(mrb))
+            .map(|frame| frame.to_string_lossy(mrb))
             .collect()
     }
 

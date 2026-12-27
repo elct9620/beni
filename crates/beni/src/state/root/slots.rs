@@ -67,7 +67,7 @@ pub(super) unsafe fn unregister(mrb: &Mrb, &RootIndex { table, slot }: &RootInde
 
 /// A table with no root yet, following `previous` in the chain.
 fn table_after(mrb: &Mrb, previous: Value) -> RArray {
-    let table = mrb.hidden_ary_new();
+    let table = mrb.ary_hidden_new();
     for v in [Value::from_int(mrb, 0), previous] {
         table.push(mrb, v).expect("a fresh Array accepts a push");
     }

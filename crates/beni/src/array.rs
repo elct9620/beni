@@ -142,7 +142,7 @@ impl RArray {
         // range check raises the matching `IndexError` (too large,
         // or past the beginning) rather than a truncated index
         // silently hitting the wrong slot.
-        let n = crate::value::narrow_index(idx);
+        let n = crate::value::saturating_index(idx);
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive; `self` is Array-tagged by the
             // `from_value_unchecked` contract; `val` shares the VM
@@ -160,7 +160,7 @@ impl RArray {
     /// saturates to the archive's `mrb_int` width.
     #[inline]
     pub fn resize(self, mrb: &Mrb, new_len: usize) -> Result<(), Error> {
-        let new_len = crate::value::narrow_len(new_len);
+        let new_len = crate::value::saturating_len(new_len);
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
             // is Array-tagged by the `from_value_unchecked` contract.
@@ -262,8 +262,8 @@ impl RArray {
         len: usize,
         rpl: T,
     ) -> Result<(), Error> {
-        let head = crate::value::narrow_index(head);
-        let len = crate::value::narrow_len(len);
+        let head = crate::value::saturating_index(head);
+        let len = crate::value::saturating_len(len);
         let rpl = rpl.try_into_value(mrb)?;
         mrb.protect_unit(|mrb| {
             // SAFETY: `mrb` is alive inside the protect frame; `self`
@@ -329,8 +329,8 @@ impl RArray {
         let joined = mrb.protect(|mrb| {
             let m = mrb.as_ptr();
             // Parent array, index pairs, as `join_ary` keeps them.
-            let frames = mrb.hidden_ary_new().as_raw();
-            let entered = mrb.hidden_ary_new().as_raw();
+            let frames = mrb.ary_hidden_new().as_raw();
+            let entered = mrb.ary_hidden_new().as_raw();
             // SAFETY: `mrb` is alive inside the protect frame, which
             // catches every raise below. `ary` is the receiver or an array
             // `entered` holds, so it stays Array-tagged and alive; each

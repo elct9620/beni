@@ -241,7 +241,7 @@ pub trait Module: Object + private::ClassLike {
         if value.is_nil() {
             return None;
         }
-        Some(value.string_lossy(mrb))
+        Some(value.to_string_lossy(mrb))
     }
 
     /// `mrb_const_defined(mrb, self, sym)` — TRUE when constant `name`
@@ -266,7 +266,7 @@ pub trait Module: Object + private::ClassLike {
     #[inline]
     fn const_defined_at<T: IntoId>(self, mrb: &Mrb, name: T) -> bool {
         crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)
-            .is_ok_and(|id| self.as_value().defines_const_at(mrb, id))
+            .is_ok_and(|id| self.as_value().const_defined_at(mrb, id))
     }
 
     /// `mrb_const_get(mrb, self, sym)` — fetch constant `name` from
@@ -275,7 +275,7 @@ pub trait Module: Object + private::ClassLike {
     /// the value does not convert.
     #[inline]
     fn const_get<T: IntoId, U: TryConvert>(self, mrb: &Mrb, name: T) -> Result<U, Error> {
-        let value = self.as_value().fetch_const(
+        let value = self.as_value().const_get(
             mrb,
             crate::symbol::id_of(mrb, crate::symbol::IdType::Const, name)?,
         )?;

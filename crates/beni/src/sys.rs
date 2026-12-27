@@ -128,7 +128,7 @@ impl FromRawId for crate::Id {
 /// # Safety
 ///
 /// `ptr` is NULL or a NUL-terminated string valid for this call.
-pub(crate) unsafe fn owned_str(ptr: *const core::ffi::c_char) -> Option<String> {
+pub(crate) unsafe fn c_str_to_string_lossy(ptr: *const core::ffi::c_char) -> Option<String> {
     // SAFETY: non-NULL, so valid and NUL-terminated by the caller.
     (!ptr.is_null()).then(|| {
         unsafe { core::ffi::CStr::from_ptr(ptr) }

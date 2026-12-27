@@ -84,7 +84,7 @@ impl IdType {
             (Self::Ivar, [b'@', tail @ ..]) => (tail, IVAR_MESSAGE),
             (Self::Cvar, [b'@', b'@', tail @ ..]) => (tail, CVAR_MESSAGE),
             (Self::Const, [first, tail @ ..]) if first.is_ascii_uppercase() => {
-                return (!tail.iter().all(|&c| identifier(c))).then_some(CONST_MESSAGE);
+                return (!tail.iter().all(|&c| is_identchar(c))).then_some(CONST_MESSAGE);
             }
             (Self::Ivar, _) => return Some(IVAR_MESSAGE),
             (Self::Cvar, _) => return Some(CVAR_MESSAGE),
@@ -92,7 +92,7 @@ impl IdType {
             (Self::Gvar, _) => return None,
         };
         let allowed = tail.first().is_some_and(|c| !c.is_ascii_digit())
-            && tail.iter().all(|&c| identifier(c));
+            && tail.iter().all(|&c| is_identchar(c));
         (!allowed).then_some(message)
     }
 }
@@ -110,7 +110,7 @@ fn name_of(mrb: &Mrb, id: Id) -> &[u8] {
 
 /// mruby's `identchar`: an ASCII letter or digit, `_`, or a byte outside
 /// ASCII.
-fn identifier(c: u8) -> bool {
+fn is_identchar(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'_' || !c.is_ascii()
 }
 

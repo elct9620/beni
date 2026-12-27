@@ -236,7 +236,7 @@ pub(crate) fn slice_from_argv<'a>(argv: *const sys::mrb_value, argc: sys::mrb_in
 #[inline]
 pub(crate) fn argv_from_slice(args: &[Value]) -> (sys::mrb_int, *const sys::mrb_value) {
     (
-        crate::value::narrow_len(args.len()),
+        crate::value::saturating_len(args.len()),
         args.as_ptr() as *const sys::mrb_value,
     )
 }

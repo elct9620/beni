@@ -456,7 +456,7 @@ impl Mrb {
 /// count saturates at the width mruby takes it in.
 pub(crate) fn argnum_error(mrb: &Mrb, given: usize, min: usize, max: Option<usize>) -> Error {
     let bound = |n: usize| core::ffi::c_int::try_from(n).unwrap_or(core::ffi::c_int::MAX);
-    let argc = crate::value::narrow_len(given);
+    let argc = crate::value::saturating_len(given);
     match mrb.protect(|mrb| -> Value {
         // SAFETY: `mrb` is alive inside the protect frame;
         // `mrb_argnum_error` raises `ArgumentError`, caught by `protect`.

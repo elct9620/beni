@@ -549,7 +549,7 @@ unsafe fn path_at<'a>(
     let name = unsafe { sys::mrb_debug_get_filename(mrb, irep, offset(irep, pc)) };
     // SAFETY: NULL or a NUL-terminated string, copied before any other
     // name read or intern can reuse or free it.
-    unsafe { sys::owned_str(name) }.map(Cow::Owned)
+    unsafe { sys::c_str_to_string_lossy(name) }.map(Cow::Owned)
 }
 
 /// The index of `pc` in `irep`'s instructions, the form mruby's debug
