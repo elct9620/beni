@@ -1388,7 +1388,7 @@ Methods register on those handles through the `Module` trait, and singleton meth
 
 A global function registers on the live `Mrb` handle as a module function of `Kernel`, callable bare from any receiver, mirroring `magnus`'s `define_global_function`.
 
-Removal strips the definition rather than masking ancestor lookups, which distinguishes it from undefinition. A definition, registration, alias, module inclusion or prepend, undefinition, or removal mruby rejects returns a Rust `Err`. Rejections include a cyclic include or prepend and undefining a name absent from the handle and its ancestors. They also include removing a name not defined directly on the handle.
+Removal strips the definition rather than masking ancestor lookups, which distinguishes it from undefinition. When mruby rejects a definition, registration, alias, module inclusion or prepend, undefinition, or removal, the operation returns a Rust `Err`. Rejections include a cyclic include or prepend and undefining a name absent from the handle and its ancestors. They also include removing a name not defined directly on the handle.
 
 ##### Class trait
 
