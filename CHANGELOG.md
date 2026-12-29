@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/elct9620/beni/compare/v0.33.0...v0.34.0) (2026-12-29)
+
+
+### Features
+
+* **beni:** test whether a call still runs a registered method ([489a20f](https://github.com/elct9620/beni/commit/489a20f916c4a4b53413ba51d529e0a35f3c83f3))
+
 ## [0.33.0](https://github.com/elct9620/beni/compare/v0.32.0...v0.33.0) (2026-12-27)
 
 
