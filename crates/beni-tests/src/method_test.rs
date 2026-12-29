@@ -1,5 +1,5 @@
 use beni::prelude::*;
-use beni::{Error, IntoValue, Mrb, RArray, RString, TryConvert, Value};
+use beni::{Error, IntoValue, MethodDef, Mrb, RArray, RString, TryConvert, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::support::{open_mrb, pending_exception, Is};
@@ -753,4 +753,90 @@ fn a_body_error_of_its_own_type_raises_through_into_error() {
         .eval::<Value>("BeniRejecter.new.reject")
         .expect_err("the body's error raises");
     assert_eq!(err.message(&mrb), "rejected by its own error type");
+}
+
+static ADD: MethodDef = beni::method!(add, 2);
+
+fn runs_add(mrb: &Mrb, source: &str) -> bool {
+    mrb.eval::<Value>(source)
+        .expect("the receiver evaluates")
+        .is_func_basic(mrb, c"add", &ADD)
+}
+
+fn mrb_with_add() -> Mrb {
+    let mrb = open_mrb();
+    fresh_class(&mrb, c"BeniBasic")
+        .define_method(&mrb, c"add", ADD)
+        .expect("registering the method must succeed");
+    mrb
+}
+
+#[test]
+fn is_func_basic_returns_true_while_a_call_runs_the_registration() {
+    let mrb = mrb_with_add();
+    for source in ["BeniBasic.new", "Class.new(BeniBasic).new"] {
+        assert!(runs_add(&mrb, source), "{source}");
+    }
+}
+
+#[test]
+fn is_func_basic_returns_false_once_the_lookup_reaches_another_definition() {
+    let mrb = mrb_with_add();
+    for source in [
+        "Class.new(BeniBasic) { def add(a, b) = super }.new",
+        "Class.new(BeniBasic) { include Module.new { def add(a, b) = super } }.new",
+        "Class.new(BeniBasic) { prepend Module.new { def add(a, b) = super } }.new",
+        "Class.new(BeniBasic) { undef_method :add }.new",
+        "o = BeniBasic.new; def o.add(a, b) = super; o",
+        "BeniBasic.new.extend(Module.new { def add(a, b) = super })",
+        "Object.new",
+        "nil",
+    ] {
+        assert!(!runs_add(&mrb, source), "{source}");
+    }
+}
+
+#[test]
+fn is_func_basic_follows_a_change_to_a_live_objects_class() {
+    for change in [
+        "class BeniBasic; def add(a, b) = 0; end",
+        "class BeniBasic; prepend Module.new { def add(a, b) = super }; end",
+        "class BeniBasic; undef_method :add; end",
+    ] {
+        let mrb = mrb_with_add();
+        let source = "$basic ||= BeniBasic.new";
+        assert!(runs_add(&mrb, source), "before {change}");
+        mrb.eval::<Value>(change).expect("the change evaluates");
+        assert!(!runs_add(&mrb, source), "{change}");
+    }
+}
+
+#[test]
+fn is_func_basic_tells_registrations_and_names_apart() {
+    static BOOM: MethodDef = beni::method!(boom, 0);
+    let mrb = mrb_with_add();
+    let receiver = mrb.eval::<Value>("BeniBasic.new").unwrap();
+
+    assert!(!receiver.is_func_basic(&mrb, c"add", &BOOM));
+    assert!(!receiver.is_func_basic(&mrb, c"other", &ADD));
+    assert!(!receiver.is_func_basic(&mrb, "a".repeat(70_000).as_str(), &ADD));
+}
+
+fn seven(_mrb: &Mrb) -> i32 {
+    7
+}
+
+#[test]
+fn is_func_basic_tests_a_function_registered_on_a_singleton_class() {
+    static SEVEN: MethodDef = beni::function!(seven, 0);
+    let mrb = open_mrb();
+    let class = fresh_class(&mrb, c"BeniSeven");
+    class
+        .define_singleton_method(&mrb, c"seven", SEVEN)
+        .expect("registering the function must succeed");
+    assert!(class.is_func_basic(&mrb, c"seven", &SEVEN));
+
+    mrb.eval::<Value>("def BeniSeven.seven = 0")
+        .expect("the redefinition evaluates");
+    assert!(!class.is_func_basic(&mrb, c"seven", &SEVEN));
 }

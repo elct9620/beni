@@ -393,8 +393,7 @@ pub use value::{Break, ReprValue, Value};
 /// the two distinct, which lets `Module::define_method` accept
 /// trampolines declared with the ergonomic typed signature without an
 /// `as`-cast at every call site. The `transmute` from this typed
-/// alias to `sys::mrb_func_t` happens once, inside the registration
-/// plumbing the `Module` / `Object` traits share.
+/// alias to `sys::mrb_func_t` happens once, inside `MethodDef`.
 pub type mrb_func_t = unsafe extern "C" fn(mrb: *mut sys::mrb_state, self_: Value) -> Value;
 
 /// The build script's integer-width read, reachable here because a build

@@ -77,6 +77,7 @@ fn full_api_surface_is_reachable_from_outside() {
     let _ = <RClass as Module>::const_get::<&core::ffi::CStr, Value>;
     let _ = <RClass as Module>::cvar_get::<&core::ffi::CStr, Value>;
     let _ = <Value as ReprValue>::respond_to::<&core::ffi::CStr>;
+    let _ = <Value as ReprValue>::is_func_basic::<&core::ffi::CStr>;
     let _ = <Value as ReprValue>::as_break;
     let _ = Break::value;
     let _ = RClass::is_singleton;

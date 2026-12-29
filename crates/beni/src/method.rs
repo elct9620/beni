@@ -52,7 +52,8 @@ use beni_sys as sys;
 /// Trampoline + arity pair produced by the `method!` and `function!`
 /// macros and consumed by the registration calls, which derive the
 /// mruby aspec from the arity: a negative arity accepts any arguments,
-/// any other requires that many positionals.
+/// any other requires that many positionals. One held in a `static` is
+/// also what `ReprValue::is_func_basic` tests a method against.
 #[derive(Copy, Clone)]
 pub struct MethodDef {
     pub(crate) func: crate::mrb_func_t,
@@ -66,6 +67,16 @@ impl MethodDef {
     #[doc(hidden)]
     pub const fn new(func: crate::mrb_func_t, arity: i8) -> Self {
         Self { func, arity }
+    }
+
+    /// The trampoline as mruby's C API takes it.
+    pub(crate) fn to_raw_func(self) -> sys::mrb_func_t {
+        // SAFETY: `Value` is `#[repr(transparent)]` over
+        // `sys::mrb_value` (pinned by
+        // `value::tests::value_shares_abi_with_mrb_value`), so
+        // `crate::mrb_func_t` and `sys::mrb_func_t` share C ABI and
+        // the transmute is a no-op at codegen.
+        unsafe { core::mem::transmute(self.func) }
     }
 }
 

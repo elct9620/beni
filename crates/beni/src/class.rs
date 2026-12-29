@@ -133,22 +133,15 @@ pub(crate) fn method_aspec(arity: i8) -> sys::mrb_aspec {
 }
 
 /// Run a registration call inside `Mrb::protect` with the aspec
-/// derived from `method.arity` and the typed trampoline transmuted to
-/// the raw `sys::mrb_func_t` — the single place where that transmute
-/// happens for every `Module` / `Object` registration.
+/// derived from `method.arity` and the raw trampoline, for every
+/// `Module` / `Object` registration.
 pub(crate) fn protect_register<F>(mrb: &Mrb, method: MethodDef, register: F) -> Result<(), Error>
 where
     F: FnOnce(&Mrb, sys::mrb_func_t, sys::mrb_aspec),
 {
     mrb.protect_unit(|mrb| {
         let aspec = method_aspec(method.arity);
-        // SAFETY: `Value` is `#[repr(transparent)]` over
-        // `sys::mrb_value` (pinned by
-        // `value::tests::value_shares_abi_with_mrb_value`), so
-        // `crate::mrb_func_t` and `sys::mrb_func_t` share C ABI and
-        // the transmute is a no-op at codegen.
-        let raw: sys::mrb_func_t = unsafe { core::mem::transmute(method.func) };
-        register(mrb, raw, aspec);
+        register(mrb, method.to_raw_func(), aspec);
     })
 }
 

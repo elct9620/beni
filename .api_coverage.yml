@@ -309,6 +309,7 @@ typed:
   mrb_read_irep_buf: Mrb::read_irep
   mrb_remove_method: "`Module::remove_method` — Ruby's `Module#remove_method`; deletes the method's own definition from the handle (the name reverts to an ancestor's method), distinct from `Module::undef_method` which masks ancestor lookups. Every `IntoId` name routes through this raising form, which takes a `mrb_sym` directly with no string variant"
   mrb_respond_to: ReprValue::respond_to
+  mrb_func_basic_p: "`ReprValue::is_func_basic`, taking the registration's `MethodDef` for the C function"
   mrb_singleton_class_ptr: "`Object::singleton_class` — `mrb_singleton_class` wraps it, raising where it returns null (`mrb_singleton_class`, `vendor/mruby/src/class.c`); it returns null only for an immediate or an object with no class (`mrb_singleton_class_ptr`, `vendor/mruby/src/class.c`), neither of which an `Object` handle holds"
   mrb_singleton_class: "`Object::singleton_class` — the value's per-instance eigenclass (Ruby's `singleton_class`), returning a typed `RClass`; nil/true/false yield their predefined classes and every other immediate raises a TypeError"
   mrb_str_cat: RString::cat

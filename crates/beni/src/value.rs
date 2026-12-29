@@ -9,7 +9,7 @@
 use beni_sys as sys;
 use core::marker::PhantomData;
 
-use crate::{sys::AsRawValue, Error, Module, Mrb, RClass};
+use crate::{sys::AsRawValue, Error, MethodDef, Module, Mrb, RClass};
 use crate::{FromValue, IntoValue, RString};
 
 pub use crate::state::lazy::Lazy;
@@ -78,8 +78,7 @@ impl Immediates {
 /// `value::tests::value_shares_abi_with_mrb_value` here and
 /// `surface_test::typed_mrb_func_t_coerces_from_value_trampoline` in
 /// `beni-tests` pin the `#[repr(transparent)]` contract that
-/// the method-registration `mem::transmute` in `class::protect_register`
-/// depends on.
+/// the `mem::transmute` in `MethodDef::to_raw_func` depends on.
 ///
 /// ## Threads
 ///
@@ -425,6 +424,57 @@ pub trait ReprValue: private::ReprValue {
         // SAFETY: `mrb` is alive by the borrow and `self` shares its VM;
         // the lookup reads method tables and raises nothing.
         unsafe { sys::mrb_respond_to(mrb.as_ptr(), self.as_value().0, mid) }
+    }
+
+    /// `mrb_func_basic_p(mrb, self, mid, func)` — TRUE when calling `name`
+    /// on `self` runs `method`, so a caller may take a shortcut only while
+    /// a script has not replaced the method. FALSE for an override anywhere
+    /// the lookup reaches first, and for a name that resolves to nothing.
+    ///
+    /// `method` is the `static` the method was registered from. Each
+    /// `method!` expands a trampoline of its own, so a second expansion over
+    /// the same function may or may not match:
+    ///
+    /// ```
+    /// # use beni::prelude::*;
+    /// # use beni::{method, Error, MethodDef, Mrb, RClass, Value};
+    /// fn write(_mrb: &Mrb, _self: Value, text: Value) -> Value {
+    ///     text
+    /// }
+    /// static WRITE: MethodDef = method!(write, 1);
+    ///
+    /// fn register(mrb: &Mrb, class: RClass) -> Result<(), Error> {
+    ///     class.define_method(mrb, c"write", WRITE)
+    /// }
+    /// fn is_builtin(mrb: &Mrb, out: Value) -> bool {
+    ///     out.is_func_basic(mrb, c"write", &WRITE)
+    /// }
+    /// ```
+    ///
+    /// An expansion written in the call does not live long enough:
+    ///
+    /// ```compile_fail,E0716
+    /// # use beni::prelude::*;
+    /// # use beni::{method, Mrb, Value};
+    /// # fn write(_mrb: &Mrb, _self: Value, text: Value) -> Value {
+    /// #     text
+    /// # }
+    /// fn is_builtin(mrb: &Mrb, out: Value) -> bool {
+    ///     out.is_func_basic(mrb, c"write", &method!(write, 1))
+    /// }
+    /// ```
+    #[inline]
+    fn is_func_basic<T: crate::IntoId>(
+        self,
+        mrb: &Mrb,
+        name: T,
+        method: &'static MethodDef,
+    ) -> bool {
+        let Ok(mid) = name.into_id(mrb).map(crate::Id::to_raw) else {
+            return false;
+        };
+        // SAFETY: as `respond_to`; the function pointer is only compared.
+        unsafe { sys::mrb_func_basic_p(mrb.as_ptr(), self.as_value().0, mid, method.to_raw_func()) }
     }
 
     /// `mrb_obj_class(mrb, self)` — the class `self` belongs to, Ruby's
@@ -1012,7 +1062,7 @@ mod tests {
 
     #[test]
     fn value_shares_abi_with_mrb_value() {
-        // `class::protect_register` transmutes the typed
+        // `MethodDef::to_raw_func` transmutes the typed
         // `beni::mrb_func_t` to the raw `sys::mrb_func_t`, which is
         // sound only while `Value` has `sys::mrb_value`'s layout.
         assert_eq!(

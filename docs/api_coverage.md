@@ -9,9 +9,9 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 
 | Category | Measured | sys | typed |
 |----------|---------:|----:|------:|
-| function | 316 | 315 (100%) | 255 (81%) |
+| function | 316 | 315 (100%) | 256 (81%) |
 | macro | 106 | 29 (27%) | 86 (81%) |
-| total | 422 | 344 (82%) | 341 (81%) |
+| total | 422 | 344 (82%) | 342 (81%) |
 
 ## mruby.h
 
@@ -108,7 +108,7 @@ Legend: ✅ covered · ❌ missing · 🚫 outside the measure · `4.1 only` —
 | `mrb_free` | fn | ✅ | 🚫 | declined: VM allocator — see `mrb_malloc` |
 | `mrb_frozen_error` | fn | ✅ | 🚫 | declined: raises what `mrb_check_frozen` checks for, taking the object as `void*` the same way (`mrb_frozen_error`, `vendor/mruby/include/mruby.h`) — see `mrb_check_frozen`; the pointer form cannot express the immediate mruby raises the same `FrozenError` for, which the `mrb_value` form tests before raising (`mrb_check_frozen_value`, `vendor/mruby/src/error.c`) |
 | `mrb_full_gc` | fn | ✅ | ✅ | `Mrb::gc_start` — run one complete GC cycle; total (returns nothing, never raises, safe whenever the VM is alive) |
-| `mrb_func_basic_p` | fn | ✅ | ❌ |  |
+| `mrb_func_basic_p` | fn | ✅ | ✅ | `ReprValue::is_func_basic`, taking the registration's `MethodDef` for the C function |
 | `mrb_funcall` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form, which a Rust caller cannot write at all; the argument slice carries the count `argc` spells out, and `mrb_funcall_argv` is the same dispatch |
 | `mrb_funcall_argv` | fn | ✅ | ✅ | `ReprValue::funcall` — takes the method name as any `IntoId` |
 | `mrb_funcall_id` | fn | ✅ | ✅ | subsumed: `ReprValue::funcall` — the varargs form taking a pre-interned `mrb_sym`; `IntoId` already reaches it, and the argument slice carries `argc` |

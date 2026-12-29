@@ -1056,7 +1056,7 @@ Every mutating or dispatching operation across the typed surface follows one rai
 | Reads the call's arguments by shape: a scan read or the single-argument read in a method registered for any arity; a named keyword read of a keyword hash; a block read | the call does not fit the read's shape: too few or too many positionals; an argument or keyword value of the wrong type; a missing required block; a missing required keyword; a keyword no list names when the read collects no rest. A scan read of an array-handle splat and an optional block alone fits every call | `Result` |
 | Compiles and runs Ruby source, under a caller's compiler context or one borrowed for the load | the source does not parse; the context's filename is too long to be a symbol; from mruby 4.1, a name the program carries finds no dynamic symbol slot; a codegen step fails; the program raises while it runs | `Result`; a parse failure carries a parse message, every other failure carries the exception |
 | Switches fibers: a fiber creation, resume, or alive test; a registered method's returned fiber yield | creation: the `Proc` is backed by a C function; resume: the fiber has finished, is the running fiber or one already resumed, was transferred to, or was never initialized, or its block raises; alive test: the fiber was never initialized; fiber yield: the method runs outside a resumed fiber, or a call from C or Rust code into Ruby stands between the fiber's block and the method | `Result`; a fiber yield's `Err` raised to the method's Ruby caller |
-| Reads or examines without dispatching: an array's borrowed slice; size; emptiness; container duplication; substring read by character range; substring search by byte index; byte comparison; a range's exclusive-end read; instance-variable, class-variable, and constant presence; `respond_to?`; `equal?`; `is_a?`; `instance_of?`; class; type downcast; `nil` test; an exception's exit test | never | a bare value, or the absent value when the substring range falls outside the read |
+| Reads or examines without dispatching: an array's borrowed slice; size; emptiness; container duplication; substring read by character range; substring search by byte index; byte comparison; a range's exclusive-end read; instance-variable, class-variable, and constant presence; `respond_to?`; `equal?`; `is_a?`; `instance_of?`; class; type downcast; `nil` test; an exception's exit test; a typed registration test | never | a bare value, or the absent value when the substring range falls outside the read |
 
 ##### Warnings and bugs
 
@@ -1193,10 +1193,21 @@ These operations test identity, equality, order, and type:
 | `instance_of?` | a direct instance of a given class or module |
 | class | the class the value belongs to |
 | `respond_to?` | whether the value responds to a named method; a total predicate |
+| typed registration test | whether calling a named method on the value runs a given typed registration, by the rules below; a total predicate |
 
 A comparison yields nothing when `mrb_cmp` finds the two values incomparable. It may run a user-defined `<=>`, and a raise inside it is returned as an `Err`. It is distinct from equality: it ranks rather than tests sameness, so the two may disagree on the same pair.
 
 For `instance_of?`, only the class the value belongs to matches, so neither a superclass nor a module ever does.
+
+The typed registration test follows the lookup a call makes, as `mrb_func_basic_p` does:
+
+| The name resolves to | Result |
+|---|---|
+| the given registration, defined on the value's class or inherited | `true` |
+| any other definition: an override in a subclass, a singleton method, an included or prepended module, or a reopened class | `false` |
+| nothing, or a name undefined on the way | `false` |
+
+The test takes a registration held in a Rust `static`, the one the method was registered from. Each `method!` or `function!` expansion is a registration of its own, and whether two expansions over one Rust function test as the same is unspecified. A `true` means the call runs the registration's code: Rust may give two functions of identical code one address.
 
 ##### Dispatch and rendering
 
@@ -1412,7 +1423,7 @@ Every operation that takes a name takes it through `IntoId`, mirroring `magnus`'
 | definition | class, module, exception class, method, private method, module function, class method |
 | lookup | class/module and built-in exception-class lookups on `Mrb`; class/module lookups within a namespace |
 | variables | instance-variable, class-variable, constant, and global-variable operations |
-| dispatch | method dispatch and the `respond_to?` test on a value |
+| dispatch | method dispatch, the `respond_to?` test, and the typed registration test on a value |
 
 Every name converts into an `Id`: a string by interning, an already-interned `Id` or `Symbol` as the id it already is. A NUL-terminated C string interns the bytes before its first NUL, and a Rust string interns all of its bytes. A consumer holding an `Id` or a `Symbol` reaches the operation without a redundant intern. The result is identical to passing the equivalent string, since both convert into the same id. A method alias takes the new and the original name this way, each independently.
 
